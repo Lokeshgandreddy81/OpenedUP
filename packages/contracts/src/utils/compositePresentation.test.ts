@@ -99,10 +99,7 @@ test("canonicalizes explicitly typed text blocks when the model uses a content a
 
   const result = canonicalizeCompositePresentationFences(response);
   assert.equal(result.presentationCount, 1);
-  assert.match(
-    result.content,
-    /"body": "Choose the Ather Rizta for its safety and storage\."/
-  );
+  assert.match(result.content, /"body": "Choose the Ather Rizta for its safety and storage\."/);
 });
 
 test("does not treat unrelated data objects as presentations", () => {
@@ -191,7 +188,9 @@ test("wraps top-level specialized or diagram block objects into composite blocks
     title: "Supplier delay",
     risk: { title: "Late shipment", basis: "Port congestion", likelihood: "medium" },
     baseline: { finish_date: "2026-06-30" },
-    scenarios: [{ id: "delay-14", title: "14-day delay", delay_calendar_days: 14, budget_delta: 2000 }],
+    scenarios: [
+      { id: "delay-14", title: "14-day delay", delay_calendar_days: 14, budget_delta: 2000 },
+    ],
   }) as CompositePresentationPayload | undefined;
 
   assert.equal(topLevelRisk?.type, "composite");

@@ -10,7 +10,12 @@ import {
 } from "./conversationScrubberModel";
 import type { ChatMessage } from "./chatTypes";
 
-function makeMsg(id: string, role: "user" | "assistant", content: string, timestamp?: string): ChatMessage {
+function makeMsg(
+  id: string,
+  role: "user" | "assistant",
+  content: string,
+  timestamp?: string
+): ChatMessage {
   return { id, role, content, timestamp };
 }
 
@@ -22,7 +27,8 @@ test("formatScrubberTimestamp keeps short times and formats ISO timestamps clean
 });
 
 test("summarizeScrubberText strips markdown noise and labels visual fences", () => {
-  const input = "## **Heading**\n\nLook at [this link](https://example.com) and:\n```mermaid\ngraph TD; A-->B;\n```";
+  const input =
+    "## **Heading**\n\nLook at [this link](https://example.com) and:\n```mermaid\ngraph TD; A-->B;\n```";
   const result = summarizeScrubberText(input);
   assert.equal(result, "Heading Look at this link and: [diagram]");
   assert.equal(summarizeScrubberText("Alpha beta gamma.", 17), "Alpha beta gamma.");

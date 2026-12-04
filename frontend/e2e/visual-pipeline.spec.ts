@@ -32,9 +32,8 @@ async function auditRenderedSvg(container: Locator): Promise<LabelAuditResult> {
   return svg.evaluate((svgEl) => {
     const parseRgb = (raw: string | null | undefined): [number, number, number, number] | null => {
       if (!raw || raw === "none" || raw === "transparent") return null;
-      const rgbaMatch = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i.exec(
-        raw
-      );
+      const rgbaMatch =
+        /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i.exec(raw);
       if (rgbaMatch) {
         return [
           Number(rgbaMatch[1]),
@@ -72,10 +71,7 @@ async function auditRenderedSvg(container: Locator): Promise<LabelAuditResult> {
       return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
     };
 
-    const contrastRatio = (
-      fg: [number, number, number],
-      bg: [number, number, number]
-    ): number => {
+    const contrastRatio = (fg: [number, number, number], bg: [number, number, number]): number => {
       const l1 = relativeLuminance(fg);
       const l2 = relativeLuminance(bg);
       const lighter = Math.max(l1, l2);
@@ -90,12 +86,19 @@ async function auditRenderedSvg(container: Locator): Promise<LabelAuditResult> {
         const textRect = textEl.getBoundingClientRect();
         const centerX = textRect.left + textRect.width / 2;
         const centerY = textRect.top + textRect.height / 2;
-        const shapes = Array.from(cursor.querySelectorAll(
-          ":scope > rect, :scope > polygon, :scope > circle, :scope > ellipse, :scope > path.basic"
-        ));
+        const shapes = Array.from(
+          cursor.querySelectorAll(
+            ":scope > rect, :scope > polygon, :scope > circle, :scope > ellipse, :scope > path.basic"
+          )
+        );
         const shape = shapes.find((candidate) => {
           const rect = candidate.getBoundingClientRect();
-          return centerX >= rect.left && centerX <= rect.right && centerY >= rect.top && centerY <= rect.bottom;
+          return (
+            centerX >= rect.left &&
+            centerX <= rect.right &&
+            centerY >= rect.top &&
+            centerY <= rect.bottom
+          );
         });
         if (shape) {
           const shapeStyle = window.getComputedStyle(shape);
@@ -179,9 +182,10 @@ test.describe("Sara Visual Pipeline E2E (Chromium + WebKit)", () => {
     expect(corpus).toContain("usersubmitsdiagram");
     expect(corpus).toContain("renderverifiedvisual");
     expect(corpus).toContain("runboundedrepair");
-    expect(audit.failingLabels, `Contrast failures: ${JSON.stringify(audit.failingLabels)}`).toEqual(
-      []
-    );
+    expect(
+      audit.failingLabels,
+      `Contrast failures: ${JSON.stringify(audit.failingLabels)}`
+    ).toEqual([]);
     expect(audit.minContrast).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -194,9 +198,10 @@ test.describe("Sara Visual Pipeline E2E (Chromium + WebKit)", () => {
     const corpus = audit.visibleTexts.join(" ").replace(/\s+/g, "").toLowerCase();
     expect(corpus).toContain("visualvalidator");
     expect(corpus).toContain("diagramrenderer");
-    expect(audit.failingLabels, `Contrast failures: ${JSON.stringify(audit.failingLabels)}`).toEqual(
-      []
-    );
+    expect(
+      audit.failingLabels,
+      `Contrast failures: ${JSON.stringify(audit.failingLabels)}`
+    ).toEqual([]);
     expect(audit.minContrast).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -212,9 +217,10 @@ test.describe("Sara Visual Pipeline E2E (Chromium + WebKit)", () => {
     expect(corpus).toContain("streaming");
     expect(corpus).toContain("validating");
     expect(corpus).toContain("rendered");
-    expect(audit.failingLabels, `Contrast failures: ${JSON.stringify(audit.failingLabels)}`).toEqual(
-      []
-    );
+    expect(
+      audit.failingLabels,
+      `Contrast failures: ${JSON.stringify(audit.failingLabels)}`
+    ).toEqual([]);
     expect(audit.minContrast).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -230,9 +236,10 @@ test.describe("Sara Visual Pipeline E2E (Chromium + WebKit)", () => {
     const corpus = audit.visibleTexts.join(" ").replace(/\s+/g, "").toLowerCase();
     expect(corpus).toContain("redishitredishit");
     expect(corpus).toContain("postgresmisspostgresmiss");
-    expect(audit.failingLabels, `Contrast failures: ${JSON.stringify(audit.failingLabels)}`).toEqual(
-      []
-    );
+    expect(
+      audit.failingLabels,
+      `Contrast failures: ${JSON.stringify(audit.failingLabels)}`
+    ).toEqual([]);
     expect(audit.minContrast).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -248,16 +255,17 @@ test.describe("Sara Visual Pipeline E2E (Chromium + WebKit)", () => {
     expect(corpus).toContain("studentbrowser");
     expect(corpus).toContain("apigateway");
     expect(corpus).toContain("coursedatabase");
-    expect(audit.failingLabels, `Contrast failures: ${JSON.stringify(audit.failingLabels)}`).toEqual(
-      []
-    );
+    expect(
+      audit.failingLabels,
+      `Contrast failures: ${JSON.stringify(audit.failingLabels)}`
+    ).toEqual([]);
     expect(audit.minContrast).toBeGreaterThanOrEqual(4.5);
 
     // Open interactive preview modal and verify DiagramPreviewTools mounts with parsed components
     await section.getByRole("button", { name: /Open diagram preview/i }).click();
-    const tools = page.getByRole("region", { name: /Diagram learning tools/i }).or(
-      page.locator('[aria-label="Diagram learning tools"]')
-    );
+    const tools = page
+      .getByRole("region", { name: /Diagram learning tools/i })
+      .or(page.locator('[aria-label="Diagram learning tools"]'));
     await expect(tools).toBeVisible();
     await expect(tools).toContainText("3 components");
   });

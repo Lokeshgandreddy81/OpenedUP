@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Request, Response } from "express";
 import { getHealthz, getReadyz } from "./health.controller.js";
-import { getChatDatabase, openChatDatabase, closeChatDatabase } from "../../database/chatDatabase.js";
+import {
+  getChatDatabase,
+  openChatDatabase,
+  closeChatDatabase,
+} from "../../database/chatDatabase.js";
 import { resetDatabaseClientForTests } from "../../database/databaseClient.js";
 import { closePostgresPool } from "../../database/postgres.js";
 

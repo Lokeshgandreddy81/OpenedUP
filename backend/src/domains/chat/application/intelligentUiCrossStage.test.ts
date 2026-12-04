@@ -993,7 +993,11 @@ test("assumption-test routing requires an explicit grounded request and preserve
     nextDecision: "Review what happened and decide whether onboarding needs a walkthrough.",
   };
   const fence = "```";
-  const composite = (block: unknown, before = "Draft only.", after = "Nothing has been tested yet.") =>
+  const composite = (
+    block: unknown,
+    before = "Draft only.",
+    after = "Nothing has been tested yet."
+  ) =>
     `${before}\n\n${fence}sara-ui:composite\n${JSON.stringify({
       type: "composite",
       title: "Assumption test draft",
@@ -1007,7 +1011,9 @@ test("assumption-test routing requires an explicit grounded request and preserve
       { text: "Here is a general project plan in prose." },
       { text: "I can help review project health when you share project facts." },
       { text: "I can discuss the what-if, but no experiment is drafted here." },
-      { text: "For this high-stakes decision, I can help prepare questions for a qualified professional." },
+      {
+        text: "For this high-stakes decision, I can help prepare questions for a qualified professional.",
+      },
     ],
     async (baseUrl, requests) => {
       const send = (content: string) =>

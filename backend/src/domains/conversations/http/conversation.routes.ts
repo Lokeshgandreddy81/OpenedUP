@@ -33,7 +33,11 @@ conversationRouter.post(
   asyncHandler(createConversation)
 );
 conversationRouter.get("/:id", asyncHandler(getConversation));
-conversationRouter.post("/:id/compact", validateBody(ChatRequestSchema), asyncHandler(compactConversation));
+conversationRouter.post(
+  "/:id/compact",
+  validateBody(ChatRequestSchema),
+  asyncHandler(compactConversation)
+);
 conversationRouter.post(
   "/:id/fork",
   validateBody(ForkConversationRequestSchema),

@@ -64,7 +64,13 @@ export function calculateWhatIfImpact(
     while (pending.length) {
       const current = pending.shift()!;
       for (const edge of graph.edges) {
-        if (edge.from !== current || edge.id === removedEdgeId || edge.from === removedNodeId || edge.to === removedNodeId) continue;
+        if (
+          edge.from !== current ||
+          edge.id === removedEdgeId ||
+          edge.from === removedNodeId ||
+          edge.to === removedNodeId
+        )
+          continue;
         if (visited.has(edge.to)) continue;
         visited.add(edge.to);
         pending.push(edge.to);
@@ -80,7 +86,9 @@ export function calculateWhatIfImpact(
   return {
     ...(removedNodeId ? { removedNodeId } : {}),
     ...(removedEdgeId ? { removedEdgeId } : {}),
-    affectedNodeIds: Array.from(baseline).filter((id) => id !== removedNodeId && !afterChange.has(id)),
+    affectedNodeIds: Array.from(baseline).filter(
+      (id) => id !== removedNodeId && !afterChange.has(id)
+    ),
     hasEntryPoints: true,
   };
 }
@@ -90,7 +98,8 @@ function comparisonKey(value: string): string {
 }
 
 function explicitTradeoffLabels(graph: DiagramGraph): string[] {
-  const tradeoffTerms = /trade.?off|latency|throughput|availability|consistency|cost|complexity|reliability|scalab|durability|security|performance|simplicity/i;
+  const tradeoffTerms =
+    /trade.?off|latency|throughput|availability|consistency|cost|complexity|reliability|scalab|durability|security|performance|simplicity/i;
   const labels = [
     ...graph.nodes.map((node) => node.label),
     ...graph.edges.map((edge) => edge.label),
@@ -106,18 +115,26 @@ export function compareFlowcharts(a: DiagramGraph, b: DiagramGraph): DiagramComp
     const to = graph.nodes.find((node) => node.id === edge.to)?.label ?? edge.to;
     return `${from}${edge.label ? ` — ${edge.label} → ` : " → "}${to}`;
   };
-  const aEdges = new Map(a.edges.map((edge) => {
-    const label = edgeLabel(a, edge);
-    return [comparisonKey(label), label] as const;
-  }));
-  const bEdges = new Map(b.edges.map((edge) => {
-    const label = edgeLabel(b, edge);
-    return [comparisonKey(label), label] as const;
-  }));
+  const aEdges = new Map(
+    a.edges.map((edge) => {
+      const label = edgeLabel(a, edge);
+      return [comparisonKey(label), label] as const;
+    })
+  );
+  const bEdges = new Map(
+    b.edges.map((edge) => {
+      const label = edgeLabel(b, edge);
+      return [comparisonKey(label), label] as const;
+    })
+  );
   const difference = (left: Map<string, string>, right: Map<string, string>) =>
-    Array.from(left).filter(([key]) => !right.has(key)).map(([, label]) => label);
+    Array.from(left)
+      .filter(([key]) => !right.has(key))
+      .map(([, label]) => label);
   const intersection = (left: Map<string, string>, right: Map<string, string>) =>
-    Array.from(left).filter(([key]) => right.has(key)).map(([, label]) => label);
+    Array.from(left)
+      .filter(([key]) => right.has(key))
+      .map(([, label]) => label);
 
   return {
     onlyInA: { nodes: difference(aNodes, bNodes), connections: difference(aEdges, bEdges) },
@@ -129,7 +146,8 @@ export function compareFlowcharts(a: DiagramGraph, b: DiagramGraph): DiagramComp
 
 const FLOW_HEADER = /^\s*(?:flowchart|graph)\s*(?:(TB|TD|BT|LR|RL)\b)?/im;
 const NODE_ID = "([A-Za-z][A-Za-z0-9_]*)";
-const NODE_SHAPE = "(?:\\[\\[[^\\]]*\\]\\]|\\[\\([^\\]]*\\)\\]|\\(\\([^)]*\\)\\)|\\[[^\\]]*\\]|\\([^)]*\\)|\\{[^}]*\\})?";
+const NODE_SHAPE =
+  "(?:\\[\\[[^\\]]*\\]\\]|\\[\\([^\\]]*\\)\\]|\\(\\([^)]*\\)\\)|\\[[^\\]]*\\]|\\([^)]*\\)|\\{[^}]*\\})?";
 const NODE_REF = `${NODE_ID}\\s*(${NODE_SHAPE})`;
 const EDGE_RE = new RegExp(
   `${NODE_REF}\\s*(-->|-.->|==>|---)\\s*(?:\\|([^|\\n]*)\\|\\s*)?${NODE_REF}`,
@@ -155,7 +173,12 @@ function labelFromShape(shape: string | undefined, id: string): string {
   for (let index = 0; index < pairs.length; index += 2) {
     const [open, close] = pairs.slice(index, index + 2);
     if (shape.startsWith(open) && shape.endsWith(close)) {
-      return shape.slice(open.length, -close.length).trim().replace(/^(["'])(.*)\1$/, "$2") || id;
+      return (
+        shape
+          .slice(open.length, -close.length)
+          .trim()
+          .replace(/^(["'])(.*)\1$/, "$2") || id
+      );
     }
   }
   return id;
@@ -164,23 +187,38 @@ function labelFromShape(shape: string | undefined, id: string): string {
 function isUnsupportedLine(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed || trimmed.startsWith("%%")) return false;
-  return /^(?:sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|architecture|block-beta|packet-beta)\b/i.test(trimmed);
+  return /^(?:sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|architecture|block-beta|packet-beta)\b/i.test(
+    trimmed
+  );
 }
 
 export function parseFlowchart(source: string): DiagramGraphResult {
   const header = FLOW_HEADER.exec(source);
-  if (!header) return { graph: null, reason: "Interactive tools are available for Mermaid flowcharts." };
+  if (!header)
+    return { graph: null, reason: "Interactive tools are available for Mermaid flowcharts." };
   if (source.split(/\r?\n/).some(isUnsupportedLine)) {
-    return { graph: null, reason: "This diagram uses syntax that cannot be mapped safely to flows." };
+    return {
+      graph: null,
+      reason: "This diagram uses syntax that cannot be mapped safely to flows.",
+    };
   }
   // This deliberately understands a small Mermaid subset. If a construct could
   // change edge meaning or node identity, disable interactions instead of
   // presenting a partial graph as if it were authoritative.
-  const bodyLines = source.split(/\r?\n/).slice(1).map((line) => line.replace(/%%.*$/, ""));
-  if (bodyLines.some((line) =>
-    /\bclick\b|--[ox]|[ox]--|<--|<==|<-\.|~~~|&|--{2,}>|---(?!>)|===(?!>)/.test(line)
-  )) {
-    return { graph: null, reason: "This flowchart uses advanced Mermaid syntax; the preview remains available without interactive annotations." };
+  const bodyLines = source
+    .split(/\r?\n/)
+    .slice(1)
+    .map((line) => line.replace(/%%.*$/, ""));
+  if (
+    bodyLines.some((line) =>
+      /\bclick\b|--[ox]|[ox]--|<--|<==|<-\.|~~~|&|--{2,}>|---(?!>)|===(?!>)/.test(line)
+    )
+  ) {
+    return {
+      graph: null,
+      reason:
+        "This flowchart uses advanced Mermaid syntax; the preview remains available without interactive annotations.",
+    };
   }
 
   // Track balanced subgraph/end blocks and collect subgraph container IDs so we can
@@ -222,7 +260,11 @@ export function parseFlowchart(source: string): DiagramGraphResult {
   for (const line of lines) {
     if (isUnsupportedLine(line)) continue;
     const trimmed = line.trim();
-    if (/^(?:flowchart|graph|direction|subgraph|end|classDef|class|style|linkStyle|click)\b/i.test(trimmed)) {
+    if (
+      /^(?:flowchart|graph|direction|subgraph|end|classDef|class|style|linkStyle|click)\b/i.test(
+        trimmed
+      )
+    ) {
       continue;
     }
 

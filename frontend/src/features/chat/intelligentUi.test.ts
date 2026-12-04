@@ -20,28 +20,34 @@ test("TEST A: Python Execution Pipeline payload structure and runtime reality", 
         id: "source",
         title: "Python Source Code",
         subtitle: ".py",
-        description: "Human-readable Python source files containing functions, classes, and statements.",
+        description:
+          "Human-readable Python source files containing functions, classes, and statements.",
         inputFormat: "Text",
         outputFormat: "Tokens / AST",
-        internalMechanism: "Lexical analysis (tokenizer) converts text to tokens; parser constructs the Concrete Syntax Tree (CST) and Abstract Syntax Tree (AST).",
+        internalMechanism:
+          "Lexical analysis (tokenizer) converts text to tokens; parser constructs the Concrete Syntax Tree (CST) and Abstract Syntax Tree (AST).",
       },
       {
         id: "bytecode",
         title: "Bytecode Compilation",
         subtitle: ".pyc / Code Objects",
-        description: "AST is compiled into platform-independent Python bytecode instructions (opcodes).",
+        description:
+          "AST is compiled into platform-independent Python bytecode instructions (opcodes).",
         inputFormat: "AST",
         outputFormat: "PyCodeObject",
-        internalMechanism: "Compiler emits bytecode opcodes (e.g., LOAD_FAST, BINARY_OP, STORE_NAME) cached in __pycache__ directory.",
+        internalMechanism:
+          "Compiler emits bytecode opcodes (e.g., LOAD_FAST, BINARY_OP, STORE_NAME) cached in __pycache__ directory.",
       },
       {
         id: "interpreter",
         title: "Python Interpreter / Virtual Machine",
         subtitle: "CPython ceval.c",
-        description: "CPython VM evaluation loop executes bytecode instructions on a virtual stack.",
+        description:
+          "CPython VM evaluation loop executes bytecode instructions on a virtual stack.",
         inputFormat: "PyCodeObject",
         outputFormat: "C Runtime / Syscalls",
-        internalMechanism: "The giant switch loop in Python/ceval.c pops/pushes PyObject pointers from the evaluation frame, managing the GIL and memory allocator.",
+        internalMechanism:
+          "The giant switch loop in Python/ceval.c pops/pushes PyObject pointers from the evaluation frame, managing the GIL and memory allocator.",
         runtimeRealityNote:
           "Important distinction: Standard CPython does NOT JIT-compile bytecode directly to native CPU machine code. It interprets bytecode via an evaluation loop in C.",
       },
@@ -49,19 +55,23 @@ test("TEST A: Python Execution Pipeline payload structure and runtime reality", 
         id: "machine",
         title: "Machine Instructions / Native C Calls",
         subtitle: "Native System ABI",
-        description: "CPython runtime bridges high-level operations to compiled native machine code and OS system calls.",
+        description:
+          "CPython runtime bridges high-level operations to compiled native machine code and OS system calls.",
         inputFormat: "C ABI Calls",
         outputFormat: "Native Binary Executables",
-        internalMechanism: "Pre-compiled C binaries, native shared libraries (.so / .dll), and POSIX/Win32 system calls provide CPU execution.",
+        internalMechanism:
+          "Pre-compiled C binaries, native shared libraries (.so / .dll), and POSIX/Win32 system calls provide CPU execution.",
       },
       {
         id: "cpu",
         title: "CPU Execution",
         subtitle: "Hardware Registers & ALU",
-        description: "Host CPU executes instructions at silicon speed using hardware registers and caches.",
+        description:
+          "Host CPU executes instructions at silicon speed using hardware registers and caches.",
         inputFormat: "x86_64 / ARM64 Opcodes",
         outputFormat: "Hardware State & Memory Mutex",
-        internalMechanism: "L1/L2/L3 cache lines, branch prediction, hardware registers (RAX, RSP, RBP), and instruction execution pipelines.",
+        internalMechanism:
+          "L1/L2/L3 cache lines, branch prediction, hardware registers (RAX, RSP, RBP), and instruction execution pipelines.",
       },
     ],
     criticalInsight:
@@ -115,9 +125,11 @@ test("TEST B: CPU Scheduling (FCFS) Gantt Chart and metrics validation", () => {
   assert.equal(table[2].waitingTime, 8);
 
   // AWT = (0 + 5 + 8) / 3 = 13 / 3 = 4.333...
-  const avgWt = Math.round((table.reduce((a, b) => a + b.waitingTime, 0) / table.length) * 100) / 100;
+  const avgWt =
+    Math.round((table.reduce((a, b) => a + b.waitingTime, 0) / table.length) * 100) / 100;
   // ATAT = (5 + 8 + 10) / 3 = 23 / 3 = 7.666...
-  const avgTat = Math.round((table.reduce((a, b) => a + b.turnaroundTime, 0) / table.length) * 100) / 100;
+  const avgTat =
+    Math.round((table.reduce((a, b) => a + b.turnaroundTime, 0) / table.length) * 100) / 100;
 
   assert.equal(avgWt, 4.33);
   assert.equal(avgTat, 7.67);
@@ -159,7 +171,8 @@ test("TEST C: Binary search visual progression for target 23", () => {
       examinedIndex: 4,
       examinedValue: 16,
       action: "search_right" as const,
-      explanation: "Initial range [0..8]. Mid is at index 4 (value 16). 16 < 23, so target must be in the right half. Update low = mid + 1 = 5.",
+      explanation:
+        "Initial range [0..8]. Mid is at index 4 (value 16). 16 < 23, so target must be in the right half. Update low = mid + 1 = 5.",
     },
     {
       step: 2,
@@ -169,7 +182,8 @@ test("TEST C: Binary search visual progression for target 23", () => {
       examinedIndex: 6,
       examinedValue: 38,
       action: "search_left" as const,
-      explanation: "Active range [5..8]. Mid is at index 6 (value 38). 38 > 23, so target must be in the left half. Update high = mid - 1 = 5.",
+      explanation:
+        "Active range [5..8]. Mid is at index 6 (value 38). 38 > 23, so target must be in the left half. Update high = mid - 1 = 5.",
     },
     {
       step: 3,
@@ -179,7 +193,8 @@ test("TEST C: Binary search visual progression for target 23", () => {
       examinedIndex: 5,
       examinedValue: 23,
       action: "found" as const,
-      explanation: "Active range [5..5]. Mid is at index 5 (value 23). 23 === 23! Target located at index 5.",
+      explanation:
+        "Active range [5..5]. Mid is at index 5 (value 23). 23 === 23! Target located at index 5.",
     },
   ];
 
@@ -267,7 +282,8 @@ test("TEST E: OS Process Lifecycle state machine", () => {
         id: "new",
         name: "New",
         shortDesc: "Process is being created and initialized by kernel",
-        detailedExplanation: "The OS allocates a new Process Control Block (PCB), assigns a unique PID, allocates address space, and loads binary code into memory.",
+        detailedExplanation:
+          "The OS allocates a new Process Control Block (PCB), assigns a unique PID, allocates address space, and loads binary code into memory.",
         pcbContext: "PCB allocated, status = NEW, memory descriptors initialized",
         activeHardware: "Kernel RAM",
         transitionsTo: [{ targetStateId: "ready", eventLabel: "Admitted by Long-Term Scheduler" }],
@@ -276,7 +292,8 @@ test("TEST E: OS Process Lifecycle state machine", () => {
         id: "ready",
         name: "Ready",
         shortDesc: "In main memory, waiting to be assigned a CPU core",
-        detailedExplanation: "The process is fully loaded in RAM with all required resources except CPU time. It resides in the kernel Ready Queue waiting for dispatcher selection.",
+        detailedExplanation:
+          "The process is fully loaded in RAM with all required resources except CPU time. It resides in the kernel Ready Queue waiting for dispatcher selection.",
         pcbContext: "Status = READY, linked into Ready Queue linked list",
         activeHardware: "Main Memory (RAM), Ready Queue",
         transitionsTo: [{ targetStateId: "running", eventLabel: "Scheduler Dispatch" }],
@@ -285,7 +302,8 @@ test("TEST E: OS Process Lifecycle state machine", () => {
         id: "running",
         name: "Running",
         shortDesc: "Instructions currently executing on CPU hardware core",
-        detailedExplanation: "The process has been granted the CPU. The Program Counter (PC) points to the next instruction being executed by the hardware ALU.",
+        detailedExplanation:
+          "The process has been granted the CPU. The Program Counter (PC) points to the next instruction being executed by the hardware ALU.",
         pcbContext: "Status = RUNNING, CPU registers actively changing",
         activeHardware: "CPU Core, Hardware Registers, L1/L2 Cache",
         transitionsTo: [
@@ -298,7 +316,8 @@ test("TEST E: OS Process Lifecycle state machine", () => {
         id: "waiting",
         name: "Waiting",
         shortDesc: "Blocked waiting for I/O completion or external event",
-        detailedExplanation: "The process executed a blocking operation (e.g., read disk, network packet, wait on mutex). It cannot execute instructions until the event completes.",
+        detailedExplanation:
+          "The process executed a blocking operation (e.g., read disk, network packet, wait on mutex). It cannot execute instructions until the event completes.",
         pcbContext: "Status = WAITING, moved to Device / Semaphore Wait Queue",
         activeHardware: "I/O Controller, DMA, Device Buffer",
         transitionsTo: [{ targetStateId: "ready", eventLabel: "I/O or Event Completion" }],
@@ -307,7 +326,8 @@ test("TEST E: OS Process Lifecycle state machine", () => {
         id: "terminated",
         name: "Terminated",
         shortDesc: "Process finished execution and is being reaped",
-        detailedExplanation: "The process called exit() or received a fatal termination signal. Memory, file descriptors, and socket handles are freed; PCB remains until parent calls wait().",
+        detailedExplanation:
+          "The process called exit() or received a fatal termination signal. Memory, file descriptors, and socket handles are freed; PCB remains until parent calls wait().",
         pcbContext: "Status = ZOMBIE / TERMINATED until parent reaps exit status",
         activeHardware: "Kernel Table",
         transitionsTo: [],
@@ -437,8 +457,10 @@ test("TEST J: Auto-computation of Gantt cumulative start/end and metrics from mi
   assert.equal(normalized[2].start, 8);
   assert.equal(normalized[2].end, 10);
 
-  const avgWt = Math.round((normalized.reduce((acc, p) => acc + p.wt, 0) / normalized.length) * 100) / 100;
-  const avgTat = Math.round((normalized.reduce((acc, p) => acc + p.tat, 0) / normalized.length) * 100) / 100;
+  const avgWt =
+    Math.round((normalized.reduce((acc, p) => acc + p.wt, 0) / normalized.length) * 100) / 100;
+  const avgTat =
+    Math.round((normalized.reduce((acc, p) => acc + p.tat, 0) / normalized.length) * 100) / 100;
 
   assert.equal(avgWt, 4.33);
   assert.equal(avgTat, 7.67);
@@ -505,7 +527,10 @@ test("TEST M: Harmonious Mermaid color palette normalization for harsh inline st
   // Sanitizing saturated pinks, greens, salmons and black strokes
   const beautified = tackyMermaid
     .replace(/fill:#ff[0-9a-f]{4}/gi, "fill:#eff6ff,stroke:#93c5fd,color:#1e3a8a")
-    .replace(/fill:#(?:[0-9a-f]{2}ff[0-9a-f]{2}|0f0|b3ffb3|lightgreen)\b/gi, "fill:#ecfdf5,stroke:#6ee7b7,color:#065f46")
+    .replace(
+      /fill:#(?:[0-9a-f]{2}ff[0-9a-f]{2}|0f0|b3ffb3|lightgreen)\b/gi,
+      "fill:#ecfdf5,stroke:#6ee7b7,color:#065f46"
+    )
     .replace(/fill:#(?:ffb3b3|salmon|red)\b/gi, "fill:#fffbeb,stroke:#fcd34d,color:#92400e")
     .replace(/stroke:#(?:000|333|000000|333333)\b/gi, "stroke:#94a3b8");
 
@@ -521,7 +546,10 @@ test("TEST N: Benchmark node classification and HTML break line-splitting", () =
   // Test node classifier
   function classifyNode(id: string, label: string): { fill: string; stroke: string; text: string } {
     const combined = `${id} ${label}`.toLowerCase();
-    if (/client|web|mobile|frontend|browser|user|ui|app\b/i.test(combined) && !/service|backend|api/i.test(combined)) {
+    if (
+      /client|web|mobile|frontend|browser|user|ui|app\b/i.test(combined) &&
+      !/service|backend|api/i.test(combined)
+    ) {
       return { fill: "#EFF6FF", stroke: "#93C5FD", text: "#1E40AF" };
     }
     if (/gateway|proxy|ingress|router|edge|nginx/i.test(combined)) {
@@ -550,7 +578,8 @@ test("TEST N: Benchmark node classification and HTML break line-splitting", () =
   assert.equal(cacheStyle.fill, "#ECFDF5"); // OpenAI Mint Emerald
 
   // Test HTML break normalization
-  const cellWithBreaks = "Extremely Fast<br>Access latency in nanoseconds (ns).<br />Directly connected.";
+  const cellWithBreaks =
+    "Extremely Fast<br>Access latency in nanoseconds (ns).<br />Directly connected.";
   const lines = cellWithBreaks
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/ {2,}\n|\\\n/g, "\n")

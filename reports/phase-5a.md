@@ -26,6 +26,7 @@
 ## 2. Changes
 
 ### Files Created / Modified
+
 - `chapter_engine/__init__.py`: Re-exports `extract_chapters` from the reconciliation cascade.
 - `chapter_engine/reconciliation/__init__.py`: Package initialization exporting `extract_chapters` and `load_reconciliation_config`.
 - `chapter_engine/reconciliation/cascade.py`: Multi-signal cascade implementation fusing signals with priority scoring, gap filling, and boundary uncertainty detection.
@@ -43,10 +44,13 @@
 ## 3. Commands Run with Real Output Tails
 
 ### Command 1: Measure Phase 5A Synthetic Corpus
+
 ```bash
 .venv/bin/python tests/engine/measure_phase5a.py
 ```
+
 **Verbatim Output:**
+
 ```json
 {
   "n_docs": 176,
@@ -81,10 +85,13 @@
 ```
 
 ### Command 2: Reconciliation Unit Test Suite
+
 ```bash
 .venv/bin/python -m unittest tests/engine/test_reconciliation.py -v
 ```
+
 **Verbatim Output:**
+
 ```
 test_all_176_synthetic_variants_schema_and_invariants (tests.engine.test_reconciliation.TestPhase5AReconciliation) ... ok
 test_compound_part_chapter_heading_classified_as_chapter (tests.engine.test_reconciliation.TestPhase5AReconciliation) ... ok
@@ -107,17 +114,17 @@ OK
 
 ## 4. Metrics Before vs After (Real Baseline from reports/eval_legacy_synth.json)
 
-| Metric | Real Legacy Synth Baseline (`reports/eval_legacy_synth.json`) | Phase 5A Synthetic Gate (`tests/engine/measure_phase5a.py`) | Delta |
-| :--- | :--- | :--- | :--- |
-| **Boundary F1 ($t=0$ w/ title)** | 0.9062 | 0.9528 | +0.0466 (+5.1%) |
-| **Boundary F1 ($t=0$ no title)** | 0.9233 | 0.9794 | +0.0561 (+6.1%) |
-| **Document Exact Match Rate** | 68.18% (120 / 176) | 88.64% (156 / 176) | +20.46% |
-| **Segment Type Accuracy** | 1.0000 | 1.0000 | 0.0000 (Identical) |
-| **Auto-Accept Rate** | 100.0% (176 / 176) | 77.27% (136 / 176) | -22.73% (Routes doubts to review) |
-| **Silent-Wrong Rate (Auto-Accepted)** | 31.82% (56 / 176) | 0.0% (0 / 136) | -31.82% (Zero false accepts) |
-| **Latency p50** | 10.76 ms | 23.14 ms | +12.38 ms (Multi-signal reconciliation) |
-| **Latency p95** | 15.75 ms | 35.65 ms | +19.90 ms |
-| **LLM Calls per Document** | 0.0 | 0.0 | 0.0 (Pure deterministic signals) |
+| Metric                                | Real Legacy Synth Baseline (`reports/eval_legacy_synth.json`) | Phase 5A Synthetic Gate (`tests/engine/measure_phase5a.py`) | Delta                                   |
+| :------------------------------------ | :------------------------------------------------------------ | :---------------------------------------------------------- | :-------------------------------------- |
+| **Boundary F1 ($t=0$ w/ title)**      | 0.9062                                                        | 0.9528                                                      | +0.0466 (+5.1%)                         |
+| **Boundary F1 ($t=0$ no title)**      | 0.9233                                                        | 0.9794                                                      | +0.0561 (+6.1%)                         |
+| **Document Exact Match Rate**         | 68.18% (120 / 176)                                            | 88.64% (156 / 176)                                          | +20.46%                                 |
+| **Segment Type Accuracy**             | 1.0000                                                        | 1.0000                                                      | 0.0000 (Identical)                      |
+| **Auto-Accept Rate**                  | 100.0% (176 / 176)                                            | 77.27% (136 / 176)                                          | -22.73% (Routes doubts to review)       |
+| **Silent-Wrong Rate (Auto-Accepted)** | 31.82% (56 / 176)                                             | 0.0% (0 / 136)                                              | -31.82% (Zero false accepts)            |
+| **Latency p50**                       | 10.76 ms                                                      | 23.14 ms                                                    | +12.38 ms (Multi-signal reconciliation) |
+| **Latency p95**                       | 15.75 ms                                                      | 35.65 ms                                                    | +19.90 ms                               |
+| **LLM Calls per Document**            | 0.0                                                           | 0.0                                                         | 0.0 (Pure deterministic signals)        |
 
 ---
 
@@ -142,7 +149,7 @@ OK
 ## 7. Risks & Mitigations
 
 - **Risk: Disagreement between Table of Contents and Running Headings**
-  - *Mitigation:* `chapter_engine/reconciliation/confidence.py` heavily penalizes order swaps and coverage gaps, dropping ambiguous layouts to `needs_review`.
+  - _Mitigation:_ `chapter_engine/reconciliation/confidence.py` heavily penalizes order swaps and coverage gaps, dropping ambiguous layouts to `needs_review`.
 
 ---
 

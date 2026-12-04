@@ -35,7 +35,6 @@ export class SwarmBudgetClock {
   ): PhaseLease {
     const controller = new AbortController();
     let timedOut = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const onParentAbort = () => controller.abort(parentSignal?.reason ?? "request_aborted");
 
     if (parentSignal?.aborted) {
@@ -52,7 +51,7 @@ export class SwarmBudgetClock {
     parentSignal?.addEventListener("abort", onParentAbort, { once: true });
     const effectiveMs = Math.max(0, budgetMs);
     const startedAt = this.now();
-    timer = setTimeout(() => {
+    const timer = setTimeout(() => {
       timedOut = true;
       controller.abort(`phase_timeout:${phaseName}`);
     }, effectiveMs);

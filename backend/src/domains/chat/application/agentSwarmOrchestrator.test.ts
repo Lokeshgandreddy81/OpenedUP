@@ -1083,7 +1083,9 @@ test("an injected tool-capable session adapter publishes observed tool lifecycle
   );
   assert.equal(terminalUpdates.length, 2);
   assert.deepEqual(
-    new Set(terminalUpdates.map((event) => event.type === "swarm_tool_update" && event.toolEvent.agentId)),
+    new Set(
+      terminalUpdates.map((event) => event.type === "swarm_tool_update" && event.toolEvent.agentId)
+    ),
     new Set(["security", "reliability"])
   );
 });
@@ -2305,7 +2307,10 @@ test("tool telemetry is aggregated, privacy-safe, and counts supervision aborts 
     runResult.swarmState.toolEvents.filter((event) => event.status === "failed").length,
     2
   );
-  assert.equal(runResult.swarmState.toolEvents.some((event) => event.status === "running"), false);
+  assert.equal(
+    runResult.swarmState.toolEvents.some((event) => event.status === "running"),
+    false
+  );
   assert.equal(runResult.swarmState.agents[0]?.toolSummary?.calls, 4);
 });
 

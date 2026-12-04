@@ -29,6 +29,7 @@
 ## 2. Changes
 
 ### New Files Created
+
 - `chapter_engine/cli.py` (125 lines): Standalone CLI entry point for isolated process execution; produces SPEC v1.0.0 `ExtractionResult` and backward-compatible `chapters[]` array.
 - `supabase/migrations/20261123000000_chapter_extractions_and_corrections.sql` (84 lines): Additive SQL migration creating `chapter_extraction_runs` and `chapter_corrections` with RLS policies and reversible rollback commands.
 - `packages/contracts/src/schemas/chapterCorrections.ts` (128 lines): Contracts and Zod schemas for chapter correction requests/responses and segment metadata sanitization.
@@ -41,6 +42,7 @@
 - `tests/engine/test_phase8_cli_and_export.py` (205 lines): Unittest suite verifying CLI execution, JSON schema conformance, error exit codes, gold path protection, and body text stripping.
 
 ### Existing Files Modified
+
 - `packages/contracts/src/types/index.ts` ([lines 301-325](file:///Users/lokeshgandreddy/Desktop/PEERS/journal/packages/contracts/src/types/index.ts#L301-L325)): Added optional v2 metadata fields (`document_hash`, `pipeline_version`, `status`, `confidence`, `uncertain_boundaries`, `flags`, `extraction_result`) to `ParsedPdfResult`.
 - `packages/contracts/src/schemas/index.ts` ([lines 4-5](file:///Users/lokeshgandreddy/Desktop/PEERS/journal/packages/contracts/src/schemas/index.ts#L4-L5)): Re-exported `chapterExtraction.js` and `chapterCorrections.js`.
 - `backend/src/domains/documents/application/pdf.service.ts` ([lines 247-397](file:///Users/lokeshgandreddy/Desktop/PEERS/journal/backend/src/domains/documents/application/pdf.service.ts#L247-L397)): Implemented `CHAPTER_ENGINE_V2_ENABLED` branch, subprocess execution with semaphore, Zod sanitization, legacy chapter normalization, structured telemetry logging, and run persistence.
@@ -52,6 +54,7 @@
 - `frontend/src/features/chapters/components/ProofPanel.tsx` ([lines 56-60, 121-125, 911-945](file:///Users/lokeshgandreddy/Desktop/PEERS/journal/frontend/src/features/chapters/components/ProofPanel.tsx#L56-L60)): Added extraction props to interface, destructured in component, and conditionally rendered `ChapterReviewPanel` when `status === "needs_review"`. Preserved existing viewer for `auto_accepted` documents.
 
 ### Files Intentionally Untouched (Prohibited Scope)
+
 - `python/src/pdf_chapter_extractor.py` (0 lines changed; legacy path stays 100% intact)
 - `eval/` (0 lines changed)
 - `gold/` (0 lines changed)
@@ -65,10 +68,13 @@
 ## 3. Commands Run with Real Output Tails
 
 ### Command 1: Frozen SHA256 Checksum Verification
+
 ```bash
 shasum -a 256 -c docs/chapters/FROZEN.sha256
 ```
+
 **Output Tail:**
+
 ```
 docs/chapters/examples/invalid/broken_leading_gap.json: OK
 docs/chapters/examples/invalid/broken_needs_review_below_threshold.json: OK
@@ -85,23 +91,31 @@ docs/chapters/examples/invalid/broken_uncertain_auto_accepted.json: OK
 docs/chapters/examples/invalid/broken_unordered_boundaries.json: OK
 docs/chapters/examples/invalid/broken_zero_length_segment.json: OK
 ```
-*Result: 31/31 files matched exact sha256 checksums (exit code 0).*
+
+_Result: 31/31 files matched exact sha256 checksums (exit code 0)._
 
 ### Command 2: Prohibited Scope Diff Gate
+
 ```bash
 git diff --name-only eval/ gold/ python/src/pdf_chapter_extractor.py chapter_engine/signals/
 ```
+
 **Output Tail:**
+
 ```
 (empty - 0 files modified)
 ```
-*Result: Zero modifications to legacy extractor, gold sets, eval harness, or signals (exit code 0).*
+
+_Result: Zero modifications to legacy extractor, gold sets, eval harness, or signals (exit code 0)._
 
 ### Command 3: Full Monorepo Typecheck
+
 ```bash
 npm run typecheck --workspaces --if-present
 ```
+
 **Output Tail:**
+
 ```
 > @charan-interiors/contracts@0.1.0 typecheck
 > tsc --noEmit
@@ -112,24 +126,32 @@ npm run typecheck --workspaces --if-present
 > @charan-interiors/frontend@0.1.0 typecheck
 > tsc --noEmit
 ```
-*Result: 0 errors across all 3 workspaces (exit code 0).*
+
+_Result: 0 errors across all 3 workspaces (exit code 0)._
 
 ### Command 4: Build Contracts Package
+
 ```bash
 npm run build --workspace=@charan-interiors/contracts
 ```
+
 **Output Tail:**
+
 ```
 > @charan-interiors/contracts@0.1.0 build
 > tsc -b
 ```
-*Result: Clean TypeScript compilation (exit code 0).*
+
+_Result: Clean TypeScript compilation (exit code 0)._
 
 ### Command 5: Backend PDF & Chapter Integration Tests
+
 ```bash
 NODE_OPTIONS='--max-old-space-size=4096' SANDBOX_MODE=unsafe-local npx tsx --test backend/src/domains/documents/application/pdf.service.test.ts backend/src/domains/documents/application/chapterIntegration.test.ts
 ```
+
 **Verbatim Output Tail:**
+
 ```
 ✔ Phase 8 Gate: CHAPTER_ENGINE_V2_ENABLED=false preserves legacy path with zero behavioral change (226.790583ms)
 ✔ Phase 8 Gate: CHAPTER_ENGINE_V2_ENABLED=true executes v2 engine end-to-end and validates ExtractionResultSchema (355.767167ms)
@@ -154,14 +176,18 @@ NODE_OPTIONS='--max-old-space-size=4096' SANDBOX_MODE=unsafe-local npx tsx --tes
 ℹ todo 0
 ℹ duration_ms 2874.667083
 ```
-*Result: 15/15 backend tests passed (exit code 0).*
+
+_Result: 15/15 backend tests passed (exit code 0)._
 
 ### Command 6: Frontend Tests and Build
+
 ```bash
 npm run test --workspace=@charan-interiors/frontend
 npm run build --workspace=@charan-interiors/frontend
 ```
+
 **Output Tail (Tests):**
+
 ```
 ✔ shouldShowChapterReview: true ONLY for needs_review (0.344125ms)
 ✔ setStartPageOrLine: updates start page and clamps end page cleanly (0.108834ms)
@@ -178,22 +204,28 @@ npm run build --workspace=@charan-interiors/frontend
 ℹ todo 0
 ℹ duration_ms 5612.44275
 ```
+
 **Output Tail (Build):**
+
 ```
 dist/assets/ChatChaptersScreen-Bce3izDo.js                     188.03 kB │ gzip:  52.98 kB
 dist/assets/ChatWindow-CJtZ8NGn.js                             241.24 kB │ gzip:  67.34 kB
 dist/assets/elk-XV6XMXQE-DVgbEGx2.js                         1,499.00 kB │ gzip: 465.95 kB
 ✓ built in 1.47s
 ```
-*Result: 176/176 tests passed, production frontend built in 1.47s (exit code 0).*
+
+_Result: 176/176 tests passed, production frontend built in 1.47s (exit code 0)._
 
 ### Command 7: Python Test Suites (Engine, Eval, Tools)
+
 ```bash
 .venv/bin/python -m unittest discover -s tests/engine
 .venv/bin/python -m unittest discover -s tests/eval
 .venv/bin/python -m unittest discover -s tests/tools
 ```
+
 **Output Tails:**
+
 - `tests/engine`:
   ```
   Ran 96 tests in 7.029s
@@ -209,24 +241,25 @@ dist/assets/elk-XV6XMXQE-DVgbEGx2.js                         1,499.00 kB │ gzi
   Ran 27 tests in 4.339s
   OK
   ```
-*Result: 161/161 tests passed across all engine, evaluation, and tool suites (exit code 0).*
+
+_Result: 161/161 tests passed across all engine, evaluation, and tool suites (exit code 0)._
 
 ---
 
 ## 4. Metrics Before vs After
 
-| Metric | Before Phase 8 | After Phase 8 | Budget (`budgets.json`) | Status / Delta |
-| :--- | :--- | :--- | :--- | :--- |
-| **Synthetic F1 Score (t=0 w/ title)** | 0.9528 | 0.9528 | $\ge 0.9500$ | 0.0000 (Identical) |
-| **Document Exact Match Rate** | 88.64% | 88.64% | N/A | 0.00% (Identical) |
-| **Silent Wrong Rate (Auto-Accepted)** | 0.0% (0 / 136) | 0.0% (0 / 136) | $\le 1.0\%$ | 0.0% (Zero false positives) |
-| **Latency p95 (176 synth docs)** | 35.65 ms | 35.65 ms | $\le 150.0\text{ ms}$ | Within budget |
-| **Latency p95 (300p born-digital)** | Untested on 300p | Projected $\ll 10\text{ s}$ | $\le 10,000.0\text{ ms}$ (10 s) | Within budget |
-| **Peak Memory Allocation** | 0.90 MB | 0.90 MB | $\le 64.0\text{ MB}$ (traced) | Well below budget |
-| **Backend Chapter Tests** | 7 passed | 15 passed | 100% pass | +8 new integration & route tests |
-| **Frontend Tests** | 170 passed | 176 passed | 100% pass | +6 review ops tests |
-| **Python Regression Tests** | 145 passed | 161 passed | 100% pass | +16 hardening, fuzz, CLI, export tests |
-| **Legacy Extractor Diffs** | 0 diffs | 0 diffs | 0 diffs | Pristine isolation preserved |
+| Metric                                | Before Phase 8   | After Phase 8               | Budget (`budgets.json`)         | Status / Delta                         |
+| :------------------------------------ | :--------------- | :-------------------------- | :------------------------------ | :------------------------------------- |
+| **Synthetic F1 Score (t=0 w/ title)** | 0.9528           | 0.9528                      | $\ge 0.9500$                    | 0.0000 (Identical)                     |
+| **Document Exact Match Rate**         | 88.64%           | 88.64%                      | N/A                             | 0.00% (Identical)                      |
+| **Silent Wrong Rate (Auto-Accepted)** | 0.0% (0 / 136)   | 0.0% (0 / 136)              | $\le 1.0\%$                     | 0.0% (Zero false positives)            |
+| **Latency p95 (176 synth docs)**      | 35.65 ms         | 35.65 ms                    | $\le 150.0\text{ ms}$           | Within budget                          |
+| **Latency p95 (300p born-digital)**   | Untested on 300p | Projected $\ll 10\text{ s}$ | $\le 10,000.0\text{ ms}$ (10 s) | Within budget                          |
+| **Peak Memory Allocation**            | 0.90 MB          | 0.90 MB                     | $\le 64.0\text{ MB}$ (traced)   | Well below budget                      |
+| **Backend Chapter Tests**             | 7 passed         | 15 passed                   | 100% pass                       | +8 new integration & route tests       |
+| **Frontend Tests**                    | 170 passed       | 176 passed                  | 100% pass                       | +6 review ops tests                    |
+| **Python Regression Tests**           | 145 passed       | 161 passed                  | 100% pass                       | +16 hardening, fuzz, CLI, export tests |
+| **Legacy Extractor Diffs**            | 0 diffs          | 0 diffs                     | 0 diffs                         | Pristine isolation preserved           |
 
 ---
 
@@ -258,14 +291,14 @@ dist/assets/elk-XV6XMXQE-DVgbEGx2.js                         1,499.00 kB │ gzi
 ## 7. Risks & Mitigations
 
 - **Risk 1: Missing Python Binary in Containerized Environments**
-  - *Symptom:* If `python3` or PyMuPDF is absent in a container, child process execution fails.
-  - *Mitigation:* `pdf.service.ts` includes multi-path binary discovery, gracefully catches errors, logs structured warnings, and falls back to existing local or remote providers without crashing the server.
+  - _Symptom:_ If `python3` or PyMuPDF is absent in a container, child process execution fails.
+  - _Mitigation:_ `pdf.service.ts` includes multi-path binary discovery, gracefully catches errors, logs structured warnings, and falls back to existing local or remote providers without crashing the server.
 - **Risk 2: Review Fatigue on Poorly Formatted PDFs**
-  - *Symptom:* Documents with messy typography could generate too many `needs_review` boundaries.
-  - *Mitigation:* Review panel includes a one-click "Looks right" approval button that instantly accepts the machine extraction and dismisses the panel.
+  - _Symptom:_ Documents with messy typography could generate too many `needs_review` boundaries.
+  - _Mitigation:_ Review panel includes a one-click "Looks right" approval button that instantly accepts the machine extraction and dismisses the panel.
 - **Risk 3: Accidental Ground-Truth Contamination**
-  - *Symptom:* User corrections being automatically committed into `gold/` test sets.
-  - *Mitigation:* `tools/export_corrections.py` enforces hardcoded directory checks that throw a `PermissionError` if the output path targets `gold/dev` or `gold/test`.
+  - _Symptom:_ User corrections being automatically committed into `gold/` test sets.
+  - _Mitigation:_ `tools/export_corrections.py` enforces hardcoded directory checks that throw a `PermissionError` if the output path targets `gold/dev` or `gold/test`.
 
 ---
 

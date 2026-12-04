@@ -29,6 +29,7 @@
 ## 2. Changes
 
 ### New Files Created
+
 - `chapter_engine/config/rollout.json` (16 lines): Staged rollout configuration defining stages, bucketing algorithm, alert thresholds, and rollback criteria.
 - `chapter_engine/hardening.py` (260 lines): Preflight validation, isolated subprocess runner, versioned cache invalidation, and hardened extraction wrapper.
 - `tools/audit_shadow.py` (222 lines): Shadow disagreement log analyzer with deterministic sampling and human verdict tallying.
@@ -36,6 +37,7 @@
 - `tests/engine/test_phase9_shadow_and_idempotency.py` (150 lines): Determinism, idempotency, and audit shadow tool tests.
 
 ### Existing Files Modified
+
 - `backend/src/domains/documents/application/pdf.service.ts` ([lines 185-397, 640-655](file:///Users/lokeshgandreddy/Desktop/PEERS/journal/backend/src/domains/documents/application/pdf.service.ts#L185-L397)): Added `shouldUseChapterEngineV2`, v2 execution branch, `runShadowComparison`, and auto-accepted run recording.
 - `backend/src/domains/documents/application/chapterCorrections.service.ts` ([lines 25-50, 115-184](file:///Users/lokeshgandreddy/Desktop/PEERS/journal/backend/src/domains/documents/application/chapterCorrections.service.ts#L25-L50)): Added rolling silent-wrong tracking, alerting, and test helpers.
 - `backend/src/domains/documents/application/chapterIntegration.test.ts` ([lines 188-389](file:///Users/lokeshgandreddy/Desktop/PEERS/journal/backend/src/domains/documents/application/chapterIntegration.test.ts#L188-L389)): Added tests for HTTP controller contracts, rollout bucketing, shadow mode, and silent-wrong alerting.
@@ -46,10 +48,13 @@
 ## 3. Commands Run with Real Output Tails
 
 ### 200-PDF Mutation Fuzz Gate & Budgets
+
 ```bash
 .venv/bin/python -m unittest tests/engine/test_budgets_and_hardening.py -v
 ```
+
 **Verbatim Output:**
+
 ```
 test_edge_case_pdfs_fail_cleanly_or_no_structure (tests.engine.test_budgets_and_hardening.TestPhase7BudgetsAndPhase9Hardening.test_edge_case_pdfs_fail_cleanly_or_no_structure) ... ok
 test_fuzz_200_mutated_pdfs_zero_crashes (tests.engine.test_budgets_and_hardening.TestPhase7BudgetsAndPhase9Hardening.test_fuzz_200_mutated_pdfs_zero_crashes) ... ok
@@ -64,10 +69,13 @@ OK
 ```
 
 ### Backend Integration & Phase 9 Rollout Tests
+
 ```bash
 NODE_OPTIONS='--max-old-space-size=4096' SANDBOX_MODE=unsafe-local npx tsx --test backend/src/domains/documents/application/pdf.service.test.ts backend/src/domains/documents/application/chapterIntegration.test.ts
 ```
+
 **Verbatim Output Tail:**
+
 ```
 ✔ Phase 8 Gate: CHAPTER_ENGINE_V2_ENABLED=false preserves legacy path with zero behavioral change (226.790583ms)
 ✔ Phase 8 Gate: CHAPTER_ENGINE_V2_ENABLED=true executes v2 engine end-to-end and validates ExtractionResultSchema (355.767167ms)
@@ -94,10 +102,13 @@ NODE_OPTIONS='--max-old-space-size=4096' SANDBOX_MODE=unsafe-local npx tsx --tes
 ```
 
 ### Python Idempotency & Shadow Audit Tool Tests
+
 ```bash
 .venv/bin/python -m unittest tests/engine/test_phase9_shadow_and_idempotency.py -v
 ```
+
 **Verbatim Output:**
+
 ```
 test_audit_shadow_cli_execution (tests.engine.test_phase9_shadow_and_idempotency.TestPhase9AuditShadowTool.test_audit_shadow_cli_execution) ... ok
 test_audit_shadow_verdict_tallies_and_gate_pass (tests.engine.test_phase9_shadow_and_idempotency.TestPhase9AuditShadowTool.test_audit_shadow_verdict_tallies_and_gate_pass) ... ok
@@ -114,16 +125,16 @@ OK
 
 ## 4. Metrics Before vs After
 
-| Metric | Before Phase 9 | After Phase 9 | Delta / Status |
-| :--- | :--- | :--- | :--- |
-| **Mutation Fuzz Pass Rate** | Untested | 100% (200 / 200) | 0 unhandled crashes |
-| **Subprocess Timeout Guard** | Absent | 30.0s hard timeout | Zero worker hang risk |
-| **Extraction Idempotency** | Untested | 100% byte-identical | Verified determinism |
-| **Shadow Mode Capabilities** | None | Non-blocking telemetry | Safe production dark-launch |
-| **Staged Rollout Granularity** | Binary flag | 5 stages (0..100%) | Deterministic SHA-256 bucketing |
-| **Silent-Wrong Alerting** | None | Rolling window ($\ge 50$) | Immediate rollback trigger |
-| **Backend Chapter Tests** | 11 passed | 15 passed | +4 Phase 9 tests |
-| **Engine Test Suite** | 96 passed | 100 passed | +4 Phase 9 tests |
+| Metric                         | Before Phase 9 | After Phase 9             | Delta / Status                  |
+| :----------------------------- | :------------- | :------------------------ | :------------------------------ |
+| **Mutation Fuzz Pass Rate**    | Untested       | 100% (200 / 200)          | 0 unhandled crashes             |
+| **Subprocess Timeout Guard**   | Absent         | 30.0s hard timeout        | Zero worker hang risk           |
+| **Extraction Idempotency**     | Untested       | 100% byte-identical       | Verified determinism            |
+| **Shadow Mode Capabilities**   | None           | Non-blocking telemetry    | Safe production dark-launch     |
+| **Staged Rollout Granularity** | Binary flag    | 5 stages (0..100%)        | Deterministic SHA-256 bucketing |
+| **Silent-Wrong Alerting**      | None           | Rolling window ($\ge 50$) | Immediate rollback trigger      |
+| **Backend Chapter Tests**      | 11 passed      | 15 passed                 | +4 Phase 9 tests                |
+| **Engine Test Suite**          | 96 passed      | 100 passed                | +4 Phase 9 tests                |
 
 ---
 
@@ -142,38 +153,38 @@ OK
 
 In strict adherence to Playbook Master Rules 2, 4, and 5:
 
-| Gate | Category | Target / Requirement | Observed Value | Gate Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **Frozen SPEC / Schemas** | Automated Engineering | 31/31 sha256 checksums match | 31/31 OK | **PASS** |
-| **Legacy Extractor Isolation** | Automated Engineering | 0 diff lines on `pdf_chapter_extractor.py` | 0 diff lines | **PASS** |
-| **Prohibited Scope Isolation** | Automated Engineering | 0 diffs on `eval/`, `gold/`, `chapter_engine/signals/` | 0 diff lines | **PASS** |
-| **TypeScript Typecheck** | Automated Engineering | 0 errors across 3 workspaces | 0 errors | **PASS** |
-| **Contracts & Frontend Build** | Automated Engineering | Clean build on contracts & Vite client | Clean (1.47s) | **PASS** |
-| **Backend Integration Suite** | Automated Engineering | 100% pass on 15 chapter & 333 backend tests | 100% pass | **PASS** |
-| **Frontend Unit Suite** | Automated Engineering | 100% pass on 176 frontend unit tests | 100% pass | **PASS** |
-| **Python Engine & Eval Suite** | Automated Engineering | 100% pass on 165 engine, eval, and tool tests | 100% pass | **PASS** |
-| **Deterministic Extraction** | Automated Engineering | Byte-identical JSON across runs | Byte-identical | **PASS** |
-| **Mutation Fuzz Gate** | Automated Engineering | 200 mutated PDFs with zero uncaught crashes | 200/200 passed | **PASS** |
-| **Latency & Memory Budgets** | Automated Engineering | p95 $\le 10,000\text{ ms}$, traced peak $\le 64.0\text{ MB}$ | Previous synthetic sample: 35.65 ms / 0.90 MB traced; worker RSS sampled at 512 MB | **PASS WITH SAMPLED RSS LIMIT** |
-| **Review UI on `needs_review`** | Automated Engineering | Interactive controls rendered | Verified | **PASS** |
-| **Zero Chrome on `auto_accepted`** | Automated Engineering | Existing viewer 100% unchanged | Verified | **PASS** |
-| **Body Text Stripping in Storage** | Automated Engineering | No body prose in corrections or PDF titles in shadow logs | Verified by follow-up tests | **PASS** |
-| **Real Dev Calibration Split** | Human Data / Annotation | $\ge 200$ real reviewed dev docs, with consent | 0/200 reviewed | **BLOCKED — PENDING HUMAN INPUT** |
-| **Locked Real Test Split Proof** | Human Data / Annotation | $\ge 300$ blind-labeled real test docs | 0/300 real test docs | **BLOCKED — PENDING HUMAN INPUT** |
-| **Locked Test Silent-Wrong Rate** | Real-World Validation | Silent wrong rate $\le 1.0\%$ ($n \ge 300$) | Unrun on locked split | **BLOCKED — PENDING HUMAN INPUT** |
-| **Live Shadow Mode Audit** | Real-World Operations | 50 live disagreements hand-audited favoring v2 | 0 live shadow samples | **BLOCKED — PENDING HUMAN INPUT** |
-| **PyMuPDF License Sign-off** | Legal / Compliance | AGPLv3 vs Commercial license sign-off | Unsigned | **BLOCKED — PENDING HUMAN INPUT** |
-| **Local OCR Memory Budget** | Automated Engineering | Isolated OCR extraction remains within the configured 512 MB sampled worker RSS watchdog | Scanned chapter CLI fixture extracts successfully at 72 DPI with ONNX intra/inter-op threads set to 1 | **PASS ON SYNTHETIC FIXTURE** |
-| **Production Cutover Approval** | Human Operational | Stakeholder sign-off for stage 1 canary (5%) | Pending audit | **BLOCKED — PENDING HUMAN INPUT** |
+| Gate                               | Category                | Target / Requirement                                                                     | Observed Value                                                                                        | Gate Status                       |
+| :--------------------------------- | :---------------------- | :--------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- | :-------------------------------- |
+| **Frozen SPEC / Schemas**          | Automated Engineering   | 31/31 sha256 checksums match                                                             | 31/31 OK                                                                                              | **PASS**                          |
+| **Legacy Extractor Isolation**     | Automated Engineering   | 0 diff lines on `pdf_chapter_extractor.py`                                               | 0 diff lines                                                                                          | **PASS**                          |
+| **Prohibited Scope Isolation**     | Automated Engineering   | 0 diffs on `eval/`, `gold/`, `chapter_engine/signals/`                                   | 0 diff lines                                                                                          | **PASS**                          |
+| **TypeScript Typecheck**           | Automated Engineering   | 0 errors across 3 workspaces                                                             | 0 errors                                                                                              | **PASS**                          |
+| **Contracts & Frontend Build**     | Automated Engineering   | Clean build on contracts & Vite client                                                   | Clean (1.47s)                                                                                         | **PASS**                          |
+| **Backend Integration Suite**      | Automated Engineering   | 100% pass on 15 chapter & 333 backend tests                                              | 100% pass                                                                                             | **PASS**                          |
+| **Frontend Unit Suite**            | Automated Engineering   | 100% pass on 176 frontend unit tests                                                     | 100% pass                                                                                             | **PASS**                          |
+| **Python Engine & Eval Suite**     | Automated Engineering   | 100% pass on 165 engine, eval, and tool tests                                            | 100% pass                                                                                             | **PASS**                          |
+| **Deterministic Extraction**       | Automated Engineering   | Byte-identical JSON across runs                                                          | Byte-identical                                                                                        | **PASS**                          |
+| **Mutation Fuzz Gate**             | Automated Engineering   | 200 mutated PDFs with zero uncaught crashes                                              | 200/200 passed                                                                                        | **PASS**                          |
+| **Latency & Memory Budgets**       | Automated Engineering   | p95 $\le 10,000\text{ ms}$, traced peak $\le 64.0\text{ MB}$                             | Previous synthetic sample: 35.65 ms / 0.90 MB traced; worker RSS sampled at 512 MB                    | **PASS WITH SAMPLED RSS LIMIT**   |
+| **Review UI on `needs_review`**    | Automated Engineering   | Interactive controls rendered                                                            | Verified                                                                                              | **PASS**                          |
+| **Zero Chrome on `auto_accepted`** | Automated Engineering   | Existing viewer 100% unchanged                                                           | Verified                                                                                              | **PASS**                          |
+| **Body Text Stripping in Storage** | Automated Engineering   | No body prose in corrections or PDF titles in shadow logs                                | Verified by follow-up tests                                                                           | **PASS**                          |
+| **Real Dev Calibration Split**     | Human Data / Annotation | $\ge 200$ real reviewed dev docs, with consent                                           | 0/200 reviewed                                                                                        | **BLOCKED — PENDING HUMAN INPUT** |
+| **Locked Real Test Split Proof**   | Human Data / Annotation | $\ge 300$ blind-labeled real test docs                                                   | 0/300 real test docs                                                                                  | **BLOCKED — PENDING HUMAN INPUT** |
+| **Locked Test Silent-Wrong Rate**  | Real-World Validation   | Silent wrong rate $\le 1.0\%$ ($n \ge 300$)                                              | Unrun on locked split                                                                                 | **BLOCKED — PENDING HUMAN INPUT** |
+| **Live Shadow Mode Audit**         | Real-World Operations   | 50 live disagreements hand-audited favoring v2                                           | 0 live shadow samples                                                                                 | **BLOCKED — PENDING HUMAN INPUT** |
+| **PyMuPDF License Sign-off**       | Legal / Compliance      | AGPLv3 vs Commercial license sign-off                                                    | Unsigned                                                                                              | **BLOCKED — PENDING HUMAN INPUT** |
+| **Local OCR Memory Budget**        | Automated Engineering   | Isolated OCR extraction remains within the configured 512 MB sampled worker RSS watchdog | Scanned chapter CLI fixture extracts successfully at 72 DPI with ONNX intra/inter-op threads set to 1 | **PASS ON SYNTHETIC FIXTURE**     |
+| **Production Cutover Approval**    | Human Operational       | Stakeholder sign-off for stage 1 canary (5%)                                             | Pending audit                                                                                         | **BLOCKED — PENDING HUMAN INPUT** |
 
 ---
 
 ## 7. Risks & Mitigations
 
 - **Risk: Premature Cutover Without Real Test Proof**
-  - *Mitigation:* The feature flag defaults to `false`. Dark-launch shadow mode allows months of evaluation without risk to users.
+  - _Mitigation:_ The feature flag defaults to `false`. Dark-launch shadow mode allows months of evaluation without risk to users.
 - **Risk: Unnoticed False Accepts in Production**
-  - *Mitigation:* Automatic alerting (`ALERT chapter_silent_wrong_threshold_exceeded`) fires if the user correction rate exceeds 1.0% ($n \ge 50$).
+  - _Mitigation:_ Automatic alerting (`ALERT chapter_silent_wrong_threshold_exceeded`) fires if the user correction rate exceeds 1.0% ($n \ge 50$).
 
 ---
 

@@ -20,22 +20,13 @@ test("getAttachmentVisualMeta classifies PDF, spreadsheet, code, text, and image
     getAttachmentVisualMeta({ name: "05_Prompt_Engineering.pdf", type: "application/pdf" }).label,
     "PDF"
   );
-  assert.equal(
-    getAttachmentVisualMeta({ name: "metrics.csv", type: "text/csv" }).label,
-    "CSV"
-  );
+  assert.equal(getAttachmentVisualMeta({ name: "metrics.csv", type: "text/csv" }).label, "CSV");
   assert.equal(
     getAttachmentVisualMeta({ name: "config.json", type: "application/json" }).label,
     "JSON"
   );
-  assert.equal(
-    getAttachmentVisualMeta({ name: "notes.md", type: "text/markdown" }).label,
-    "MD"
-  );
-  assert.equal(
-    getAttachmentVisualMeta({ name: "screenshot.png", type: "image/png" }).label,
-    "PNG"
-  );
+  assert.equal(getAttachmentVisualMeta({ name: "notes.md", type: "text/markdown" }).label, "MD");
+  assert.equal(getAttachmentVisualMeta({ name: "screenshot.png", type: "image/png" }).label, "PNG");
   assert.equal(isImageAttachment({ name: "diagram.png", type: "image/png" }), true);
   assert.equal(isImageAttachment({ name: "report.pdf", type: "application/pdf" }), false);
 });

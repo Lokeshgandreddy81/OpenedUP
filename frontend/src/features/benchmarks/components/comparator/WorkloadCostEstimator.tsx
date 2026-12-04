@@ -115,7 +115,10 @@ export const WorkloadCostEstimator: React.FC<WorkloadCostEstimatorProps> = ({ mo
             outputTokens
           );
           return (
-            <div key={model.id} className="min-h-32 min-w-0 rounded-none border border-neutral-200 bg-white px-5 py-5 sm:px-6">
+            <div
+              key={model.id}
+              className="min-h-32 min-w-0 rounded-none border border-neutral-200 bg-white px-5 py-5 sm:px-6"
+            >
               <div className="truncate text-base font-medium text-neutral-800" title={model.name}>
                 {model.name}
               </div>
@@ -123,13 +126,15 @@ export const WorkloadCostEstimator: React.FC<WorkloadCostEstimatorProps> = ({ mo
                 {estimate === null ? "Unavailable" : formatUsd(estimate.total)}
               </div>
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-neutral-600">
-                {estimate !== null
-                  ? <>
-                      <span>{formatUsd(estimate.input)} input</span>
-                      <span>{formatUsd(estimate.cachedInput)} cached</span>
-                      <span>{formatUsd(estimate.output)} output</span>
-                    </>
-                  : "Per-token rates not published"}
+                {estimate !== null ? (
+                  <>
+                    <span>{formatUsd(estimate.input)} input</span>
+                    <span>{formatUsd(estimate.cachedInput)} cached</span>
+                    <span>{formatUsd(estimate.output)} output</span>
+                  </>
+                ) : (
+                  "Per-token rates not published"
+                )}
               </div>
             </div>
           );

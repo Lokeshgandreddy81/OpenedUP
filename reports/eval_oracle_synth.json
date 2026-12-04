@@ -182,41 +182,26 @@
     "by_doc_type": {
       "book": {
         "auto_accept_rate": {
-          "ci_95": [
-            0.9725,
-            1.0
-          ],
+          "ci_95": [0.9725, 1.0],
           "n": 136,
           "rate": 1.0
         },
         "boundary_f1_t0_notitle": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "boundary_f1_t0_primary": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0,
           "precision": 1.0,
           "recall": 1.0
         },
         "boundary_f1_t1_with_title": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "document_exact_rate": {
-          "ci_95": [
-            0.9725,
-            1.0
-          ],
+          "ci_95": [0.9725, 1.0],
           "n": 136,
           "rate": 1.0
         },
@@ -237,10 +222,7 @@
           "rate": null
         },
         "silent_wrong_rate": {
-          "ci_95": [
-            0.0,
-            0.0275
-          ],
+          "ci_95": [0.0, 0.0275],
           "n": 136,
           "rate": 0.0,
           "rule_of_three_bound": 0.022058823529411766
@@ -249,41 +231,26 @@
       },
       "manual": {
         "auto_accept_rate": {
-          "ci_95": [
-            0.8064,
-            1.0
-          ],
+          "ci_95": [0.8064, 1.0],
           "n": 16,
           "rate": 1.0
         },
         "boundary_f1_t0_notitle": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "boundary_f1_t0_primary": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0,
           "precision": 1.0,
           "recall": 1.0
         },
         "boundary_f1_t1_with_title": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "document_exact_rate": {
-          "ci_95": [
-            0.8064,
-            1.0
-          ],
+          "ci_95": [0.8064, 1.0],
           "n": 16,
           "rate": 1.0
         },
@@ -304,10 +271,7 @@
           "rate": null
         },
         "silent_wrong_rate": {
-          "ci_95": [
-            0.0,
-            0.1936
-          ],
+          "ci_95": [0.0, 0.1936],
           "n": 16,
           "rate": 0.0,
           "rule_of_three_bound": 0.1875
@@ -316,41 +280,26 @@
       },
       "paper": {
         "auto_accept_rate": {
-          "ci_95": [
-            0.6756,
-            1.0
-          ],
+          "ci_95": [0.6756, 1.0],
           "n": 8,
           "rate": 1.0
         },
         "boundary_f1_t0_notitle": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "boundary_f1_t0_primary": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0,
           "precision": 0.0,
           "recall": 0.0
         },
         "boundary_f1_t1_with_title": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "document_exact_rate": {
-          "ci_95": [
-            0.6756,
-            1.0
-          ],
+          "ci_95": [0.6756, 1.0],
           "n": 8,
           "rate": 1.0
         },
@@ -371,10 +320,7 @@
           "rate": null
         },
         "silent_wrong_rate": {
-          "ci_95": [
-            0.0,
-            0.3244
-          ],
+          "ci_95": [0.0, 0.3244],
           "n": 8,
           "rate": 0.0,
           "rule_of_three_bound": 0.375
@@ -383,41 +329,26 @@
       },
       "textbook": {
         "auto_accept_rate": {
-          "ci_95": [
-            0.8064,
-            1.0
-          ],
+          "ci_95": [0.8064, 1.0],
           "n": 16,
           "rate": 1.0
         },
         "boundary_f1_t0_notitle": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "boundary_f1_t0_primary": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0,
           "precision": 1.0,
           "recall": 1.0
         },
         "boundary_f1_t1_with_title": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "document_exact_rate": {
-          "ci_95": [
-            0.8064,
-            1.0
-          ],
+          "ci_95": [0.8064, 1.0],
           "n": 16,
           "rate": 1.0
         },
@@ -438,10 +369,7 @@
           "rate": null
         },
         "silent_wrong_rate": {
-          "ci_95": [
-            0.0,
-            0.1936
-          ],
+          "ci_95": [0.0, 0.1936],
           "n": 16,
           "rate": 0.0,
           "rule_of_three_bound": 0.1875
@@ -452,41 +380,26 @@
     "by_language": {
       "en": {
         "auto_accept_rate": {
-          "ci_95": [
-            0.9776,
-            1.0
-          ],
+          "ci_95": [0.9776, 1.0],
           "n": 168,
           "rate": 1.0
         },
         "boundary_f1_t0_notitle": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "boundary_f1_t0_primary": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0,
           "precision": 1.0,
           "recall": 1.0
         },
         "boundary_f1_t1_with_title": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "document_exact_rate": {
-          "ci_95": [
-            0.9776,
-            1.0
-          ],
+          "ci_95": [0.9776, 1.0],
           "n": 168,
           "rate": 1.0
         },
@@ -507,10 +420,7 @@
           "rate": null
         },
         "silent_wrong_rate": {
-          "ci_95": [
-            0.0,
-            0.0224
-          ],
+          "ci_95": [0.0, 0.0224],
           "n": 168,
           "rate": 0.0,
           "rule_of_three_bound": 0.017857142857142856
@@ -519,41 +429,26 @@
       },
       "zh": {
         "auto_accept_rate": {
-          "ci_95": [
-            0.6756,
-            1.0
-          ],
+          "ci_95": [0.6756, 1.0],
           "n": 8,
           "rate": 1.0
         },
         "boundary_f1_t0_notitle": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "boundary_f1_t0_primary": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0,
           "precision": 1.0,
           "recall": 1.0
         },
         "boundary_f1_t1_with_title": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "document_exact_rate": {
-          "ci_95": [
-            0.6756,
-            1.0
-          ],
+          "ci_95": [0.6756, 1.0],
           "n": 8,
           "rate": 1.0
         },
@@ -574,10 +469,7 @@
           "rate": null
         },
         "silent_wrong_rate": {
-          "ci_95": [
-            0.0,
-            0.3244
-          ],
+          "ci_95": [0.0, 0.3244],
           "n": 8,
           "rate": 0.0,
           "rule_of_three_bound": 0.375
@@ -588,41 +480,26 @@
     "by_scanned": {
       "digital": {
         "auto_accept_rate": {
-          "ci_95": [
-            0.9786,
-            1.0
-          ],
+          "ci_95": [0.9786, 1.0],
           "n": 176,
           "rate": 1.0
         },
         "boundary_f1_t0_notitle": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "boundary_f1_t0_primary": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0,
           "precision": 1.0,
           "recall": 1.0
         },
         "boundary_f1_t1_with_title": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "document_exact_rate": {
-          "ci_95": [
-            0.9786,
-            1.0
-          ],
+          "ci_95": [0.9786, 1.0],
           "n": 176,
           "rate": 1.0
         },
@@ -643,10 +520,7 @@
           "rate": null
         },
         "silent_wrong_rate": {
-          "ci_95": [
-            0.0,
-            0.0214
-          ],
+          "ci_95": [0.0, 0.0214],
           "n": 176,
           "rate": 0.0,
           "rule_of_three_bound": 0.017045454545454544
@@ -657,41 +531,26 @@
     "by_script": {
       "Han": {
         "auto_accept_rate": {
-          "ci_95": [
-            0.6756,
-            1.0
-          ],
+          "ci_95": [0.6756, 1.0],
           "n": 8,
           "rate": 1.0
         },
         "boundary_f1_t0_notitle": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "boundary_f1_t0_primary": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0,
           "precision": 1.0,
           "recall": 1.0
         },
         "boundary_f1_t1_with_title": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "document_exact_rate": {
-          "ci_95": [
-            0.6756,
-            1.0
-          ],
+          "ci_95": [0.6756, 1.0],
           "n": 8,
           "rate": 1.0
         },
@@ -712,10 +571,7 @@
           "rate": null
         },
         "silent_wrong_rate": {
-          "ci_95": [
-            0.0,
-            0.3244
-          ],
+          "ci_95": [0.0, 0.3244],
           "n": 8,
           "rate": 0.0,
           "rule_of_three_bound": 0.375
@@ -724,41 +580,26 @@
       },
       "Latin": {
         "auto_accept_rate": {
-          "ci_95": [
-            0.9776,
-            1.0
-          ],
+          "ci_95": [0.9776, 1.0],
           "n": 168,
           "rate": 1.0
         },
         "boundary_f1_t0_notitle": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "boundary_f1_t0_primary": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0,
           "precision": 1.0,
           "recall": 1.0
         },
         "boundary_f1_t1_with_title": {
-          "ci_95": [
-            1.0,
-            1.0
-          ],
+          "ci_95": [1.0, 1.0],
           "f1": 1.0
         },
         "document_exact_rate": {
-          "ci_95": [
-            0.9776,
-            1.0
-          ],
+          "ci_95": [0.9776, 1.0],
           "n": 168,
           "rate": 1.0
         },
@@ -779,10 +620,7 @@
           "rate": null
         },
         "silent_wrong_rate": {
-          "ci_95": [
-            0.0,
-            0.0224
-          ],
+          "ci_95": [0.0, 0.0224],
           "n": 168,
           "rate": 0.0,
           "rule_of_three_bound": 0.017857142857142856
@@ -793,41 +631,26 @@
     "failing_documents": [],
     "overall": {
       "auto_accept_rate": {
-        "ci_95": [
-          0.9786,
-          1.0
-        ],
+        "ci_95": [0.9786, 1.0],
         "n": 176,
         "rate": 1.0
       },
       "boundary_f1_t0_notitle": {
-        "ci_95": [
-          1.0,
-          1.0
-        ],
+        "ci_95": [1.0, 1.0],
         "f1": 1.0
       },
       "boundary_f1_t0_primary": {
-        "ci_95": [
-          1.0,
-          1.0
-        ],
+        "ci_95": [1.0, 1.0],
         "f1": 1.0,
         "precision": 1.0,
         "recall": 1.0
       },
       "boundary_f1_t1_with_title": {
-        "ci_95": [
-          1.0,
-          1.0
-        ],
+        "ci_95": [1.0, 1.0],
         "f1": 1.0
       },
       "document_exact_rate": {
-        "ci_95": [
-          0.9786,
-          1.0
-        ],
+        "ci_95": [0.9786, 1.0],
         "n": 176,
         "rate": 1.0
       },
@@ -848,10 +671,7 @@
         "rate": null
       },
       "silent_wrong_rate": {
-        "ci_95": [
-          0.0,
-          0.0214
-        ],
+        "ci_95": [0.0, 0.0214],
         "n": 176,
         "rate": 0.0,
         "rule_of_three_bound": 0.017045454545454544

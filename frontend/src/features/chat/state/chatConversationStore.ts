@@ -1,8 +1,6 @@
 import type { ChatConversation, ChatMessage } from "../components/chatTypes";
 
-export type ChatConversationUpdate<T> =
-  | readonly T[]
-  | ((current: readonly T[]) => readonly T[]);
+export type ChatConversationUpdate<T> = readonly T[] | ((current: readonly T[]) => readonly T[]);
 
 export interface ChatConversationSnapshot {
   conversations: readonly ChatConversation[];

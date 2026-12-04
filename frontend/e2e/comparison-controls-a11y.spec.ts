@@ -59,9 +59,7 @@ test.describe("comparison controls browser accessibility", () => {
     await expect(sortTrigger).toBeFocused();
     await expect(sortTrigger).toContainText("Price: highest first");
     await expect(liveRegion).toHaveText("Sorted by Price: highest first.");
-    await expect(page.locator("tbody tr").first().locator("th[scope='row']")).toContainText(
-      "Beta"
-    );
+    await expect(page.locator("tbody tr").first().locator("th[scope='row']")).toContainText("Beta");
 
     // Tab closes the open sort listbox
     await page.keyboard.press("ArrowDown");

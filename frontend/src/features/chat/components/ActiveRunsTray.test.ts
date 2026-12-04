@@ -37,7 +37,9 @@ test("active runs tray exposes run phase and a run-scoped stop control without p
 test("completed unread runs show done state and do not expose stop", () => {
   const markup = renderToStaticMarkup(
     createElement(ActiveRunsTray, {
-      runs: [{ runKey: "conversation-b", title: "API latency", status: "completed", isUnread: true }],
+      runs: [
+        { runKey: "conversation-b", title: "API latency", status: "completed", isUnread: true },
+      ],
     })
   );
 

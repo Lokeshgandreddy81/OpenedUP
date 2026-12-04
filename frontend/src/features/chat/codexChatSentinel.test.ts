@@ -20,10 +20,7 @@ function estimateDraftTokens(
   if (!text && attachments.length === 0) return 0;
   const textTokens = text ? Math.ceil(text.length / 4) : 0;
   const attachmentTokens = attachments.reduce((total, att) => {
-    if (
-      att.base64Data &&
-      (att.mimeType?.startsWith("image/") || att.type?.startsWith("image/"))
-    ) {
+    if (att.base64Data && (att.mimeType?.startsWith("image/") || att.type?.startsWith("image/"))) {
       return total + 258;
     }
     return total + Math.ceil((att.size || 0) / 4);
@@ -91,7 +88,8 @@ test("CODEX SENTINEL: Design system metrics enforcement baseline", () => {
   assert.ok(headingClasses.includes("font-serif"), "Headings must use font-serif");
   assert.ok(headingClasses.includes("tracking-tight"), "Headings must use tracking-tight");
 
-  const pillButtonClasses = "inline-flex items-center gap-1 rounded-full border border-neutral-200/60 bg-neutral-50 px-2.5 py-1 text-[11px] font-mono tabular-nums text-neutral-600";
+  const pillButtonClasses =
+    "inline-flex items-center gap-1 rounded-full border border-neutral-200/60 bg-neutral-50 px-2.5 py-1 text-[11px] font-mono tabular-nums text-neutral-600";
   assert.ok(pillButtonClasses.includes("rounded-full"), "Pills must use rounded-full");
   assert.ok(pillButtonClasses.includes("border-neutral-200/60"), "Pills must use subtle borders");
   assert.ok(pillButtonClasses.includes("tabular-nums"), "Metrics must use tabular-nums");

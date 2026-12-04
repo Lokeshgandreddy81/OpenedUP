@@ -31,9 +31,7 @@ export const RoadmapNodeProgressMark: React.FC<{
           variant === "dark" ? "border-white" : "border-neutral-900"
         }`}
       >
-        <span
-          className={`h-1.5 w-1.5 ${variant === "dark" ? "bg-white" : "bg-neutral-900"}`}
-        />
+        <span className={`h-1.5 w-1.5 ${variant === "dark" ? "bg-white" : "bg-neutral-900"}`} />
       </span>
     );
   }
@@ -89,7 +87,8 @@ export function getCatalogNodeStateClasses(
   if (variant === "dark") {
     const selectedRing = isSelected ? "ring-2 ring-neutral-950 ring-offset-2" : "";
     if (status === "completed") return `bg-neutral-800 text-white/80 ${selectedRing}`;
-    if (status === "in_progress") return `bg-neutral-900 text-white ring-1 ring-neutral-400 ${selectedRing}`;
+    if (status === "in_progress")
+      return `bg-neutral-900 text-white ring-1 ring-neutral-400 ${selectedRing}`;
     if (status === "skipped") return `bg-neutral-600 text-white/75 ${selectedRing}`;
     return `bg-neutral-900 text-white hover:bg-neutral-800 ${selectedRing}`;
   }
@@ -111,7 +110,9 @@ export function getCatalogNodeStateClasses(
 }
 
 export function getCatalogNodeDimClass(isDimmed?: boolean): string {
-  return isDimmed ? "opacity-25 transition-opacity duration-150" : "opacity-100 transition-opacity duration-150";
+  return isDimmed
+    ? "opacity-25 transition-opacity duration-150"
+    : "opacity-100 transition-opacity duration-150";
 }
 
 export function buildInspectorProps(
@@ -121,7 +122,11 @@ export function buildInspectorProps(
   onOpenLinkedRoadmap: (roadmapId: string) => void
 ): Omit<
   RoadmapTopicInspectorProps,
-  "onResizeStart" | "onResizeByKeyboard" | "inspectorWidth" | "inspectorMinWidth" | "inspectorMaxWidth"
+  | "onResizeStart"
+  | "onResizeByKeyboard"
+  | "inspectorWidth"
+  | "inspectorMinWidth"
+  | "inspectorMaxWidth"
 > | null {
   const topic = controller.selectedTopic;
   if (!topic) return null;
@@ -194,7 +199,9 @@ export const RoadmapCheckpointButton: React.FC<RoadmapCheckpointButtonProps> = (
           <span className={status === "completed" ? "line-through decoration-neutral-400" : ""}>
             {label}
           </span>
-          {hasProof && <Link2 size={12} className="shrink-0 text-neutral-500" aria-label="Proof attached" />}
+          {hasProof && (
+            <Link2 size={12} className="shrink-0 text-neutral-500" aria-label="Proof attached" />
+          )}
         </span>
       </button>
     );
@@ -225,10 +232,14 @@ export const RoadmapCheckpointButton: React.FC<RoadmapCheckpointButtonProps> = (
         ) : (
           <RoadmapNodeProgressMark status={status} variant="light" />
         )}
-        <span className={`min-w-0 leading-relaxed ${status === "completed" ? "line-through decoration-neutral-400" : ""}`}>
+        <span
+          className={`min-w-0 leading-relaxed ${status === "completed" ? "line-through decoration-neutral-400" : ""}`}
+        >
           {label}
         </span>
-        {hasProof && <Link2 size={12} className="shrink-0 text-neutral-500" aria-label="Proof attached" />}
+        {hasProof && (
+          <Link2 size={12} className="shrink-0 text-neutral-500" aria-label="Proof attached" />
+        )}
       </button>
     </div>
   );
@@ -281,7 +292,11 @@ export const RoadmapRelatedLinksSection: React.FC<{
       <h2 className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
         {title}
       </h2>
-      <div className={placement === "header" ? "mt-3 flex flex-wrap gap-2" : "mt-4 flex flex-wrap gap-2"}>
+      <div
+        className={
+          placement === "header" ? "mt-3 flex flex-wrap gap-2" : "mt-4 flex flex-wrap gap-2"
+        }
+      >
         {links.map((link) => (
           <RoadmapLinkPill
             key={link.roadmapId}

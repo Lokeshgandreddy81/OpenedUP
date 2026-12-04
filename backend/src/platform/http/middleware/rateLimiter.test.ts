@@ -121,7 +121,8 @@ test("concurrent stream cap rejects the fourth stream with the configured contra
     assert.equal(res.getHeader("retry-after"), "1");
     assert.match(String(res.body["error"]), /Too many concurrent streaming requests/i);
     assert.deepEqual(res.body, {
-      error: "Too many concurrent streaming requests. Please wait for an existing stream to complete.",
+      error:
+        "Too many concurrent streaming requests. Please wait for an existing stream to complete.",
       code: "MAX_CONCURRENT_STREAMS",
       maxConcurrent: 3,
     });
@@ -161,9 +162,13 @@ test("finish, close, and error each release one slot exactly once", () => {
 
   let nextCalled = false;
   const nextResponse = new MockResponse();
-  streamLimiter(createMockReq(user, "stream-after-release"), nextResponse as unknown as Response, () => {
-    nextCalled = true;
-  });
+  streamLimiter(
+    createMockReq(user, "stream-after-release"),
+    nextResponse as unknown as Response,
+    () => {
+      nextCalled = true;
+    }
+  );
   assert.equal(nextCalled, true);
   assert.equal(streamLimiter.getActiveCount(user), 1);
 });
@@ -224,4 +229,3 @@ test("Rate limiter ignores spoofed X-Forwarded-For headers when unauthenticated"
   assert.equal(next3, false, "Spoofed X-Forwarded-For must not bypass rate limiter");
   assert.equal(res3.statusCode, 429);
 });
-

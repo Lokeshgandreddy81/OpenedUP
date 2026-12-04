@@ -2,10 +2,14 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-test("calculator scenarios save, compare, restore, delete, and survive reload", async ({ page }) => {
+test("calculator scenarios save, compare, restore, delete, and survive reload", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
-  await page.goto("/intelligent-ui-chat-preview.html?case=project-planning&conversation=scenario-e2e");
+  await page.goto(
+    "/intelligent-ui-chat-preview.html?case=project-planning&conversation=scenario-e2e"
+  );
 
   const calculator = page.locator("[data-ripple-calculator]");
   const effort = calculator.getByRole("spinbutton", { name: /Estimated effort/ });
@@ -34,7 +38,10 @@ test("calculator scenarios save, compare, restore, delete, and survive reload", 
   await expect(scenarioRows.nth(1)).toContainText("Scenario 1 copy");
   await expect(scenarioRows.nth(1)).toContainText("6");
 
-  await scenarioRows.nth(1).getByRole("button", { name: "Rename scenario Scenario 1 copy" }).click();
+  await scenarioRows
+    .nth(1)
+    .getByRole("button", { name: "Rename scenario Scenario 1 copy" })
+    .click();
   const renameInput = calculator.locator("form").getByRole("textbox");
   await expect(renameInput).toHaveValue("Scenario 1 copy");
   await renameInput.fill("scenario 1");
@@ -47,13 +54,27 @@ test("calculator scenarios save, compare, restore, delete, and survive reload", 
   const screenshots = path.join(process.cwd(), "specs/intelligent-ui-workbench/assets");
   mkdirSync(screenshots, { recursive: true });
   await saved.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: path.join(screenshots, "saved-scenarios-desktop.png"), animations: "disabled" });
-  await saved.screenshot({ path: path.join(screenshots, "saved-scenarios-desktop-crop.png"), animations: "disabled" });
+  await page.screenshot({
+    path: path.join(screenshots, "saved-scenarios-desktop.png"),
+    animations: "disabled",
+  });
+  await saved.screenshot({
+    path: path.join(screenshots, "saved-scenarios-desktop-crop.png"),
+    animations: "disabled",
+  });
   await page.setViewportSize({ width: 375, height: 844 });
   await saved.scrollIntoViewIfNeeded();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: path.join(screenshots, "saved-scenarios-mobile.png"), animations: "disabled" });
-  await saved.screenshot({ path: path.join(screenshots, "saved-scenarios-mobile-crop.png"), animations: "disabled" });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    .toBe(true);
+  await page.screenshot({
+    path: path.join(screenshots, "saved-scenarios-mobile.png"),
+    animations: "disabled",
+  });
+  await saved.screenshot({
+    path: path.join(screenshots, "saved-scenarios-mobile-crop.png"),
+    animations: "disabled",
+  });
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await capacity.fill("20");
@@ -77,7 +98,9 @@ test("calculator scenarios save, compare, restore, delete, and survive reload", 
   await expect(scenarioRows.nth(2)).toContainText("3");
   await expect(scenarioRows).toHaveCount(5);
   await expect(calculator.getByRole("button", { name: "Save scenario" })).toBeDisabled();
-  await expect(scenarioRows.nth(0).getByRole("button", { name: "Duplicate scenario Scenario 1" })).toBeDisabled();
+  await expect(
+    scenarioRows.nth(0).getByRole("button", { name: "Duplicate scenario Scenario 1" })
+  ).toBeDisabled();
   await expect(saved).toContainText("Delete a saved scenario to make room for another.");
 
   await effort.fill("100");
@@ -93,6 +116,8 @@ test("calculator scenarios save, compare, restore, delete, and survive reload", 
   await saved.getByRole("button", { name: "Delete scenario Expanded option" }).click();
   await expect(scenarioRows).toHaveCount(1);
   await page.reload();
-  await expect(calculator.getByRole("region", { name: "Saved calculator scenarios" })).toContainText("Scenario 1");
+  await expect(
+    calculator.getByRole("region", { name: "Saved calculator scenarios" })
+  ).toContainText("Scenario 1");
   await expect(calculator.locator(":scope > div[aria-live=polite] output")).toHaveText("6");
 });

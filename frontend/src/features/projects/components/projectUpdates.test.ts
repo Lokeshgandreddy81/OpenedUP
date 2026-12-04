@@ -266,4 +266,3 @@ test("knowledge files estimation scales dynamically when files are added to a pr
   assert.ok(withTwoFiles > withOneFile);
   assert.ok(withTwoFiles <= MAX_PROJECT_TOKENS);
 });
-

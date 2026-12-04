@@ -599,7 +599,8 @@ export const CostChartCard: React.FC = () => {
                 <div className="flex items-center justify-between gap-4 mt-5 text-[12px] text-neutral-500">
                   <span className="tabular-nums">
                     Showing {pageStart + 1}–
-                    {Math.min(pageStart + COST_CHART_PAGE_SIZE, chartModels.length)} of {chartModels.length} measured configurations
+                    {Math.min(pageStart + COST_CHART_PAGE_SIZE, chartModels.length)} of{" "}
+                    {chartModels.length} measured configurations
                   </span>
                   <div className="flex shrink-0 items-center gap-2">
                     <button

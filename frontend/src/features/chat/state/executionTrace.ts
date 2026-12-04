@@ -21,7 +21,10 @@ export interface ExecutionTraceView {
   toolSummaries: Array<{ name: string; summary: string; status: string; durationLabel?: string }>;
 }
 
-function formatTraceDuration(durationMs?: number, fallbackThinkingTime?: string): string | undefined {
+function formatTraceDuration(
+  durationMs?: number,
+  fallbackThinkingTime?: string
+): string | undefined {
   if (typeof durationMs === "number" && Number.isFinite(durationMs) && durationMs >= 0) {
     const seconds = durationMs / 1000;
     if (seconds < 1 && durationMs > 0) return "<1s";
@@ -54,8 +57,8 @@ export function deriveExecutionTraceView(message: ChatMessage): ExecutionTraceVi
   const stepsCount =
     typeof message.executionTrace?.stepsCount === "number"
       ? message.executionTrace.stepsCount
-      : message.taskPlan?.length ??
-        (message.swarmState?.agents.length ? message.swarmState.agents.length + 1 : 0);
+      : (message.taskPlan?.length ??
+        (message.swarmState?.agents.length ? message.swarmState.agents.length + 1 : 0));
 
   const usage = message.usage;
   let tokens: ExecutionTraceTokenBreakdown | undefined;
@@ -107,7 +110,12 @@ export function deriveExecutionTraceView(message: ChatMessage): ExecutionTraceVi
     summary: event.summary,
     status: event.status,
     ...(typeof event.durationMs === "number"
-      ? { durationLabel: event.durationMs < 1000 ? `${event.durationMs}ms` : `${(event.durationMs / 1000).toFixed(1)}s` }
+      ? {
+          durationLabel:
+            event.durationMs < 1000
+              ? `${event.durationMs}ms`
+              : `${(event.durationMs / 1000).toFixed(1)}s`,
+        }
       : {}),
   }));
 

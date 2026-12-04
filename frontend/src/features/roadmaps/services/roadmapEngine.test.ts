@@ -95,14 +95,8 @@ test("getCatalogRoadmapChapters: retrieves curated roadmaps and strips prefixes"
   // 5. Uncataloged arbitrary roadmap generates default 8-step curriculum
   const customChapters = getCatalogRoadmapChapters("quantum-computing", "Quantum Computing");
   assert.equal(customChapters.length, 8);
-  assert.equal(
-    customChapters[0]!.merchant,
-    "Quantum Computing Foundations & Core Principles"
-  );
-  assert.equal(
-    customChapters[7]!.merchant,
-    "Production Deployment & Maintenance"
-  );
+  assert.equal(customChapters[0]!.merchant, "Quantum Computing Foundations & Core Principles");
+  assert.equal(customChapters[7]!.merchant, "Production Deployment & Maintenance");
 });
 
 test("generateRoadmapFromChapters: produces complete dependency graph with progress metrics", () => {
@@ -114,10 +108,7 @@ test("generateRoadmapFromChapters: produces complete dependency graph with progr
 
   assert.equal(graph.totalChapters, chapters.length);
   assert.equal(graph.totalCompleted, 2);
-  assert.equal(
-    graph.progressPercent,
-    Math.round((2 / chapters.length) * 100)
-  );
+  assert.equal(graph.progressPercent, Math.round((2 / chapters.length) * 100));
 
   // Verify linear prerequisite chain
   for (let i = 1; i < graph.allNodes.length; i++) {
@@ -173,8 +164,11 @@ test("curated roadmap graphs preserve catalog topics and dependency integrity", 
     assert.equal(flowNodeIdSet.size, flowNodeIds.length, `${roadmapId}: duplicate flow nodes`);
     assert.equal(edgePairSet.size, edgePairs.length, `${roadmapId}: duplicate edges`);
     assert.ok(
-      graph.flowEdges.every((edge) =>
-        edge.source !== edge.target && flowNodeIdSet.has(edge.source) && flowNodeIdSet.has(edge.target)
+      graph.flowEdges.every(
+        (edge) =>
+          edge.source !== edge.target &&
+          flowNodeIdSet.has(edge.source) &&
+          flowNodeIdSet.has(edge.target)
       ),
       `${roadmapId}: self-loop or dangling edge`
     );
@@ -192,7 +186,10 @@ test("curated roadmap graphs preserve catalog topics and dependency integrity", 
 
     for (const node of graph.flowNodes.filter((candidate) => candidate.type === "branchNode")) {
       const parentId = node.data.parentId;
-      assert.ok(parentId && flowNodeIdSet.has(parentId), `${roadmapId}: missing parent for ${node.id}`);
+      assert.ok(
+        parentId && flowNodeIdSet.has(parentId),
+        `${roadmapId}: missing parent for ${node.id}`
+      );
       assert.ok(
         edgePairSet.has(`${parentId}->${node.id}`),
         `${roadmapId}: missing parent edge for ${node.id}`
@@ -257,4 +254,3 @@ test("roadmap spine edges connect through a shared vertical anchor", () => {
     }
   }
 });
-

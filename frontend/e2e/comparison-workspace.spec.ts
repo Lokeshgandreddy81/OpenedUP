@@ -26,7 +26,9 @@ function runFullTraceFixture(scenario: "valid" | "near-miss" | "always-invalid" 
 }
 
 test.describe("comparison workspace integration", () => {
-  test("long completed messages collapse and expand with accessible arrows on desktop and mobile", async ({ page }) => {
+  test("long completed messages collapse and expand with accessible arrows on desktop and mobile", async ({
+    page,
+  }) => {
     const longMessage = Array.from(
       { length: 30 },
       (_, index) =>
@@ -78,7 +80,9 @@ test.describe("comparison workspace integration", () => {
     }
   });
 
-  test("comparison results lead the workspace and prose tables have a clean responsive surface", async ({ page }) => {
+  test("comparison results lead the workspace and prose tables have a clean responsive surface", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
     await page.goto("/intelligent-ui-chat-preview.html?case=comparison-markdown");
@@ -131,7 +135,9 @@ test.describe("comparison workspace integration", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.setViewportSize({ width: 375, height: 812 });
-    const resultBounds = await workspace.getByRole("region", { name: "Options by criteria" }).boundingBox();
+    const resultBounds = await workspace
+      .getByRole("region", { name: "Options by criteria" })
+      .boundingBox();
     const priorityBounds = await workspace.getByTestId("comparison-weight-controls").boundingBox();
     expect(resultBounds).not.toBeNull();
     expect(priorityBounds).not.toBeNull();
@@ -436,7 +442,9 @@ test.describe("comparison workspace integration", () => {
     await expect(workspace).toBeVisible();
     await expect(page.getByRole("alert", { name: "Visualization error" })).toHaveCount(0);
     await expect(page.getByText("Specialist research is ready.")).toBeVisible();
-    await expect(page.getByText("Recommendation: choose the Ather Rizta for its safety features.")).toBeVisible();
+    await expect(
+      page.getByText("Recommendation: choose the Ather Rizta for its safety features.")
+    ).toBeVisible();
     await page.screenshot({ path: "test-results/intelligent-ui-prose-recommendation.png" });
   });
 
@@ -528,7 +536,8 @@ test.describe("comparison workspace integration", () => {
       const lastButton = buttons[buttons.length - 1]!.getBoundingClientRect();
       const canvasBounds = canvas.getBoundingClientRect();
       return Math.abs(
-        firstButton.left + (lastButton.right - firstButton.left) / 2 -
+        firstButton.left +
+          (lastButton.right - firstButton.left) / 2 -
           (canvasBounds.left + canvasBounds.width / 2)
       );
     });
@@ -557,7 +566,13 @@ test.describe("comparison workspace integration", () => {
         const detailBounds = detail.getBoundingClientRect();
         return detailBounds.top >= nodeBounds.top && detailBounds.bottom <= nodeBounds.bottom - 4
           ? []
-          : [{ label: node.getAttribute("aria-label"), nodeBounds: nodeBounds.toJSON(), detailBounds: detailBounds.toJSON() }];
+          : [
+              {
+                label: node.getAttribute("aria-label"),
+                nodeBounds: nodeBounds.toJSON(),
+                detailBounds: detailBounds.toJSON(),
+              },
+            ];
       });
     });
     expect(nodeDescriptionsOutsideCards).toEqual([]);
@@ -618,7 +633,8 @@ test.describe("comparison workspace integration", () => {
     expect(
       jumpButtonBounds!.x < secondStepDescriptionBounds!.x + secondStepDescriptionBounds!.width &&
         jumpButtonBounds!.x + jumpButtonBounds!.width > secondStepDescriptionBounds!.x &&
-        jumpButtonBounds!.y < secondStepDescriptionBounds!.y + secondStepDescriptionBounds!.height &&
+        jumpButtonBounds!.y <
+          secondStepDescriptionBounds!.y + secondStepDescriptionBounds!.height &&
         jumpButtonBounds!.y + jumpButtonBounds!.height > secondStepDescriptionBounds!.y
     ).toBe(false);
     await page.setViewportSize({ width: 375, height: 1024 });
@@ -724,7 +740,9 @@ test.describe("comparison workspace integration", () => {
     expect(desktopDimensions.width).toBeLessThanOrEqual(1440);
     expect(desktopDimensions.scrollWidth - desktopDimensions.clientWidth).toBeLessThanOrEqual(1);
     expect(desktopDimensions.documentWidth).toBeLessThanOrEqual(1440);
-    await calculator.screenshot({ path: "test-results/intelligent-ui-project-planning-desktop.png" });
+    await calculator.screenshot({
+      path: "test-results/intelligent-ui-project-planning-desktop.png",
+    });
 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.reload();
@@ -732,7 +750,11 @@ test.describe("comparison workspace integration", () => {
     await expect(calculator).toBeVisible();
     await expect(calculator.getByText("Effort is measured in person-days.")).toBeVisible();
     await expect(calculator.getByText("Team capacity stays steady each week.")).toBeVisible();
-    await expect(calculator.getByText("Work is treated as sequential; dependencies and calendar time are not modeled.")).toBeVisible();
+    await expect(
+      calculator.getByText(
+        "Work is treated as sequential; dependencies and calendar time are not modeled."
+      )
+    ).toBeVisible();
     await expect(calculator.getByText("Estimated duration (weeks)")).toBeVisible();
     await expect(page.getByText("4", { exact: true })).toBeVisible();
 
@@ -772,13 +794,18 @@ test.describe("comparison workspace integration", () => {
     expect(dimensions.width).toBeLessThanOrEqual(375);
     expect(dimensions.scrollWidth - dimensions.clientWidth).toBeLessThanOrEqual(1);
     expect(dimensions.documentWidth).toBeLessThanOrEqual(375);
-    await calculator.screenshot({ path: "test-results/intelligent-ui-project-planning-mobile.png" });
+    await calculator.screenshot({
+      path: "test-results/intelligent-ui-project-planning-mobile.png",
+    });
   });
 
   test("decision guide preserves answers, shows selected trade-offs, and submits only on Continue", async ({
     page,
   }) => {
-    const checkOverflow = async (guide: ReturnType<typeof page.getByRole>, viewportWidth: number) => {
+    const checkOverflow = async (
+      guide: ReturnType<typeof page.getByRole>,
+      viewportWidth: number
+    ) => {
       const dimensions = await guide.evaluate((element) => ({
         width: element.getBoundingClientRect().width,
         scrollWidth: element.scrollWidth,
@@ -836,7 +863,9 @@ test.describe("comparison workspace integration", () => {
     await expect(desktopSubmission).toContainText("A: Capacity is constrained");
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/intelligent-ui-chat-preview.html?case=decision-guide&conversation=decision-guide-mobile");
+    await page.goto(
+      "/intelligent-ui-chat-preview.html?case=decision-guide&conversation=decision-guide-mobile"
+    );
     guide = page.getByRole("region", { name: "Choose a delivery approach" });
     await expect(guide).toBeVisible();
     await expect(guide.getByRole("button", { name: "Next" })).toBeDisabled();
@@ -854,7 +883,8 @@ test.describe("comparison workspace integration", () => {
     const jumpBounds = await jumpToLatest.boundingBox();
     expect(continueBounds).not.toBeNull();
     expect(jumpBounds).not.toBeNull();
-    if (!continueBounds || !jumpBounds) throw new Error("Expected visible decision-guide footer controls.");
+    if (!continueBounds || !jumpBounds)
+      throw new Error("Expected visible decision-guide footer controls.");
     expect(continueBounds.x + continueBounds.width + 4).toBeLessThanOrEqual(jumpBounds.x);
     await guide.screenshot({ path: "test-results/intelligent-ui-decision-guide-mobile.png" });
     await continueButton.click();

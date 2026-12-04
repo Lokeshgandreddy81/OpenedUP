@@ -227,17 +227,22 @@ export class ConversationRepository {
     };
   }
 
-  async getCheckpoint(userId: string, conversationId: string): Promise<ConversationCheckpoint | null> {
+  async getCheckpoint(
+    userId: string,
+    conversationId: string
+  ): Promise<ConversationCheckpoint | null> {
     const row = await this.db.get(
       `SELECT summary, covered_through_sequence, created_at
        FROM conversation_checkpoints WHERE user_id = ? AND conversation_id = ?`,
       [userId, conversationId]
     );
-    return row ? {
-      summary: String(row["summary"]),
-      coveredThroughSequence: Number(row["covered_through_sequence"]),
-      createdAt: Number(row["created_at"]),
-    } : null;
+    return row
+      ? {
+          summary: String(row["summary"]),
+          coveredThroughSequence: Number(row["covered_through_sequence"]),
+          createdAt: Number(row["created_at"]),
+        }
+      : null;
   }
 
   async saveCheckpoint(

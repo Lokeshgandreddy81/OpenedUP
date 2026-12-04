@@ -122,70 +122,113 @@ export const FeaturesPage: React.FC = () => {
           sections={productSections}
         />
 
-        <main id="top" className="w-full max-w-[640px] pt-28 pb-24 lg:pt-16 select-none pointer-events-auto">
-          <section id="overview" className="scroll-mt-20 border-b border-neutral-200 pb-10 lg:scroll-mt-16">
+        <main
+          id="top"
+          className="w-full max-w-[640px] pt-28 pb-24 lg:pt-16 select-none pointer-events-auto"
+        >
+          <section
+            id="overview"
+            className="scroll-mt-20 border-b border-neutral-200 pb-10 lg:scroll-mt-16"
+          >
             <h1 className="m-0 text-[36px] font-normal leading-[1.12] tracking-[-0.035em] text-[#111418] sm:text-[40px]">
               <span className="block">Understand the source.</span>
               <span className="block">Shape the work.</span>
               <span className="block">Keep going.</span>
             </h1>
             <p className="mb-0 mt-6 text-[17px] leading-[1.6] text-[#5f6368] sm:text-[18px]">
-              Sara brings long documents, receipts, conversations, and code into one workspace. Read by chapter, ask questions with the source close, turn useful answers into clear views, and continue the work in projects, roadmaps, or artifacts.
+              Sara brings long documents, receipts, conversations, and code into one workspace. Read
+              by chapter, ask questions with the source close, turn useful answers into clear views,
+              and continue the work in projects, roadmaps, or artifacts.
             </p>
           </section>
 
-          <section className="border-b border-neutral-200 py-10" aria-labelledby="product-map-heading">
-            <h2 id="product-map-heading" className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+          <section
+            className="border-b border-neutral-200 py-10"
+            aria-labelledby="product-map-heading"
+          >
+            <h2
+              id="product-map-heading"
+              className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]"
+            >
               What Sara is
             </h2>
             <p className="mb-0 mt-3 text-[16px] leading-[1.55] text-[#5f6368]">
-              A workspace for learning and creating, from the first source to the work it helps you make.
+              A workspace for learning and creating, from the first source to the work it helps you
+              make.
             </p>
             <div className="mt-6 divide-y divide-neutral-200 border-y border-neutral-200">
               {productFlows.map((flow) => (
-                <div key={flow.startingPoint} className="grid gap-2 py-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-5">
-                  <h3 className="m-0 text-[15px] font-medium text-[#111418]">{flow.startingPoint}</h3>
+                <div
+                  key={flow.startingPoint}
+                  className="grid gap-2 py-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-5"
+                >
+                  <h3 className="m-0 text-[15px] font-medium text-[#111418]">
+                    {flow.startingPoint}
+                  </h3>
                   <div>
                     <p className="m-0 text-[15px] leading-[1.55] text-[#5f6368]">{flow.work}</p>
-                    <p className="mb-0 mt-2 text-[14px] leading-[1.5] text-[#7a7f85]">{flow.next}</p>
+                    <p className="mb-0 mt-2 text-[14px] leading-[1.5] text-[#7a7f85]">
+                      {flow.next}
+                    </p>
                   </div>
                 </div>
               ))}
             </div>
           </section>
 
-          <section id="documents" className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16" aria-labelledby="documents-heading">
-            <h2 id="documents-heading" className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+          <section
+            id="documents"
+            className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16"
+            aria-labelledby="documents-heading"
+          >
+            <h2
+              id="documents-heading"
+              className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]"
+            >
               Long material, easier to work through
             </h2>
             <p className="mb-0 mt-3 text-[16px] leading-[1.6] text-[#5f6368]">
-              A large PDF is more than a block of text. Sara gives it a chapter structure you can move through, lets you focus questions on the material you are reading, and keeps citations tied to the original pages so you can check the answer in context.
+              A large PDF is more than a block of text. Sara gives it a chapter structure you can
+              move through, lets you focus questions on the material you are reading, and keeps
+              citations tied to the original pages so you can check the answer in context.
             </p>
             <div className="mt-6 grid gap-6 sm:grid-cols-2">
               <div>
                 <h3 className="m-0 text-[16px] font-medium text-[#111418]">Read by chapter</h3>
                 <p className="mb-0 mt-2 text-[15px] leading-[1.55] text-[#5f6368]">
-                  Move between the document outline and its pages, then keep a chapter-focused conversation beside the source.
+                  Move between the document outline and its pages, then keep a chapter-focused
+                  conversation beside the source.
                 </p>
               </div>
               <div>
                 <h3 className="m-0 text-[16px] font-medium text-[#111418]">Review receipts</h3>
                 <p className="mb-0 mt-2 text-[15px] leading-[1.55] text-[#5f6368]">
-                  Extract expense details, reconcile totals, and inspect possible duplicates with links back to the receipt evidence.
+                  Extract expense details, reconcile totals, and inspect possible duplicates with
+                  links back to the receipt evidence.
                 </p>
               </div>
             </div>
             <p className="mb-0 mt-5 text-[14px] leading-[1.55] text-[#7a7f85]">
-              Text PDFs are parsed locally where possible. Scanned pages may be sent to the vision model you selected for processing.
+              Text PDFs are parsed locally where possible. Scanned pages may be sent to the vision
+              model you selected for processing.
             </p>
           </section>
 
-          <section id="intelligent-ui" className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16" aria-labelledby="intelligent-ui-heading">
-            <h2 id="intelligent-ui-heading" className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+          <section
+            id="intelligent-ui"
+            className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16"
+            aria-labelledby="intelligent-ui-heading"
+          >
+            <h2
+              id="intelligent-ui-heading"
+              className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]"
+            >
               See an answer in the form that helps
             </h2>
             <p className="mb-0 mt-3 text-[16px] leading-[1.6] text-[#5f6368]">
-              Some ideas are clearer as a picture, a comparison, or a sequence. Sara can turn suitable answers into diagrams, charts, tables, timelines, and other structured views you can inspect and use to think through what comes next.
+              Some ideas are clearer as a picture, a comparison, or a sequence. Sara can turn
+              suitable answers into diagrams, charts, tables, timelines, and other structured views
+              you can inspect and use to think through what comes next.
             </p>
             <div className="mt-6 grid gap-0 divide-y divide-neutral-200 border-y border-neutral-200 sm:grid-cols-2 sm:divide-y-0 sm:gap-x-8">
               {[
@@ -196,50 +239,85 @@ export const FeaturesPage: React.FC = () => {
               ].map(([title, description]) => (
                 <div key={title} className="py-4 sm:border-b sm:border-neutral-200">
                   <h3 className="m-0 text-[15px] font-medium text-[#111418]">{title}</h3>
-                  <p className="mb-0 mt-1.5 text-[14px] leading-[1.5] text-[#5f6368]">{description}</p>
+                  <p className="mb-0 mt-1.5 text-[14px] leading-[1.5] text-[#5f6368]">
+                    {description}
+                  </p>
                 </div>
               ))}
             </div>
           </section>
 
-          <section id="continuity" className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16" aria-labelledby="continuity-heading">
-            <h2 id="continuity-heading" className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+          <section
+            id="continuity"
+            className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16"
+            aria-labelledby="continuity-heading"
+          >
+            <h2
+              id="continuity-heading"
+              className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]"
+            >
               Keep the work connected as it grows
             </h2>
             <p className="mb-0 mt-3 text-[16px] leading-[1.6] text-[#5f6368]">
-              A useful answer is often the beginning. Projects keep instructions, working files, and related conversations together. Artifacts give code and document outputs a place to be refined and revisited, with versions you can return to as the work changes.
+              A useful answer is often the beginning. Projects keep instructions, working files, and
+              related conversations together. Artifacts give code and document outputs a place to be
+              refined and revisited, with versions you can return to as the work changes.
             </p>
             <div className="mt-6 grid gap-6 sm:grid-cols-2">
               <div>
                 <h3 className="m-0 text-[16px] font-medium text-[#111418]">Projects</h3>
                 <p className="mb-0 mt-2 text-[15px] leading-[1.55] text-[#5f6368]">
-                  Bring project context, files, and multiple chat sessions into one ongoing workspace.
+                  Bring project context, files, and multiple chat sessions into one ongoing
+                  workspace.
                 </p>
               </div>
               <div>
                 <h3 className="m-0 text-[16px] font-medium text-[#111418]">Artifacts</h3>
                 <p className="mb-0 mt-2 text-[15px] leading-[1.55] text-[#5f6368]">
-                  Create, revise, and keep reusable outputs close to the conversations that shaped them.
+                  Create, revise, and keep reusable outputs close to the conversations that shaped
+                  them.
                 </p>
               </div>
             </div>
           </section>
 
-          <section id="learning" className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16" aria-labelledby="learning-heading">
-            <h2 id="learning-heading" className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+          <section
+            id="learning"
+            className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16"
+            aria-labelledby="learning-heading"
+          >
+            <h2
+              id="learning-heading"
+              className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]"
+            >
               A place to learn, practice, and build
             </h2>
             <p className="mb-0 mt-3 text-[16px] leading-[1.6] text-[#5f6368]">
-              Sara is being built around the full arc of student work: understand a subject, find a path through it, practice a skill, and make something real. Bring together guided roadmaps, scheduled work, model comparisons, and coding workflows without separating them from the context you started with.
+              Sara is being built around the full arc of student work: understand a subject, find a
+              path through it, practice a skill, and make something real. Bring together guided
+              roadmaps, scheduled work, model comparisons, and coding workflows without separating
+              them from the context you started with.
             </p>
             <dl className="mb-0 mt-6 divide-y divide-neutral-200 border-y border-neutral-200">
               {[
-                ["Roadmaps", "Explore role and skill paths, or turn material into topics and progress checkpoints."],
+                [
+                  "Roadmaps",
+                  "Explore role and skill paths, or turn material into topics and progress checkpoints.",
+                ],
                 ["Scheduled tasks", "Set recurring prompts and return to their run history."],
-                ["Benchmarks", "Compare models and coding agents with evaluation details and sources."],
-                ["Coding workflows", "Use coding agents to inspect and edit code in isolated workspaces, then review the changes."],
+                [
+                  "Benchmarks",
+                  "Compare models and coding agents with evaluation details and sources.",
+                ],
+                [
+                  "Coding workflows",
+                  "Use coding agents to inspect and edit code in isolated workspaces, then review the changes.",
+                ],
               ].map(([title, description]) => (
-                <div key={title} className="grid gap-1 py-3 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-5">
+                <div
+                  key={title}
+                  className="grid gap-1 py-3 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-5"
+                >
                   <dt className="text-[15px] font-medium text-[#111418]">{title}</dt>
                   <dd className="m-0 text-[15px] leading-[1.55] text-[#5f6368]">{description}</dd>
                 </div>
@@ -247,20 +325,38 @@ export const FeaturesPage: React.FC = () => {
             </dl>
           </section>
 
-          <section id="privacy" className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16" aria-labelledby="privacy-heading">
-            <h2 id="privacy-heading" className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+          <section
+            id="privacy"
+            className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16"
+            aria-labelledby="privacy-heading"
+          >
+            <h2
+              id="privacy-heading"
+              className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]"
+            >
               Your work and your model choice
             </h2>
             <p className="mb-0 mt-3 text-[16px] leading-[1.6] text-[#5f6368]">
-              Connect a supported provider with your own key. Saved keys are encrypted at rest and decrypted only for outbound requests. Sara does not use uploaded documents to train foundation models; when a workflow sends content to a model provider, that provider’s data-handling terms apply too.
+              Connect a supported provider with your own key. Saved keys are encrypted at rest and
+              decrypted only for outbound requests. Sara does not use uploaded documents to train
+              foundation models; when a workflow sends content to a model provider, that provider’s
+              data-handling terms apply too.
             </p>
             <p className="mb-0 mt-4 text-[14px] leading-[1.55] text-[#7a7f85]">
-              Our direction is a no-retention model, with clear control over the models and material students choose to use.
+              Our direction is a no-retention model, with clear control over the models and material
+              students choose to use.
             </p>
           </section>
 
-          <section id="questions" className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16" aria-labelledby="questions-heading">
-            <h2 id="questions-heading" className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+          <section
+            id="questions"
+            className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16"
+            aria-labelledby="questions-heading"
+          >
+            <h2
+              id="questions-heading"
+              className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]"
+            >
               Questions
             </h2>
             <div className="mt-5 divide-y divide-neutral-200 border-y border-neutral-200">
@@ -269,18 +365,28 @@ export const FeaturesPage: React.FC = () => {
                   <summary className="cursor-pointer list-none text-[16px] font-medium text-[#111418] marker:hidden">
                     {item.question}
                   </summary>
-                  <p className="mb-0 mt-3 text-[15px] leading-[1.6] text-[#5f6368]">{item.answer}</p>
+                  <p className="mb-0 mt-3 text-[15px] leading-[1.6] text-[#5f6368]">
+                    {item.answer}
+                  </p>
                 </details>
               ))}
             </div>
           </section>
 
-          <section id="pricing" className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16" aria-labelledby="pricing-heading">
-            <h2 id="pricing-heading" className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]">
+          <section
+            id="pricing"
+            className="scroll-mt-20 border-b border-neutral-200 py-10 lg:scroll-mt-16"
+            aria-labelledby="pricing-heading"
+          >
+            <h2
+              id="pricing-heading"
+              className="m-0 text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-[#111418]"
+            >
               Pricing, plainly explained
             </h2>
             <p className="mb-0 mt-3 text-[16px] leading-[1.6] text-[#5f6368]">
-              Sara’s hosted plans are still in development. See how model costs work today and what we will publish before plans launch.
+              Sara’s hosted plans are still in development. See how model costs work today and what
+              we will publish before plans launch.
             </p>
             <button
               type="button"
@@ -292,7 +398,15 @@ export const FeaturesPage: React.FC = () => {
           </section>
 
           <section className="relative isolate my-10 flex min-h-[260px] flex-col items-center justify-center overflow-hidden rounded-xl bg-neutral-950 px-6 py-12 text-center text-white">
-            <video aria-hidden="true" autoPlay loop muted playsInline poster="/videos/hero-poster.jpg" className="absolute inset-0 h-full w-full object-cover">
+            <video
+              aria-hidden="true"
+              autoPlay
+              loop
+              muted
+              playsInline
+              poster="/videos/hero-poster.jpg"
+              className="absolute inset-0 h-full w-full object-cover"
+            >
               <source src="/videos/hero-bg.mp4" type="video/mp4" />
             </video>
             <div aria-hidden="true" className="absolute inset-0 bg-black/70" />
@@ -300,7 +414,11 @@ export const FeaturesPage: React.FC = () => {
               <h2 className="m-0 text-[30px] font-normal leading-[1.15] tracking-[-0.02em] text-white sm:text-[36px]">
                 Start with what you’re working on.
               </h2>
-              <button type="button" onClick={handleStart} className="mt-6 inline-flex h-10 items-center justify-center rounded-full bg-white px-6 text-[14px] font-medium text-black transition-colors hover:bg-neutral-100">
+              <button
+                type="button"
+                onClick={handleStart}
+                className="mt-6 inline-flex h-10 items-center justify-center rounded-full bg-white px-6 text-[14px] font-medium text-black transition-colors hover:bg-neutral-100"
+              >
                 Get started
               </button>
             </div>

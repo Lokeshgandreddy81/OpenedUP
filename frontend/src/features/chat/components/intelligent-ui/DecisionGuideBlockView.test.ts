@@ -49,7 +49,10 @@ test("decision history tolerates malformed local state and keeps only the newest
   assert.deepEqual(readSavedDecisionHistory("missing", storage), []);
   storage.setItem("broken", "not-json");
   assert.deepEqual(readSavedDecisionHistory("broken", storage), []);
-  storage.setItem("bad-records", JSON.stringify({ decisionHistory: [null, { id: "bad" }, { ...record(1), createdAt: 1e100 }] }));
+  storage.setItem(
+    "bad-records",
+    JSON.stringify({ decisionHistory: [null, { id: "bad" }, { ...record(1), createdAt: 1e100 }] })
+  );
   assert.deepEqual(readSavedDecisionHistory("bad-records", storage), []);
 
   const legacyRecord = { ...record(0) } as unknown as Record<string, unknown>;
@@ -57,7 +60,11 @@ test("decision history tolerates malformed local state and keeps only the newest
   storage.setItem("legacy-record", JSON.stringify({ decisionHistory: [legacyRecord] }));
   assert.equal(readSavedDecisionHistory("legacy-record", storage)[0]?.madeBy, "");
 
-  writeSavedDecisionHistory("many", Array.from({ length: MAX_SAVED_DECISIONS + 3 }, (_, index) => record(index)), storage);
+  writeSavedDecisionHistory(
+    "many",
+    Array.from({ length: MAX_SAVED_DECISIONS + 3 }, (_, index) => record(index)),
+    storage
+  );
   const saved = readSavedDecisionHistory("many", storage);
   assert.equal(saved.length, MAX_SAVED_DECISIONS);
   assert.equal(saved[0]?.id, "decision-3");

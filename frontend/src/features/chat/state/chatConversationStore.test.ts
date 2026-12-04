@@ -41,8 +41,14 @@ test("identity changes clear persisted and temporary transcripts", () => {
 test("functional transcript updates use the latest store snapshot", () => {
   const store = new ChatConversationStore();
   store.setIdentity("user-a");
-  store.setTemporaryMessages((messages) => [...messages, { id: "one", role: "user", content: "1" }]);
-  store.setTemporaryMessages((messages) => [...messages, { id: "two", role: "user", content: "2" }]);
+  store.setTemporaryMessages((messages) => [
+    ...messages,
+    { id: "one", role: "user", content: "1" },
+  ]);
+  store.setTemporaryMessages((messages) => [
+    ...messages,
+    { id: "two", role: "user", content: "2" },
+  ]);
 
   assert.deepEqual(
     store.getSnapshot().temporaryMessages.map((message) => message.id),

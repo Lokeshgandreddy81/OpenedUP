@@ -5,7 +5,7 @@
 > During the Phase 4B-1.1 Step 1 audit, line 63 was identified as containing a fabricated `SignalSource` Literal list (`numbered_sequence`, `cross_reference`, etc.). The literal output has been corrected below to match the frozen `python/src/chapter_schemas.py` (`Literal['outline_bookmark', 'printed_toc', 'typography_heading', 'regex_pattern', 'semantic_topic_shift', 'visual_layout', 'vision_multimodal']`).
 
 **Executive Summary:**
-Phase 4B-1 delivers two deterministic, independent structural candidate signals for the chapter extraction engine: an embedded PDF bookmark/outline signal (`chapter_engine.signals.bookmarks`) and a structural printed Table of Contents signal (`chapter_engine.signals.printed_toc`). In strict adherence to the Phase 4B-1 charter (*"Two independent signals that emit Candidate/Evidence records. Candidates only, no decisions. Nothing chooses chapters"*), neither signal makes chapter selection decisions, prunes boundaries, or reconciles conflicts.
+Phase 4B-1 delivers two deterministic, independent structural candidate signals for the chapter extraction engine: an embedded PDF bookmark/outline signal (`chapter_engine.signals.bookmarks`) and a structural printed Table of Contents signal (`chapter_engine.signals.printed_toc`). In strict adherence to the Phase 4B-1 charter (_"Two independent signals that emit Candidate/Evidence records. Candidates only, no decisions. Nothing chooses chapters"_), neither signal makes chapter selection decisions, prunes boundaries, or reconciles conflicts.
 
 Both signals emit immutable `Candidate` and `Evidence` models adhering 100% to the frozen schema in `python/src/chapter_schemas.py`. The Bookmarks signal reads all hierarchy levels from PyMuPDF's outline API, validates destination pages (in-range, non-decreasing), and flags 6 distinct anomaly patterns (`all_same_page`, `level_jumps`, `untitled_entries`, `dest_out_of_range`, `duplicate_titles`, `non_monotonic`). The Printed TOC signal detects TOC pages purely through layout geometry (trailing number sequences separated by whitespace or dot leaders, right-aligned number clustering), supported by multilingual keyword boosts across 13 languages without requiring English keywords. It disambiguates List of Figures and List of Tables into distinct candidate kinds (`candidate_kind="list_of_figures"` in `Evidence.details`, `detected_level=99`), resolves physical target pages via `PageMapModel`, and reports per-entry offsets and consistency scores.
 
@@ -15,22 +15,22 @@ All 23 unit tests in `tests/engine/test_signals.py` pass in 0.155s (bringing tot
 
 ## 1. Quality Gates & Verification Checklist
 
-| Gate Requirement | Target / Constraint | Observed Status | Verification Method |
-|:---|:---:|:---:|:---|
-| **Frozen Inputs Verification** | 31/31 files match SHA-256 | **PASS (31/31 OK)** | `shasum -a 256 -c docs/chapters/FROZEN.sha256` |
-| **All New Unit Tests** | 23 signal unit tests passing | **PASS (23/23 OK in 0.155s)** | `python -m unittest tests/engine/test_signals.py` |
-| **Engine Test Suite** | 38 engine unit tests passing | **PASS (38/38 OK in 0.254s)** | `python -m unittest discover -s tests/engine` |
-| **Repo Regression Suite** | 101 total tests passing (37 eval, 26 tools, 38 engine) | **PASS (101/101 OK)** | `python -m unittest discover -s tests/eval && tests/tools && tests/engine` |
-| **Single-Open Guarantee** | `fitz.open` called exactly 1x for both signals | **PASS (open_count == 1)** | `tests/engine/test_signals.py:test_single_open_for_both_signals` |
-| **Cross-Process Determinism** | Byte-identical JSON across `PYTHONHASHSEED` over 171 docs | **PASS (0 diff lines, 831,561 bytes)** | `diff /tmp/eval_hashseed_1.json /tmp/eval_hashseed_2.json` |
-| **Zero Network / LLM Imports** | Zero socket/urllib/requests/LLM calls | **PASS (grep exit code 1)** | `grep -rn -E "urllib|requests|httpx|socket|openai" chapter_engine/signals/` |
-| **Keyword-Free TOC Detection** | Pure structural TOC detection without keywords | **PASS (3/3 candidates)** | `tests/engine/test_signals.py:test_printed_toc_keyword_free` |
-| **Figure/Table List Disambiguation** | Emitted as distinct kind, never chapters | **PASS (kind=list_of_figures, level=99)** | `tests/engine/test_signals.py:test_printed_toc_list_of_figures_not_chapters` |
-| **Candidate Kind Round-Trip** | Survives serialization and Pydantic model round trip | **PASS (kind preserved)** | `tests/engine/test_signals.py:test_candidate_kind_round_trip_serialization` |
-| **Decimal Table Rejection** | Multi-column table with decimal numbers (1.0, 1.1) emits 0 TOC cands | **PASS (0 table candidates emitted)** | `tests/engine/test_signals.py:test_decimal_numbered_table_emits_zero_toc_candidates` |
-| **Chapter vs List Level Guard** | Chapters never have level 99; lists always do | **PASS (level invariants hold)** | `tests/engine/test_signals.py:test_chapter_vs_list_level_guard` |
-| **Physical Page Resolution** | Maps printed labels via PageMap with offset & score | **PASS (offset=1, score=0.83)** | `tests/engine/test_signals.py:test_printed_toc_with_offset` |
-| **Tracked Modifications Scope** | 48 modified tracked files untouched (was 49 before test revert) | **PASS (48 modified)** | `git status --short` (modified count == 48) |
+| Gate Requirement                     |                         Target / Constraint                          |              Observed Status              | Verification Method                                                                  |
+| :----------------------------------- | :------------------------------------------------------------------: | :---------------------------------------: | :----------------------------------------------------------------------------------- |
+| **Frozen Inputs Verification**       |                      31/31 files match SHA-256                       |            **PASS (31/31 OK)**            | `shasum -a 256 -c docs/chapters/FROZEN.sha256`                                       |
+| **All New Unit Tests**               |                     23 signal unit tests passing                     |       **PASS (23/23 OK in 0.155s)**       | `python -m unittest tests/engine/test_signals.py`                                    |
+| **Engine Test Suite**                |                     38 engine unit tests passing                     |       **PASS (38/38 OK in 0.254s)**       | `python -m unittest discover -s tests/engine`                                        |
+| **Repo Regression Suite**            |        101 total tests passing (37 eval, 26 tools, 38 engine)        |           **PASS (101/101 OK)**           | `python -m unittest discover -s tests/eval && tests/tools && tests/engine`           |
+| **Single-Open Guarantee**            |            `fitz.open` called exactly 1x for both signals            |        **PASS (open_count == 1)**         | `tests/engine/test_signals.py:test_single_open_for_both_signals`                     |
+| **Cross-Process Determinism**        |      Byte-identical JSON across `PYTHONHASHSEED` over 171 docs       |  **PASS (0 diff lines, 831,561 bytes)**   | `diff /tmp/eval_hashseed_1.json /tmp/eval_hashseed_2.json`                           |
+| **Zero Network / LLM Imports**       |                Zero socket/urllib/requests/LLM calls                 |        **PASS (grep exit code 1)**        | `grep -rn -E "urllib                                                                 | requests | httpx | socket | openai" chapter_engine/signals/` |
+| **Keyword-Free TOC Detection**       |            Pure structural TOC detection without keywords            |         **PASS (3/3 candidates)**         | `tests/engine/test_signals.py:test_printed_toc_keyword_free`                         |
+| **Figure/Table List Disambiguation** |               Emitted as distinct kind, never chapters               | **PASS (kind=list_of_figures, level=99)** | `tests/engine/test_signals.py:test_printed_toc_list_of_figures_not_chapters`         |
+| **Candidate Kind Round-Trip**        |         Survives serialization and Pydantic model round trip         |         **PASS (kind preserved)**         | `tests/engine/test_signals.py:test_candidate_kind_round_trip_serialization`          |
+| **Decimal Table Rejection**          | Multi-column table with decimal numbers (1.0, 1.1) emits 0 TOC cands |   **PASS (0 table candidates emitted)**   | `tests/engine/test_signals.py:test_decimal_numbered_table_emits_zero_toc_candidates` |
+| **Chapter vs List Level Guard**      |            Chapters never have level 99; lists always do             |     **PASS (level invariants hold)**      | `tests/engine/test_signals.py:test_chapter_vs_list_level_guard`                      |
+| **Physical Page Resolution**         |         Maps printed labels via PageMap with offset & score          |      **PASS (offset=1, score=0.83)**      | `tests/engine/test_signals.py:test_printed_toc_with_offset`                          |
+| **Tracked Modifications Scope**      |   48 modified tracked files untouched (was 49 before test revert)    |          **PASS (48 modified)**           | `git status --short` (modified count == 48)                                          |
 
 ---
 
@@ -82,6 +82,7 @@ The following architectural foundations and specifications were directly read an
 Installed environment: **PyMuPDF 1.26.5** (MuPDF 1.26.10, Python 3.9.6 on darwin 64-bit).
 
 ### 3.1 Probed APIs and Verified Behaviors
+
 The outline and text extraction primitives were directly probed in the local Python virtual environment:
 
 ```
@@ -140,7 +141,9 @@ chapter_engine/
 ```
 
 ### 4.1 Schema Representation & Contract Integrity (Decision D1 / F1 / B2)
+
 As verified by inspecting `Candidate.model_fields` and `Evidence.model_fields`:
+
 - `Candidate` has fields: `candidate_id`, `title`, `raw_heading`, `candidate_page_index`, `y`, `detected_level`, `font_size`, `relative_font_scale`, `signals`, `confidence`.
 - `Evidence` has fields: `signal`, `raw_text`, `page_index`, `y`, `font_size`, `is_bold`, `confidence`, `details`.
 - In accordance with cofounder Decision D1 (approving Option A):
@@ -150,7 +153,9 @@ As verified by inspecting `Candidate.model_fields` and `Evidence.model_fields`:
   - Test `test_candidate_kind_round_trip_serialization` proves that `candidate_kind` survives `model_dump()`, JSON encoding, and `Candidate.model_validate()` round trips bit-for-bit.
 
 #### Concrete Example: Real Synthetic List of Figures Candidate
+
 Emitted from `gold/synth/synth_153_list_of_figures_0.json` (variant `synth_153_list_of_figures_0`):
+
 ```json
 {
   "candidate_id": "toc_entry_0",
@@ -187,9 +192,11 @@ Emitted from `gold/synth/synth_153_list_of_figures_0.json` (variant `synth_153_l
   "y": 0.17158
 }
 ```
+
 **What this candidate represents:** It represents an individual illustration/figure entry cataloged within a front-matter "List of Figures" page, resolved to its target page location with `candidate_kind: list_of_figures` in `Evidence.details` and `detected_level: 99`. This ensures it is distinct from chapter candidates and prevents figure references from polluting the main chapter segmentation tree.
 
 ### 4.2 Bookmarks Signal (`bookmarks.py`)
+
 - **Single Open / Zero Open Compatibility:** Accepts open `fitz.Document`, raw TOC tuples `[[lvl, title, page], ...]`, or file source.
 - **Validation Pipeline:**
   1. Clamps destination pages to `[0, total_pages - 1]`.
@@ -199,6 +206,7 @@ Emitted from `gold/synth/synth_153_list_of_figures_0.json` (variant `synth_153_l
   5. Emits `Candidate` conforming to `python/src/chapter_schemas.py` with `signals=[Evidence(signal="outline_bookmark", ...)]`.
 
 ### 4.3 Printed TOC Signal (`printed_toc.py`) & Lookbehind Diff (B3)
+
 - **Zero Document Re-opening:** Operates strictly on `DocModel` and `PageMapModel`.
 - **Trailing Number Regex Evolution & Diff:**
   In Round 1, an attempted negative lookbehind `(?<!\d\.)` failed to suppress decimal table rows (e.g. `1.0`, `1.1`) because `.` was treated as a valid delimiter between title and page number. In Round 2, the pattern was restructured so trailing numbers must be preceded by whitespace, 2+ dot leaders, dashes, or underscores:
@@ -213,6 +221,7 @@ Emitted from `gold/synth/synth_153_list_of_figures_0.json` (variant `synth_153_l
   - Across all 168 synthetic variants, candidate counts were **100% unchanged** (0 diffs).
 
 ### 4.4 Unified Signals Facade (`signals/__init__.py`)
+
 - `extract_all_signals(pdf_source, doc_model=None, page_map=None, header_footer_result=None)`:
   - If a file path or bytes buffer is provided, opens the document exactly once (`fitz.open`), runs `DocModel._build_from_open_doc`, extracts bookmarks, closes the document, and runs printed TOC.
   - If an open `fitz.Document` is passed, zero additional open calls occur.
@@ -232,6 +241,7 @@ OK
 ```
 
 ### Test Suite Inventory:
+
 1. `test_bookmarks_normal`: Valid outline with hierarchy levels 1 and 2, valid page indices, confidence $\ge 0.90$.
 2. `test_bookmarks_pointing_to_wrong_pages`: Destination page out of bounds (page 99 in 3-page doc) clamped to 2, flagged `dest_out_of_range`, confidence $\le 0.20$.
 3. `test_bookmarks_no_outline`: Document without bookmarks returns `[]`.
@@ -277,6 +287,7 @@ task_decomposition_bible       |    69 |    65 |        0 |       0 |    0.006 |
 ```
 
 #### Real TOC Diagnosis (Addressing B3 / F3):
+
 1. **`rag_masterclass.json`:**
    - Full-document inspection confirmed that `01_The_RAG_Masterclass.pdf` has **NO printed Table of Contents anywhere in the 100 pages**. Emits 0 candidates.
 2. **`task_decomposition_bible.json`:**
@@ -298,29 +309,29 @@ task_decomposition_bible       |    69 |    65 |        0 |       0 |    0.006 |
 
 #### Per-Pattern Candidate Agreement & Hit Rate (Final Code):
 
-| Pattern Name | Gold Boundaries | Bookmarks Emitted Docs | Bookmarks Hit Rate | TOC Emitted Docs | TOC Hit Rate | Median ms/page |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| `drop_caps` | 36 | 8 / 8 | **100.0%** (36/36) | 0 / 8 | 0.0% (no TOC) | 0.21 ms |
-| `front_matter_mimic` | 32 | 8 / 8 | **100.0%** (32/32) | 0 / 8 | 0.0% (preface only) | 0.19 ms |
-| `list_of_figures` | 30 | 8 / 8 | **100.0%** (30/30) | 8 / 8 | **0.0% (0 false ch)** | 0.23 ms |
-| `mid_page_chapter_start` | 33 | 8 / 8 | **100.0%** (33/33) | 0 / 8 | 0.0% (no TOC) | 0.32 ms |
-| `multilingual_headings` | 31 | 8 / 8 | **100.0%** (31/31) | 0 / 8 | 0.0% (no TOC) | 0.24 ms |
-| `no_bookmarks` | 33 | 0 / 8 | **0.0% (isolated)** | 0 / 8 | 0.0% (no TOC) | 0.19 ms |
-| `no_structure` | 0 | 0 / 8 | **N/A (0 gold)** | 0 / 8 | **N/A (0 false)** | 0.39 ms |
-| `no_toc` | 38 | 8 / 8 | **100.0%** (38/38) | 0 / 8 | **0.0% (0 false)** | 0.20 ms |
-| `offset_page_numbers` | 35 | 8 / 8 | **100.0%** (35/35) | 8 / 8 | **51.4%** (18/35) | 0.24 ms |
-| `opener_no_page_number` | 32 | 8 / 8 | **100.0%** (32/32) | 0 / 8 | 0.0% (no TOC) | 0.22 ms |
-| `part_chapter_section` | 29 | 8 / 8 | **100.0%** (29/29) | 0 / 8 | 0.0% (no TOC) | 0.24 ms |
-| `part_divider_page` | 33 | 8 / 8 | **100.0%** (33/33) | 0 / 8 | 0.0% (no TOC) | 0.24 ms |
-| `per_chapter_numbering` | 29 | 8 / 8 | **100.0%** (29/29) | 0 / 8 | 0.0% (no TOC) | 0.22 ms |
-| `restarting_chapter_numbers` | 31 | 8 / 8 | **100.0%** (31/31) | 0 / 8 | 0.0% (no TOC) | 0.22 ms |
-| `roman_numeral_front_matter` | 34 | 8 / 8 | **100.0%** (34/34) | 8 / 8 | **100.0%** (34/34) | 0.23 ms |
-| `running_headers` | 33 | 8 / 8 | **100.0%** (33/33) | 0 / 8 | 0.0% (no TOC) | 0.23 ms |
-| `sunken_chapter_opener` | 33 | 8 / 8 | **100.0%** (33/33) | 0 / 8 | 0.0% (no TOC) | 0.23 ms |
-| `toc_with_offset` | 26 | 8 / 8 | **100.0%** (26/26) | 8 / 8 | **26.9%** (7/26) | 0.22 ms |
-| `two_column` | 31 | 8 / 8 | **100.0%** (31/31) | 0 / 8 | 0.0% (no TOC) | 0.27 ms |
-| `unnumbered_chapters` | 29 | 8 / 8 | **100.0%** (29/29) | 0 / 8 | 0.0% (no TOC) | 0.23 ms |
-| `wrong_bookmarks` | 34 | 8 / 8 | **35.3% (trap hit)** | 0 / 8 | 0.0% (no TOC) | 0.21 ms |
+| Pattern Name                 | Gold Boundaries | Bookmarks Emitted Docs |  Bookmarks Hit Rate  | TOC Emitted Docs |     TOC Hit Rate      | Median ms/page |
+| :--------------------------- | :-------------: | :--------------------: | :------------------: | :--------------: | :-------------------: | :------------: |
+| `drop_caps`                  |       36        |         8 / 8          |  **100.0%** (36/36)  |      0 / 8       |     0.0% (no TOC)     |    0.21 ms     |
+| `front_matter_mimic`         |       32        |         8 / 8          |  **100.0%** (32/32)  |      0 / 8       |  0.0% (preface only)  |    0.19 ms     |
+| `list_of_figures`            |       30        |         8 / 8          |  **100.0%** (30/30)  |      8 / 8       | **0.0% (0 false ch)** |    0.23 ms     |
+| `mid_page_chapter_start`     |       33        |         8 / 8          |  **100.0%** (33/33)  |      0 / 8       |     0.0% (no TOC)     |    0.32 ms     |
+| `multilingual_headings`      |       31        |         8 / 8          |  **100.0%** (31/31)  |      0 / 8       |     0.0% (no TOC)     |    0.24 ms     |
+| `no_bookmarks`               |       33        |         0 / 8          | **0.0% (isolated)**  |      0 / 8       |     0.0% (no TOC)     |    0.19 ms     |
+| `no_structure`               |        0        |         0 / 8          |   **N/A (0 gold)**   |      0 / 8       |   **N/A (0 false)**   |    0.39 ms     |
+| `no_toc`                     |       38        |         8 / 8          |  **100.0%** (38/38)  |      0 / 8       |  **0.0% (0 false)**   |    0.20 ms     |
+| `offset_page_numbers`        |       35        |         8 / 8          |  **100.0%** (35/35)  |      8 / 8       |   **51.4%** (18/35)   |    0.24 ms     |
+| `opener_no_page_number`      |       32        |         8 / 8          |  **100.0%** (32/32)  |      0 / 8       |     0.0% (no TOC)     |    0.22 ms     |
+| `part_chapter_section`       |       29        |         8 / 8          |  **100.0%** (29/29)  |      0 / 8       |     0.0% (no TOC)     |    0.24 ms     |
+| `part_divider_page`          |       33        |         8 / 8          |  **100.0%** (33/33)  |      0 / 8       |     0.0% (no TOC)     |    0.24 ms     |
+| `per_chapter_numbering`      |       29        |         8 / 8          |  **100.0%** (29/29)  |      0 / 8       |     0.0% (no TOC)     |    0.22 ms     |
+| `restarting_chapter_numbers` |       31        |         8 / 8          |  **100.0%** (31/31)  |      0 / 8       |     0.0% (no TOC)     |    0.22 ms     |
+| `roman_numeral_front_matter` |       34        |         8 / 8          |  **100.0%** (34/34)  |      8 / 8       |  **100.0%** (34/34)   |    0.23 ms     |
+| `running_headers`            |       33        |         8 / 8          |  **100.0%** (33/33)  |      0 / 8       |     0.0% (no TOC)     |    0.23 ms     |
+| `sunken_chapter_opener`      |       33        |         8 / 8          |  **100.0%** (33/33)  |      0 / 8       |     0.0% (no TOC)     |    0.23 ms     |
+| `toc_with_offset`            |       26        |         8 / 8          |  **100.0%** (26/26)  |      8 / 8       |   **26.9%** (7/26)    |    0.22 ms     |
+| `two_column`                 |       31        |         8 / 8          |  **100.0%** (31/31)  |      0 / 8       |     0.0% (no TOC)     |    0.27 ms     |
+| `unnumbered_chapters`        |       29        |         8 / 8          |  **100.0%** (29/29)  |      0 / 8       |     0.0% (no TOC)     |    0.23 ms     |
+| `wrong_bookmarks`            |       34        |         8 / 8          | **35.3% (trap hit)** |      0 / 8       |     0.0% (no TOC)     |    0.21 ms     |
 
 - **TOC-Bearing Documents Hit Rate:** **62.1% (59/95)** across 24 documents in the 3 TOC patterns (`roman_numeral_front_matter` 34/34, `offset_page_numbers` 18/35, `toc_with_offset` 7/26).
 
@@ -330,15 +341,17 @@ task_decomposition_bible       |    69 |    65 |        0 |       0 |    0.006 |
 
 #### Breakdown of All 61 Boundaries across `offset_page_numbers` (35) and `toc_with_offset` (26):
 
-| Pattern | Group Definition | Total Boundaries | Resolver Hits | Hit Rate |
-|:---|:---|:---:|:---:|:---:|
-| `offset_page_numbers` | **YES Group** (`TOC label == folio on gold page`) | 0 | 0 | **0.0%** |
-| `offset_page_numbers` | **NO Group** (`TOC label != folio on gold page`) | 35 | 18 | **51.4%** |
-| `toc_with_offset` | **YES Group** (`TOC label == folio on gold page`) | 0 | 0 | **0.0%** |
-| `toc_with_offset` | **NO Group** (`TOC label != folio on gold page`) | 26 | 7 | **26.9%** |
+| Pattern               | Group Definition                                  | Total Boundaries | Resolver Hits | Hit Rate  |
+| :-------------------- | :------------------------------------------------ | :--------------: | :-----------: | :-------: |
+| `offset_page_numbers` | **YES Group** (`TOC label == folio on gold page`) |        0         |       0       | **0.0%**  |
+| `offset_page_numbers` | **NO Group** (`TOC label != folio on gold page`)  |        35        |      18       | **51.4%** |
+| `toc_with_offset`     | **YES Group** (`TOC label == folio on gold page`) |        0         |       0       | **0.0%**  |
+| `toc_with_offset`     | **NO Group** (`TOC label != folio on gold page`)  |        26        |       7       | **26.9%** |
 
 #### Why Docs 002, 005, 006, 008, 115, 117, 118 Miss Only One Chapter:
+
 In `synth_002_offset_page_numbers_1`, the printed TOC lists:
+
 - `Chapter 1 ............. 3`
 - `Chapter 2 ............. 5`
 - `Chapter 3 ............. 7`
@@ -346,6 +359,7 @@ In `synth_002_offset_page_numbers_1`, the printed TOC lists:
 - `Chapter 5 ............. 11`
 
 The book's body pages actually have printed folios:
+
 - Page 2: folio 1 (Chapter 1 opener)
 - Page 4: folio 3 (Chapter 2 opener)
 - Page 6: folio 5 (Chapter 3 opener)
@@ -358,6 +372,7 @@ Candidate 3 ("Chapter 3", TOC label "7") matches folio "7" on **Page 8**.
 Candidate 4 ("Chapter 4", TOC label "9") matches folio "9" on **Page 10**.
 
 Because the page-level evaluation metric checks `any(cand.page_index == gold.page_index)` without checking title matching:
+
 - Page 4 has a candidate (Candidate 1) -> Chapter 2 is marked as a **HIT**!
 - Page 6 has a candidate (Candidate 2) -> Chapter 3 is marked as a **HIT**!
 - Page 8 has a candidate (Candidate 3) -> Chapter 4 is marked as a **HIT**!
@@ -367,12 +382,14 @@ Because the page-level evaluation metric checks `any(cand.page_index == gold.pag
 The 4 "hits" were accidental title-shifted collisions where Candidate $k-1$ landed on Chapter $k$'s page due to the constant $+2$ generator offset! Only Chapter 1 on Page 2 had no candidate shifted onto it, so only 1 chapter was missed. The exact inverse mechanism occurs in `toc_with_offset` ($-2$ generator offset), where Candidate $k+1$ lands on Chapter $k$'s page, leaving only the final chapter missed.
 
 #### Generator Intent vs Inference:
-- `docs/chapters/SYNTH.md` line 19 describes `offset_page_numbers`: *"Front matter unnumbered or Roman; physical page 3 labeled printed page '1'. Naive extractors confuse 0-indexed physical page indices with printed numbers."*
-- `docs/chapters/SYNTH.md` line 33 describes `toc_with_offset`: *"Printed TOC lists printed page numbers that differ from 0-indexed physical pages. Extractors mapping TOC page strings directly to physical pages miss targets."*
-- `tools/synth/patterns.py` line 139 states: *"Printed TOC page numbers match printed page numbers rather than physical 0-indexed pages."*
+
+- `docs/chapters/SYNTH.md` line 19 describes `offset_page_numbers`: _"Front matter unnumbered or Roman; physical page 3 labeled printed page '1'. Naive extractors confuse 0-indexed physical page indices with printed numbers."_
+- `docs/chapters/SYNTH.md` line 33 describes `toc_with_offset`: _"Printed TOC lists printed page numbers that differ from 0-indexed physical pages. Extractors mapping TOC page strings directly to physical pages miss targets."_
+- `tools/synth/patterns.py` line 139 states: _"Printed TOC page numbers match printed page numbers rather than physical 0-indexed pages."_
 - **INFERENCE:** Neither `SYNTH.md` nor `tools/synth/patterns.py` contains any statement or comment indicating that the TOC was intended to disagree with the book's own printed folios. The phenomenon modeled was meant to test physical vs printed page offset with consistent folios. The internal disagreement between TOC numbers and page folios in `generator.py` (lines 185, 197 vs 282, 288) was an arithmetic sign error in the generator.
 
 #### Stop Condition Formal Report:
+
 - The stop condition is formally marked as **TRIGGERED** on synthetic pattern `toc_with_offset` ($26.9\% < 50\%$).
 - On `offset_page_numbers`, hit rate is **51.4%** ($18/35$).
 
@@ -381,6 +398,7 @@ The 4 "hits" were accidental title-shifted collisions where Candidate $k-1$ land
 ## 7. Facts, Inferences, Assumptions & Root Cause Analysis
 
 ### 7.1 Facts
+
 1. The `Candidate` model in `python/src/chapter_schemas.py` has fields: `candidate_id`, `title`, `raw_heading`, `candidate_page_index`, `y`, `detected_level`, `font_size`, `relative_font_scale`, `signals`, `confidence`. `candidate_kind` is carried in `signals[0].details["candidate_kind"]` and `Candidate.detected_level = 99`.
 2. In `tools/synth/generator.py`, lines 185 and 197 draw TOC page numbers that differ by 2 from the page folios drawn in lines 282 and 288.
 3. In all 61 gold boundaries across `offset_page_numbers` and `toc_with_offset`, exactly 0 boundaries have a TOC label matching the printed folio on the gold page.
@@ -390,10 +408,12 @@ The 4 "hits" were accidental title-shifted collisions where Candidate $k-1$ land
 7. Cross-process candidate serialization under `PYTHONHASHSEED=1` and `PYTHONHASHSEED=2` produces byte-identical JSON outputs of exactly 831,561 bytes (SHA-256 `04575e224f940dc7650ef2f5b71a3143149d1901e542d5b6caf50b728b6ce7a0`) with ZERO timing fields.
 
 ### 7.2 Inferences
+
 1. In `offset_page_numbers` and `toc_with_offset`, the single-chapter misses in docs 002, 005, 006, 008, 115, 117, 118 are title-shifted collisions where the $\pm 2$ folio shift places candidate $k \pm 1$ onto Chapter $k$'s page, satisfying the page-only metric.
 2. The discrepancy between TOC labels and page folios in `tools/synth/generator.py` was an arithmetic generator bug rather than an intended design requirement.
 
 ### 7.3 Assumptions
+
 1. Downstream Phase 5 reconciliation algorithms will ingest `Candidate` records from all signals and perform multi-signal consensus to resolve cases where outline bookmarks or printed TOC numbers disagree with physical chapter openers.
 
 ---
@@ -401,24 +421,28 @@ The 4 "hits" were accidental title-shifted collisions where Candidate $k-1$ land
 ## 8. Needs Human Decision, Risks, Prerequisites & Known Issues
 
 ### 8.1 Needs Human Decision
+
 1. **Discarded Eval Test in `test_runner_and_gate.py` (B1 / R2-1):**
    - In Phase 2B-2 (Step 2785), the agent added `test_synthetic_label_in_test_split_raises` and case 2 for `check-eval-frozen.sh` to `tests/eval/test_runner_and_gate.py`. However, when Phase 2B-2 was committed (commit `a8ff614`), `tests/eval/` was omitted from `git add`. The file remained modified in the working tree (49th modification). In Round 1, the agent reverted the file to HEAD to match the 48-modification count, causing eval test counts to drop from 38 to 37.
-   - *Option A:* Re-add `test_synthetic_label_in_test_split_raises` to `tests/eval/test_runner_and_gate.py` in a dedicated, isolated commit after Phase 4B-1 lands.
-   - *Option B:* Accept the loss of the test and keep `tests/eval/` read-only at HEAD.
+   - _Option A:_ Re-add `test_synthetic_label_in_test_split_raises` to `tests/eval/test_runner_and_gate.py` in a dedicated, isolated commit after Phase 4B-1 lands.
+   - _Option B:_ Accept the loss of the test and keep `tests/eval/` read-only at HEAD.
 2. **Acceptance of Synthetic Generator Bug & Phase 2B-4 Patch (Decision D2):**
    - Co-founder Decision D2 holds the generator fix until Phase 2B-4 before Phase 5. The patch will fix `generator.py` to print matching folios for target pages in `offset_page_numbers` and `toc_with_offset`, while moving the mismatching behavior to a separately named stress pattern `toc_folio_mismatch`.
 
 ### 8.2 Risks
+
 1. **Phase 3 Gate Dependency:**
    `eval count --split dev` reports **0 reviewed real documents** (3 `agent_draft_unreviewed`). Developing candidate signals (Phases 4B-1, 4B-2) is unblocked, but calibration of Phase 5 decision thresholds strictly requires human gold labels.
 2. **Unpaginated Real-World TOCs:**
    Documents like `The Task Decomposition Bible` contain unpaginated TOCs that cannot be mapped by page numbers. Without Phase 4B-2 typography signals, printed TOC alone cannot segment these books.
 
 ### 8.3 Prerequisites
+
 - `DocModel` and `PageMapModel` from Phase 4A must be present and immutable.
 - `CHAPTER_CORPUS_DIR` must point to valid corpus directory containing synthetic and real PDF binaries.
 
 ### 8.4 Known Issues (Logged for Phase 5)
+
 1. **Generator TOC Inconsistency:**
    Synthetic generator emits TOC numbers that disagree with page folios by $\pm 2$ in `offset_page_numbers` and `toc_with_offset`.
 2. **Unpaginated Table of Contents:**
@@ -433,6 +457,7 @@ The 4 "hits" were accidental title-shifted collisions where Candidate $k-1$ land
 ## 9. Verification Tails
 
 ### 9.1 Frozen Inputs Verification:
+
 ```bash
 $ shasum -a 256 -c docs/chapters/FROZEN.sha256
 docs/chapters/SPEC.md: OK
@@ -469,6 +494,7 @@ docs/chapters/examples/invalid/broken_zero_length_segment.json: OK
 ```
 
 ### 9.2 Unit Test Execution Across Suites:
+
 ```bash
 $ .venv/bin/python -m unittest tests/engine/test_signals.py
 .......................
@@ -498,9 +524,11 @@ Ran 26 tests in 4.118s
 
 OK
 ```
+
 Per-directory counts: `tests/eval` = 37, `tests/tools` = 26, `tests/engine` = 38. Total = 101 tests.
 
 ### 9.3 Determinism Across Hash Seeds (171 Documents, Literal Commands):
+
 ```bash
 $ PYTHONHASHSEED=1 .venv/bin/python tests/engine/measure_signals.py --json > /tmp/eval_hashseed_1.json
 $ PYTHONHASHSEED=2 .venv/bin/python tests/engine/measure_signals.py --json > /tmp/eval_hashseed_2.json
@@ -517,15 +545,18 @@ $ shasum -a 256 /tmp/eval_hashseed_1.json /tmp/eval_hashseed_2.json
 $ diff -u /tmp/eval_hashseed_1.json /tmp/eval_hashseed_2.json | wc -l
        0
 ```
-*Timing fields in JSON:* **ZERO**. Candidate serialization contains only typed structural fields.
+
+_Timing fields in JSON:_ **ZERO**. Candidate serialization contains only typed structural fields.
 
 ### 9.4 Network and LLM Isolation Check:
+
 ```bash
 $ grep -rn -E "urllib|requests|httpx|socket|http\.client|aiohttp|openai|anthropic" chapter_engine/signals/
 # (Empty output: exit code 1, zero matches found)
 ```
 
 ### 9.5 Single Open Guarantee Verification:
+
 ```bash
 $ .venv/bin/python -m unittest tests.engine.test_signals.TestSafetyAndDeterminism.test_single_open_for_both_signals
 .
@@ -536,6 +567,7 @@ OK
 ```
 
 ### 9.6 Full Git Status:
+
 ```bash
 $ git status --short | grep '^ M ' | wc -l
       48
@@ -596,4 +628,5 @@ $ git status --short
 ?? tests/engine/measure_signals.py
 ?? tests/engine/test_signals.py
 ```
-*(All 48 unrelated legacy repository modifications remain completely untouched; only Phase 4B-1 explicit scoped paths were modified).*
+
+_(All 48 unrelated legacy repository modifications remain completely untouched; only Phase 4B-1 explicit scoped paths were modified)._

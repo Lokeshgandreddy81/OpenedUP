@@ -453,9 +453,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
 
       {/* Result / Conclusion Banner */}
       {isSearchComplete && effectiveResult && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-700"
-        >
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-700">
           <span>
             {effectiveResult.found ? (
               <>
@@ -470,9 +468,7 @@ export const ArrayVisualizerRenderer: React.FC<ArrayVisualizerRendererProps> = (
               </>
             )}
           </span>
-          <span
-            className="font-mono text-xs font-semibold text-neutral-700"
-          >
+          <span className="font-mono text-xs font-semibold text-neutral-700">
             {effectiveResult.timeComplexity}
           </span>
         </div>

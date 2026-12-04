@@ -126,9 +126,7 @@ export function rowMatchesDocument(
  * Converts a single document's chapter rows into SegmentCorrectionMetadata,
  * preserving existing segment IDs and structural segment types.
  */
-export function segmentsFromChapterRows(
-  rows: readonly ReceiptRow[]
-): SegmentCorrectionMetadata[] {
+export function segmentsFromChapterRows(rows: readonly ReceiptRow[]): SegmentCorrectionMetadata[] {
   return rows.map((r, idx) => ({
     id: r.segment_id?.trim() || `seg_${idx + 1}`,
     title: r.chapter_title || r.merchant || `Section ${idx + 1}`,
@@ -136,9 +134,7 @@ export function segmentsFromChapterRows(
     start_page: r.start_page ?? 1,
     end_page: r.end_page ?? r.start_page ?? 1,
     display_number:
-      r.chapter_number !== undefined && r.chapter_number !== null
-        ? String(r.chapter_number)
-        : null,
+      r.chapter_number !== undefined && r.chapter_number !== null ? String(r.chapter_number) : null,
   }));
 }
 
@@ -222,12 +218,10 @@ export function applySegmentsToDocumentRows(
   const template = docRows[0];
   const photoId = template?.source_photo_id ?? target.photoId ?? fallbackPhoto?.id;
   const photoIndex = template?.photo_index ?? target.photoIndex ?? fallbackPhoto?.globalIndex ?? 1;
-  const docIndex =
-    template?.doc_index ?? target.docIndex ?? fallbackPhoto?.docIndex ?? photoIndex;
+  const docIndex = template?.doc_index ?? target.docIndex ?? fallbackPhoto?.docIndex ?? photoIndex;
   const docName = template?.doc_name ?? fallbackPhoto?.displayName ?? fallbackPhoto?.name;
   const docTotalPages =
-    template?.doc_total_pages ??
-    segments.reduce((max, seg) => Math.max(max, seg.end_page), 1);
+    template?.doc_total_pages ?? segments.reduce((max, seg) => Math.max(max, seg.end_page), 1);
 
   const rebuiltDocRows: ReceiptRow[] = segments.map((seg, idx) => {
     const exactMatch = docRows.find((r) => r.segment_id === seg.id);
@@ -249,11 +243,7 @@ export function applySegmentsToDocumentRows(
     const primarySource = exactMatch ?? sourceRows[0] ?? template;
 
     const mergedTextParts = Array.from(
-      new Set(
-        sourceRows
-          .map((r) => (r.extracted_text || r.content || "").trim())
-          .filter(Boolean)
-      )
+      new Set(sourceRows.map((r) => (r.extracted_text || r.content || "").trim()).filter(Boolean))
     );
     const mergedContent =
       sourceRows.length > 1 && mergedTextParts.length > 0
@@ -328,7 +318,8 @@ export function applySegmentsToDocumentRows(
       excluded: false,
       checked: primarySource?.checked ?? false,
       source_meta: primarySource?.source_meta ?? fallbackPhoto?.sourceMeta,
-      cost_center: primarySource?.cost_center ?? fallbackPhoto?.sourceMeta?.costCenter ?? "Unassigned",
+      cost_center:
+        primarySource?.cost_center ?? fallbackPhoto?.sourceMeta?.costCenter ?? "Unassigned",
       source_photo_id: photoId,
       receipt_index_in_photo: idx,
       doc_index: docIndex,
@@ -349,7 +340,8 @@ export function applySegmentsToDocumentRows(
       is_explicit_chapter: seg.segment_type === "chapter" || seg.segment_type === "part",
       is_scanned: isScanned,
       extraction_status: primarySource?.extraction_status ?? fallbackPhoto?.extractionStatus,
-      uncertain_boundaries: primarySource?.uncertain_boundaries ?? fallbackPhoto?.uncertainBoundaries,
+      uncertain_boundaries:
+        primarySource?.uncertain_boundaries ?? fallbackPhoto?.uncertainBoundaries,
       pipeline_version: primarySource?.pipeline_version ?? fallbackPhoto?.pipelineVersion,
       document_hash: primarySource?.document_hash ?? fallbackPhoto?.documentHash,
       extraction_confidence:
@@ -840,9 +832,7 @@ export function formatReviewNoteReason(reason: string): string {
   if (/^First chapter starts at page \d+ before detected TOC/i.test(trimmed)) {
     return "Starts before table of contents";
   }
-  return trimmed
-    .replace(/\s+\(p\d+\)/gi, "")
-    .replace(/\bpage 0\b/gi, "page 1");
+  return trimmed.replace(/\s+\(p\d+\)/gi, "").replace(/\bpage 0\b/gi, "page 1");
 }
 
 export function summarizeReviewNotes(

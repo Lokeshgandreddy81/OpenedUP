@@ -56,8 +56,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
     setSortAlphabetical(false);
   };
 
-  const modelLimitLabel =
-    modelLimit > 0 ? `Top ${modelLimit} models` : "All models";
+  const modelLimitLabel = modelLimit > 0 ? `Top ${modelLimit} models` : "All models";
   const visibleEvaluations = showAllEvaluations
     ? evaluations
     : evaluations.slice(0, INITIAL_EVALUATION_COUNT);
@@ -76,10 +75,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
       {/* ========================================================
           EVALUATIONS CARD
           ======================================================== */}
-      <section
-        aria-label="Benchmark evaluations"
-        className="bg-white py-1"
-      >
+      <section aria-label="Benchmark evaluations" className="bg-white py-1">
         <div className="grid grid-cols-12 gap-6 lg:gap-12">
           {/* Left: title, description, category chips */}
           <div className="col-span-12 flex min-w-0 flex-col justify-center lg:col-span-7">
@@ -100,9 +96,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                 aria-haspopup="true"
                 className="flex h-9 w-full items-center justify-between gap-3 border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 cursor-pointer"
               >
-                <span>
-                  Evaluations
-                </span>
+                <span>Evaluations</span>
                 <ChevronsUpDown size={13} className="shrink-0 text-neutral-500" />
               </button>
 
@@ -200,9 +194,7 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
                                 isSelected ? "border-neutral-900" : "border-neutral-300"
                               }`}
                             >
-                              {isSelected && (
-                                <span className="h-2 w-2 bg-neutral-900" />
-                              )}
+                              {isSelected && <span className="h-2 w-2 bg-neutral-900" />}
                             </span>
                             <span className="text-xs font-medium text-neutral-800">
                               {limit > 0 ? `Top ${limit} models` : `All ${models.length} models`}
@@ -268,7 +260,9 @@ export const BenchmarkCatalogView: React.FC<BenchmarkCatalogViewProps> = ({
             onClick={() => setShowAllEvaluations((showingAll) => !showingAll)}
             className="mt-8 w-full border border-neutral-200 px-4 py-3 text-left text-sm text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
           >
-            {showAllEvaluations ? "Show fewer evaluations" : `View all ${evaluations.length} evaluations`}
+            {showAllEvaluations
+              ? "Show fewer evaluations"
+              : `View all ${evaluations.length} evaluations`}
           </button>
         )}
       </section>

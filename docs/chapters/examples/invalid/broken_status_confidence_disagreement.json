@@ -7,9 +7,7 @@
   "total_words": 25000,
   "status": "auto_accepted",
   "confidence": 0.62,
-  "signals_used": [
-    "regex_pattern"
-  ],
+  "signals_used": ["regex_pattern"],
   "timings": {
     "total_ms": 150.0
   },

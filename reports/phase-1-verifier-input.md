@@ -6,11 +6,11 @@ This document provides the complete evidence pack for the Phase 1 Verifier sessi
 
 ## 1. Commit Hashes & Tags
 
-| Order | Commit Hash | Git Ref / Tag | Commit Message | Files Modified / Created |
-|:---:|:---|:---|:---|:---|
-| 1 | `57405ab` | | `python: add pydantic for chapter schemas` | `python/requirements.txt` |
-| 2 | `1ebf29d` | `chapters-spec-v1.0.0` | `chapters: Phase 1 spec v1.0.0 and data contracts` | `docs/chapters/SPEC.md`, `docs/chapters/ASSUMPTIONS.md`, `docs/chapters/examples/*` (28 fixtures), `packages/contracts/src/schemas/chapterExtraction.ts`, `packages/contracts/src/types/chapterExtraction.ts`, `python/src/chapter_schemas.py`, `scripts/validate-chapter-schemas.ts`, `scripts/validate_chapter_schemas.py`, `reports/phase-1.md`, `AGENTS.md` |
-| 3 | `a57828d` | `HEAD` -> `chapters/phase-1` | `chapters: freeze spec hashes` | `docs/chapters/FROZEN.sha256` |
+| Order | Commit Hash | Git Ref / Tag                | Commit Message                                     | Files Modified / Created                                                                                                                                                                                                                                                                                                                                        |
+| :---: | :---------- | :--------------------------- | :------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1   | `57405ab`   |                              | `python: add pydantic for chapter schemas`         | `python/requirements.txt`                                                                                                                                                                                                                                                                                                                                       |
+|   2   | `1ebf29d`   | `chapters-spec-v1.0.0`       | `chapters: Phase 1 spec v1.0.0 and data contracts` | `docs/chapters/SPEC.md`, `docs/chapters/ASSUMPTIONS.md`, `docs/chapters/examples/*` (28 fixtures), `packages/contracts/src/schemas/chapterExtraction.ts`, `packages/contracts/src/types/chapterExtraction.ts`, `python/src/chapter_schemas.py`, `scripts/validate-chapter-schemas.ts`, `scripts/validate_chapter_schemas.py`, `reports/phase-1.md`, `AGENTS.md` |
+|   3   | `a57828d`   | `HEAD` -> `chapters/phase-1` | `chapters: freeze spec hashes`                     | `docs/chapters/FROZEN.sha256`                                                                                                                                                                                                                                                                                                                                   |
 
 ---
 
@@ -172,8 +172,10 @@ docs/chapters/examples/invalid/broken_zero_length_segment.json: OK
 ## 5. Gate Execution Proofs
 
 ### 5.1 TypeScript / Zod Validator (`npx tsx scripts/validate-chapter-schemas.ts`)
+
 - **Result:** Exit 0
 - **Tail:**
+
 ```
 ================================================================================
 VALIDATION SUMMARY
@@ -184,8 +186,10 @@ Status: ALL TESTS PASSED (100%)
 ```
 
 ### 5.2 Python / Pydantic v2 Validator (`.venv/bin/python scripts/validate_chapter_schemas.py`)
+
 - **Result:** Exit 0
 - **Tail:**
+
 ```
 ================================================================================
 VALIDATION SUMMARY
@@ -196,16 +200,20 @@ Status: ALL TESTS PASSED (100%)
 ```
 
 ### 5.3 Contracts Typecheck (`npm run typecheck --workspace=@charan-interiors/contracts`)
+
 - **Result:** Exit 0
 - **Tail:**
+
 ```
 > @charan-interiors/contracts@0.1.0 typecheck
 > tsc --noEmit
 ```
 
 ### 5.4 Workspace Tests (`npm run test --workspace=backend`)
+
 - **Result:** Exit 0
 - **Tail:**
+
 ```
 ℹ tests 329
 ℹ suites 9

@@ -81,6 +81,9 @@ test("SECURITY AUDIT: postgresPlaceholders correctly ignores question marks insi
 
   assert.ok(executedSql.includes("$1"), "First actual placeholder should be $1");
   assert.ok(executedSql.includes("$2"), "Second actual placeholder should be $2");
-  assert.ok(!executedSql.includes("$3"), "There should be no third placeholder generated from comments");
+  assert.ok(
+    !executedSql.includes("$3"),
+    "There should be no third placeholder generated from comments"
+  );
   assert.deepEqual(executedValues, ["usr-123", 1]);
 });

@@ -108,7 +108,10 @@ export const MERMAID_THEME_CSS = `
     }
   `;
 
-export function classifyNode(id: string, label: string): { fill: string; stroke: string; text: string } {
+export function classifyNode(
+  id: string,
+  label: string
+): { fill: string; stroke: string; text: string } {
   const combined = `${id} ${label}`.toLowerCase();
   if (/objective|outcome|competenc/i.test(combined)) {
     return { fill: "#B45309", stroke: "transparent", text: "#FFFFFF" };
@@ -375,9 +378,7 @@ function scanFlowchartLine(line: string, add: (id: string, label: string) => voi
  * while excluding subgraph IDs and directives.
  */
 export function extractFlowchartNodes(source: string): Map<string, string> {
-  const withoutDirectives = source
-    .replace(/\r\n?/g, "\n")
-    .replace(/^[ \t]*%%\{[\s\S]*?\}%%/gm, "");
+  const withoutDirectives = source.replace(/\r\n?/g, "\n").replace(/^[ \t]*%%\{[\s\S]*?\}%%/gm, "");
   const lines = withoutDirectives.split("\n");
   const subgraphIds = new Set<string>();
   const bodyLines: string[] = [];
@@ -405,11 +406,7 @@ export function extractFlowchartNodes(source: string): Map<string, string> {
   const nodes = new Map<string, string>();
   const add = (id: string, label: string) => {
     const cleanId = id.trim();
-    if (
-      !cleanId ||
-      RESERVED_FLOWCHART_IDS.has(cleanId.toLowerCase()) ||
-      subgraphIds.has(cleanId)
-    ) {
+    if (!cleanId || RESERVED_FLOWCHART_IDS.has(cleanId.toLowerCase()) || subgraphIds.has(cleanId)) {
       return;
     }
     const cleanLabel = label.trim() || cleanId;
@@ -662,7 +659,10 @@ export function validateRenderedMermaidSvg(
     return { valid: false, reason: "Renderer did not produce an SVG element." };
   }
   if (MERMAID_ERROR_SVG_RE.test(svg)) {
-    return { valid: false, reason: "Mermaid rendered a syntax error SVG instead of a valid diagram." };
+    return {
+      valid: false,
+      reason: "Mermaid rendered a syntax error SVG instead of a valid diagram.",
+    };
   }
   const viewBox = /\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/i.exec(svg);
   const width = Number(viewBox?.[1]);
@@ -689,9 +689,10 @@ export function validateRenderedMermaidSvg(
       const candidates = expectedLabels.map((label) => {
         const tokens = label.split(/\s+/).filter((token) => token.length >= 3);
         return textMatches.flatMap((rendered, index) => {
-          const matches = tokens.length > 0
-            ? tokens.every((token) => rendered.includes(token))
-            : rendered.includes(label);
+          const matches =
+            tokens.length > 0
+              ? tokens.every((token) => rendered.includes(token))
+              : rendered.includes(label);
           return matches ? [index] : [];
         });
       });

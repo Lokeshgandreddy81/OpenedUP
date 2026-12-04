@@ -60,7 +60,8 @@ export const ProjectProgressTimeline: React.FC<ProjectProgressTimelineProps> = (
       ...(taskId ? tasks.find((item) => item.id === taskId) : undefined),
       id:
         taskId ||
-        (globalThis.crypto?.randomUUID?.() ?? `task-${Date.now()}-${Math.random().toString(36).slice(2)}`),
+        (globalThis.crypto?.randomUUID?.() ??
+          `task-${Date.now()}-${Math.random().toString(36).slice(2)}`),
       title,
       ...(draft.description?.trim() ? { description: draft.description.trim() } : {}),
       status: draft.status,

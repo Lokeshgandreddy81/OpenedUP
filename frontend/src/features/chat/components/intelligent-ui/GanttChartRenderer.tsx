@@ -124,86 +124,86 @@ export const GanttChartRenderer: React.FC<GanttChartRendererProps> = ({
             role="list"
             aria-label="Process execution intervals"
           >
-          {timelineBlocks.map((block) => {
-            const start = block.kind === "idle" ? block.start : block.process.start;
-            const end = block.kind === "idle" ? block.end : block.process.end;
-            const span = Math.max(0, end - start);
-            const leftPct = maxTime > 0 ? (start / maxTime) * 100 : 0;
-            const widthPct = maxTime > 0 ? (span / maxTime) * 100 : 0;
-            if (block.kind === "idle") {
+            {timelineBlocks.map((block) => {
+              const start = block.kind === "idle" ? block.start : block.process.start;
+              const end = block.kind === "idle" ? block.end : block.process.end;
+              const span = Math.max(0, end - start);
+              const leftPct = maxTime > 0 ? (start / maxTime) * 100 : 0;
+              const widthPct = maxTime > 0 ? (span / maxTime) * 100 : 0;
+              if (block.kind === "idle") {
+                return (
+                  <div
+                    key={`idle-${start}-${end}`}
+                    role="listitem"
+                    aria-label={`CPU idle: ${start} to ${end} ${timeUnit}`}
+                    title={`CPU idle: ${start} → ${end} ${timeUnit}`}
+                    style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                    className="absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden bg-neutral-200 px-1 text-center text-neutral-600 rounded-md"
+                  >
+                    <span className="w-full truncate text-xs font-semibold leading-5">Idle</span>
+                    <span className="w-full truncate font-mono text-[10px] font-medium leading-4 tabular-nums">
+                      {span} {timeUnit}
+                    </span>
+                  </div>
+                );
+              }
+
+              const proc = block.process;
+              const colors = getProcessColor(proc.id, proc.color);
+              const isHovered = hoveredProcessId === proc.id;
               return (
                 <div
-                  key={`idle-${start}-${end}`}
+                  key={`${proc.id}-${proc.start}-${proc.end}`}
                   role="listitem"
-                  aria-label={`CPU idle: ${start} to ${end} ${timeUnit}`}
-                  title={`CPU idle: ${start} → ${end} ${timeUnit}`}
-                  style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                  className="absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden bg-neutral-200 px-1 text-center text-neutral-600 rounded-md"
+                  tabIndex={0}
+                  aria-label={`${proc.label}: ${proc.start} to ${proc.end} ${timeUnit}`}
+                  title={`${proc.id}: ${proc.start} → ${proc.end} ${timeUnit}`}
+                  style={{ left: `${leftPct}%`, width: `${widthPct}%`, ...colors.style }}
+                  onMouseEnter={() => setHoveredProcessId(proc.id)}
+                  onMouseLeave={() => setHoveredProcessId(null)}
+                  onFocus={() => setHoveredProcessId(proc.id)}
+                  onBlur={() => setHoveredProcessId(null)}
+                  className={`group absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden px-1 text-center rounded-md transition-[filter] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${colors.bg} ${isHovered ? "brightness-90" : ""}`}
                 >
-                  <span className="w-full truncate text-xs font-semibold leading-5">Idle</span>
-                  <span className="w-full truncate font-mono text-[10px] font-medium leading-4 tabular-nums">
+                  <span className={`w-full truncate text-xs font-bold leading-5 ${colors.text}`}>
+                    {proc.label || proc.id}
+                  </span>
+                  <span className="w-full truncate font-mono text-[10px] font-medium leading-4 text-white/90 tabular-nums">
                     {span} {timeUnit}
                   </span>
                 </div>
               );
-            }
-
-            const proc = block.process;
-            const colors = getProcessColor(proc.id, proc.color);
-            const isHovered = hoveredProcessId === proc.id;
-            return (
-              <div
-                key={`${proc.id}-${proc.start}-${proc.end}`}
-                role="listitem"
-                tabIndex={0}
-                aria-label={`${proc.label}: ${proc.start} to ${proc.end} ${timeUnit}`}
-                title={`${proc.id}: ${proc.start} → ${proc.end} ${timeUnit}`}
-                style={{ left: `${leftPct}%`, width: `${widthPct}%`, ...colors.style }}
-                onMouseEnter={() => setHoveredProcessId(proc.id)}
-                onMouseLeave={() => setHoveredProcessId(null)}
-                onFocus={() => setHoveredProcessId(proc.id)}
-                onBlur={() => setHoveredProcessId(null)}
-                className={`group absolute inset-y-0 flex min-w-0 flex-col items-center justify-center overflow-hidden px-1 text-center rounded-md transition-[filter] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${colors.bg} ${isHovered ? "brightness-90" : ""}`}
-              >
-                <span className={`w-full truncate text-xs font-bold leading-5 ${colors.text}`}>
-                  {proc.label || proc.id}
-                </span>
-                <span className="w-full truncate font-mono text-[10px] font-medium leading-4 text-white/90 tabular-nums">
-                  {span} {timeUnit}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="relative mt-2 h-5 select-none font-mono text-[11px] text-neutral-500 tabular-nums">
-          <span className="absolute left-0">0</span>
-          {[...new Set(normalizedProcesses.flatMap((proc) => [proc.start, proc.end]))]
-            .filter((time) => time > 0)
-            .sort((a, b) => a - b)
-            .filter((time, idx, allTimes) => {
-              if (idx === allTimes.length - 1) return true;
-              const nextTime = allTimes[idx + 1];
-              const currentPct = maxTime > 0 ? (time / maxTime) * 100 : 0;
-              const nextPct = maxTime > 0 ? (nextTime / maxTime) * 100 : 0;
-              return nextPct - currentPct >= 4.0;
-            })
-            .map((time) => {
-              const leftPct = maxTime > 0 ? (time / maxTime) * 100 : 0;
-              return (
-                <span
-                  key={`marker-${time}`}
-                  style={{
-                    left: `${leftPct}%`,
-                    transform: leftPct >= 98 ? "translateX(-100%)" : "translateX(-50%)",
-                  }}
-                  className="absolute"
-                >
-                  {time}
-                </span>
-              );
             })}
-        </div>
+          </div>
+
+          <div className="relative mt-2 h-5 select-none font-mono text-[11px] text-neutral-500 tabular-nums">
+            <span className="absolute left-0">0</span>
+            {[...new Set(normalizedProcesses.flatMap((proc) => [proc.start, proc.end]))]
+              .filter((time) => time > 0)
+              .sort((a, b) => a - b)
+              .filter((time, idx, allTimes) => {
+                if (idx === allTimes.length - 1) return true;
+                const nextTime = allTimes[idx + 1];
+                const currentPct = maxTime > 0 ? (time / maxTime) * 100 : 0;
+                const nextPct = maxTime > 0 ? (nextTime / maxTime) * 100 : 0;
+                return nextPct - currentPct >= 4.0;
+              })
+              .map((time) => {
+                const leftPct = maxTime > 0 ? (time / maxTime) * 100 : 0;
+                return (
+                  <span
+                    key={`marker-${time}`}
+                    style={{
+                      left: `${leftPct}%`,
+                      transform: leftPct >= 98 ? "translateX(-100%)" : "translateX(-50%)",
+                    }}
+                    className="absolute"
+                  >
+                    {time}
+                  </span>
+                );
+              })}
+          </div>
         </div>
         {schedule.warnings.length > 0 && (
           <p className="mt-2 text-xs font-medium text-neutral-700">

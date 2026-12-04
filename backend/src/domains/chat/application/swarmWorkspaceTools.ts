@@ -119,6 +119,7 @@ function resultForError(error: unknown, label: string): SwarmToolExecutionResult
 
 function cleanRelative(raw: unknown): string {
   if (raw === undefined || raw === "") return ".";
+  // eslint-disable-next-line no-control-regex -- Reject ASCII control bytes in untrusted paths.
   if (typeof raw !== "string" || raw.includes("\0") || /[\x01-\x1f]/.test(raw)) {
     throw new Error("path_outside_sandbox");
   }

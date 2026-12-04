@@ -13,20 +13,15 @@ import {
   isRenderableMarkup,
   normalizeArtifactLanguage,
 } from "../utils/artifactFormats";
-import {
-  IntelligentUiDispatcher,
-  MermaidRenderer,
-} from "../../chat/components/intelligent-ui";
+import { IntelligentUiDispatcher, MermaidRenderer } from "../../chat/components/intelligent-ui";
 import {
   DiagramPreviewContext,
-  type DiagramPreview,
-} from "../../chat/components/intelligent-ui/DiagramPreviewContext";
-import { DiagramPreviewTools } from "../../chat/components/intelligent-ui/DiagramPreviewTools";
-import {
+  DiagramPreviewTools,
   isMarkdownFenceClose,
   isMarkdownFenceOpen,
   parseMarkdownFence,
-} from "../../chat/markdownFenceUtils";
+  type DiagramPreview,
+} from "../../chat/publicApi";
 
 interface ArtifactContentViewProps {
   category: "Code" | "Documents";
@@ -40,9 +35,12 @@ const ArtifactDiagramPreviewHost: React.FC<{ children: React.ReactNode }> = ({ c
   const [zoom, setZoom] = useState(1);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const panStateRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(
-    null
-  );
+  const panStateRef = useRef<{
+    x: number;
+    y: number;
+    scrollLeft: number;
+    scrollTop: number;
+  } | null>(null);
 
   const register = useCallback((preview: DiagramPreview) => {
     setAvailableDiagrams((prev) => {
@@ -332,7 +330,10 @@ export const ArtifactContentView: React.FC<ArtifactContentViewProps> = ({
       ) : (
         <div className="min-h-0 flex-1 overflow-auto py-4 font-mono leading-6 bg-neutral-50/40">
           <div className="grid w-max min-w-full grid-cols-[3rem_auto] gap-x-5 px-4">
-            <div aria-hidden="true" className="text-right text-neutral-400 select-none tabular-nums">
+            <div
+              aria-hidden="true"
+              className="text-right text-neutral-400 select-none tabular-nums"
+            >
               {Array.from({ length: lineCount }, (_, index) => (
                 <div key={index} className="h-6">
                   {index + 1}

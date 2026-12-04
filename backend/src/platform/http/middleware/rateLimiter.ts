@@ -32,8 +32,7 @@ export function getChatMaxConcurrentStreamsPerUser(): number {
 
 export function getChatUserKey(req: Request): string {
   const allowDevHeaders =
-    process.env["NODE_ENV"] !== "production" &&
-    process.env["ALLOW_DEV_HEADER_AUTH"] === "true";
+    process.env["NODE_ENV"] !== "production" && process.env["ALLOW_DEV_HEADER_AUTH"] === "true";
 
   return (
     req.principal?.uid ||
@@ -50,10 +49,7 @@ export function createRateLimiter(options: RateLimiterOptions) {
     maxRequests,
     message = "Too many requests. Please wait and try again.",
     keyGenerator = (req: Request) =>
-      req.principal?.uid ||
-      req.ip ||
-      req.socket.remoteAddress ||
-      "unknown",
+      req.principal?.uid || req.ip || req.socket.remoteAddress || "unknown",
   } = options;
 
   const hits = new Map<string, RateLimitRecord>();
@@ -74,7 +70,11 @@ export function createRateLimiter(options: RateLimiterOptions) {
     cleanupInterval.unref();
   }
 
-  const middleware = function rateLimiterMiddleware(req: Request, res: Response, next: NextFunction): void {
+  const middleware = function rateLimiterMiddleware(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void {
     const key = keyGenerator(req);
     const now = Date.now();
     let record = hits.get(key);
@@ -91,8 +91,7 @@ export function createRateLimiter(options: RateLimiterOptions) {
       record.count += 1;
     }
 
-    const resolvedMaxRequests =
-      typeof maxRequests === "function" ? maxRequests() : maxRequests;
+    const resolvedMaxRequests = typeof maxRequests === "function" ? maxRequests() : maxRequests;
     const remaining = Math.max(0, resolvedMaxRequests - record.count);
     const resetSeconds = Math.max(1, Math.ceil((record.resetTime - now) / 1000));
 

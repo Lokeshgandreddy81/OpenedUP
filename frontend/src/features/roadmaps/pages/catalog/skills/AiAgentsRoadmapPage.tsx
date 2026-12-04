@@ -2,10 +2,7 @@ import React, { useCallback, useMemo } from "react";
 import { ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useRoadmapProgressController } from "../../../components/RoadmapIdContext";
-import {
-  RoadmapPathLensBar,
-  useRoadmapPathLens,
-} from "../../../components/RoadmapPathLensBar";
+import { RoadmapPathLensBar, useRoadmapPathLens } from "../../../components/RoadmapPathLensBar";
 import { RoadmapSplitLayout } from "../../../components/RoadmapSplitLayout";
 import { useRoadmapOutline } from "../../../components/RoadmapStageJumpControl";
 import { RoadmapStickyHeader } from "../../../components/RoadmapStickyHeader";
@@ -267,7 +264,11 @@ const StageRow: React.FC<InteractiveNodeProps & { stage: AiAgentsRoadmapStage }>
             <span className="absolute left-full top-1/2 hidden h-px w-5 -translate-y-1/2 bg-neutral-300 md:block" />
           ) : null}
           <span className="inline-flex items-center justify-center gap-2">
-            <RoadmapNodeProgressMark status={status} importance={stage.node.status} variant="dark" />
+            <RoadmapNodeProgressMark
+              status={status}
+              importance={stage.node.status}
+              variant="dark"
+            />
             <span>{stage.node.title}</span>
           </span>
         </button>
@@ -332,12 +333,7 @@ export const SkillRoadmapPage: React.FC<SkillRoadmapPageProps> = ({
   const pathLens = useRoadmapPathLens(sections, getStatus);
   const outline = useRoadmapOutline(sections, controller.progress);
 
-  const inspectorProps = buildInspectorProps(
-    controller,
-    title,
-    topics.length,
-    handleSelectRoadmap
-  );
+  const inspectorProps = buildInspectorProps(controller, title, topics.length, handleSelectRoadmap);
 
   return (
     <RoadmapSplitLayout inspector={inspectorProps} className="text-neutral-900">
@@ -356,7 +352,9 @@ export const SkillRoadmapPage: React.FC<SkillRoadmapPageProps> = ({
             {title}
           </h1>
           {description ? (
-            <p className="max-w-xl text-center text-[13.5px] leading-6 text-neutral-500">{description}</p>
+            <p className="max-w-xl text-center text-[13.5px] leading-6 text-neutral-500">
+              {description}
+            </p>
           ) : null}
           <RoadmapMarkerLegend markers={markers} />
         </div>
@@ -425,7 +423,9 @@ export const SkillRoadmapPage: React.FC<SkillRoadmapPageProps> = ({
                       onInspectNode={controller.openTopic}
                       onSelectRoadmap={handleSelectRoadmap}
                     />
-                    {stage.noteAfter ? <RoadmapNoteBanner>{stage.noteAfter}</RoadmapNoteBanner> : null}
+                    {stage.noteAfter ? (
+                      <RoadmapNoteBanner>{stage.noteAfter}</RoadmapNoteBanner>
+                    ) : null}
                     {stage.projectIdea ? (
                       <RoadmapCheckpointButton
                         stageId={stage.id}

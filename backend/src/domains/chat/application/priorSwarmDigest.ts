@@ -28,7 +28,10 @@ interface StoredConversationReader {
 
 function sanitizeStoredText(value: unknown, maxChars: number): string {
   if (typeof value !== "string") return "";
-  return value.replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, maxChars);
+  return value
+    .replace(/\p{Cc}+/gu, " ")
+    .trim()
+    .slice(0, maxChars);
 }
 
 /**
@@ -41,7 +44,7 @@ export function formatSpecialistProjectFiles(
   if (!projectFiles?.length || maxChars <= 0) return "";
   const escapeUntrusted = (value: string) =>
     value
-      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+/g, " ")
+      .replace(/(?:(?![\t\n\r])\p{Cc})+/gu, " ")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .trim();
@@ -156,30 +159,28 @@ export function buildSwarmDigest(
       topic: item.topic.slice(0, 80),
       decision: item.decision.slice(0, 240),
     })),
-    agentTakeaways: [...settledAgents, ...partialAgents]
-      .slice(0, 4)
-      .map((agent) => {
-        const rawFinding = agentFindingText(agent);
-        const isSettled = SETTLED_THREAD_STATUSES.has(agent.status);
-        const takeaway = isSettled
-          ? rawFinding || "No finding available."
-          : `[partial — ${agent.status}] ${rawFinding}`;
-        return {
-          title: agent.name.slice(0, 100),
-          ...(agent.archetype ? { archetype: agent.archetype } : {}),
-          ...(agent.specialistResult?.axisPosition
-            ? {
-                decisionAxis: (
-                  agent.specialistResult.axisPosition.axisId +
-                  "=" +
-                  agent.specialistResult.axisPosition.position
-                ).slice(0, 80),
-              }
-            : {}),
-          ...(agent.specialistResult ? { confidence: agent.specialistResult.confidence } : {}),
-          takeaway: takeaway.slice(0, 180),
-        };
-      }),
+    agentTakeaways: [...settledAgents, ...partialAgents].slice(0, 4).map((agent) => {
+      const rawFinding = agentFindingText(agent);
+      const isSettled = SETTLED_THREAD_STATUSES.has(agent.status);
+      const takeaway = isSettled
+        ? rawFinding || "No finding available."
+        : `[partial — ${agent.status}] ${rawFinding}`;
+      return {
+        title: agent.name.slice(0, 100),
+        ...(agent.archetype ? { archetype: agent.archetype } : {}),
+        ...(agent.specialistResult?.axisPosition
+          ? {
+              decisionAxis: (
+                agent.specialistResult.axisPosition.axisId +
+                "=" +
+                agent.specialistResult.axisPosition.position
+              ).slice(0, 80),
+            }
+          : {}),
+        ...(agent.specialistResult ? { confidence: agent.specialistResult.confidence } : {}),
+        takeaway: takeaway.slice(0, 180),
+      };
+    }),
     unresolvedCaveats: combinedCaveats,
   };
 }
@@ -213,12 +214,14 @@ export function boundedStoredSwarmThreads(swarmState: unknown): PriorSwarmThread
         const ax = rawAxis as Record<string, unknown>;
         const axisId = sanitizeStoredText(ax["axisId"], 48);
         const question = sanitizeStoredText(ax["question"], 120);
-        if (/^[a-z][a-z0-9_]{1,47}$/.test(axisId) && question && Array.isArray(ax["allowedPositions"])) {
+        if (
+          /^[a-z][a-z0-9_]{1,47}$/.test(axisId) &&
+          question &&
+          Array.isArray(ax["allowedPositions"])
+        ) {
           const allowedPositions = [
             ...new Set(
-              ax["allowedPositions"]
-                .map((pos) => sanitizeStoredText(pos, 48))
-                .filter(Boolean)
+              ax["allowedPositions"].map((pos) => sanitizeStoredText(pos, 48)).filter(Boolean)
             ),
           ].slice(0, 4);
           if (allowedPositions.length >= 2) {

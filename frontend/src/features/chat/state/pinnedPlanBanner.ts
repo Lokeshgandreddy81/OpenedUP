@@ -67,7 +67,9 @@ export function derivePinnedPlanView(
           ? "done"
           : agent.status === "running"
             ? "in_progress"
-            : agent.status === "failed" || agent.status === "cancelled" || agent.status === "timed_out"
+            : agent.status === "failed" ||
+                agent.status === "cancelled" ||
+                agent.status === "timed_out"
               ? "failed"
               : "pending",
     }));

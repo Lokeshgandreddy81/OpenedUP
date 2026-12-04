@@ -1,11 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { ChatMessage } from "../components/chatTypes";
-import {
-  collectConversationTurnDiffs,
-  extractTurnDiffs,
-  TURN_DIFF_ROW_LIMIT,
-} from "./turnDiffs";
+import { collectConversationTurnDiffs, extractTurnDiffs, TURN_DIFF_ROW_LIMIT } from "./turnDiffs";
 
 test("extractTurnDiffs extracts fenced code/visual blocks with line counts and skips streaming messages", () => {
   const streamingMsg: ChatMessage = {
@@ -42,7 +38,9 @@ test("extractTurnDiffs extracts fenced code/visual blocks with line counts and s
 
 test("collectConversationTurnDiffs aggregates across turns and exposes TURN_DIFF_ROW_LIMIT = 5", () => {
   assert.equal(TURN_DIFF_ROW_LIMIT, 5);
-  const blocks = Array.from({ length: 7 }, (_, i) => `\`\`\`js\nconsole.log(${i});\n\`\`\``).join("\n");
+  const blocks = Array.from({ length: 7 }, (_, i) => `\`\`\`js\nconsole.log(${i});\n\`\`\``).join(
+    "\n"
+  );
   const all = collectConversationTurnDiffs([
     { id: "u-1", role: "user", content: "Generate 7 snippets" },
     { id: "a-1", role: "assistant", content: blocks },

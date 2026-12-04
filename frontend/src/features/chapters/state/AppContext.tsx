@@ -145,7 +145,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    if (!hasResolvedAuthIdentityRef.current || !hasHydratedSessionRef.current || readingPhase !== "idle") {
+    if (
+      !hasResolvedAuthIdentityRef.current ||
+      !hasHydratedSessionRef.current ||
+      readingPhase !== "idle"
+    ) {
       return;
     }
     const donePhotos = photos.filter((p) => p.status === "done");
@@ -223,9 +227,10 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     if (idToken && !accountUserId) {
       throw new Error("The signed-in account changed. Retry this receipt batch.");
     }
-    const res = (idToken && accountUserId)
-      ? await authenticatedChatFetch("/api/read-receipts", requestInit, accountUserId)
-      : await fetch("/api/read-receipts", requestInit);
+    const res =
+      idToken && accountUserId
+        ? await authenticatedChatFetch("/api/read-receipts", requestInit, accountUserId)
+        : await fetch("/api/read-receipts", requestInit);
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       throw new Error(errData.error || `Batch request failed (${res.status})`);
@@ -246,12 +251,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     let storagePath: string | undefined;
     if (accountUserId) {
       try {
-        storagePath = await uploadBlobForProcessing(
-          pdfBlob,
-          photo.name,
-          "pdf",
-          accountUserId
-        );
+        storagePath = await uploadBlobForProcessing(pdfBlob, photo.name, "pdf", accountUserId);
       } catch (storageErr) {
         console.warn("Storage upload failed, falling back to base64 PDF payload:", storageErr);
       }
@@ -286,13 +286,10 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     if (idToken && !accountUserId) {
       throw new Error("The signed-in account changed. Retry this PDF.");
     }
-    const response = (idToken && accountUserId)
-      ? await authenticatedChatFetch(
-          "/api/parse-pdf-chapters",
-          requestInit,
-          accountUserId
-        )
-      : await fetch("/api/parse-pdf-chapters", requestInit);
+    const response =
+      idToken && accountUserId
+        ? await authenticatedChatFetch("/api/parse-pdf-chapters", requestInit, accountUserId)
+        : await fetch("/api/parse-pdf-chapters", requestInit);
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
@@ -635,10 +632,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
                 ).catch(() => null);
                 if (!isCurrentIdentity()) return;
                 if (savedCorrection && savedCorrection.userSegments.length > 0) {
-                  savedSegmentsByPhotoIdRef.current.set(
-                    pdfPhoto.id,
-                    savedCorrection.userSegments
-                  );
+                  savedSegmentsByPhotoIdRef.current.set(pdfPhoto.id, savedCorrection.userSegments);
                 } else {
                   savedSegmentsByPhotoIdRef.current.delete(pdfPhoto.id);
                 }
@@ -1059,12 +1053,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
               ? p.globalIndex === target.photoIndex
               : false
       );
-      const next = applySegmentsToDocumentRows(
-        rowsRef.current,
-        target,
-        segments,
-        targetPhoto
-      );
+      const next = applySegmentsToDocumentRows(rowsRef.current, target, segments, targetPhoto);
       rowsRef.current = next;
       setRows(next);
       if (targetPhoto) {

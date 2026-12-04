@@ -1,24 +1,24 @@
 {
   "version": "1.0.0",
-  "emission_threshold": 0.40,
+  "emission_threshold": 0.4,
   "weights": {
     "size_ratio": 0.35,
-    "is_bold": 0.20,
-    "is_all_caps": 0.10,
+    "is_bold": 0.2,
+    "is_all_caps": 0.1,
     "is_centered": 0.15,
     "space_above": 0.15,
-    "space_below": 0.10,
+    "space_below": 0.1,
     "is_first_line": 0.15,
     "style_rarity": 0.15,
     "keyword_boost": 0.25,
     "numbering_boost": 0.25
   },
   "penalties": {
-    "toc_like": -0.50,
-    "excessive_length": -0.40,
-    "high_density_block": -0.30,
-    "decimal_table": -0.50,
-    "caption": -0.50
+    "toc_like": -0.5,
+    "excessive_length": -0.4,
+    "high_density_block": -0.3,
+    "decimal_table": -0.5,
+    "caption": -0.5
   },
   "max_heading_chars": 120,
   "max_heading_words": 15,

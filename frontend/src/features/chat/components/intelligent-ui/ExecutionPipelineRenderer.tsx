@@ -21,7 +21,10 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
   const activeColor = stageColors[safeStageIndex % stageColors.length];
 
   return (
-    <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5" aria-label="Execution pipeline">
+    <section
+      className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5"
+      aria-label="Execution pipeline"
+    >
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="font-serif text-[16px] font-normal tracking-tight text-neutral-900">
           {title || "Execution pipeline"}
@@ -133,7 +136,10 @@ export const ExecutionPipelineRenderer: React.FC<ExecutionPipelineRendererProps>
       </nav>
 
       {activeStage && (
-        <div className="mt-5 w-full rounded-xl border border-neutral-200/80 bg-neutral-50/80 p-4 sm:p-5" aria-live="polite">
+        <div
+          className="mt-5 w-full rounded-xl border border-neutral-200/80 bg-neutral-50/80 p-4 sm:p-5"
+          aria-live="polite"
+        >
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span
               className="text-[11px] font-semibold uppercase tracking-[0.1em]"

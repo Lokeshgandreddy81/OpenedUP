@@ -432,7 +432,9 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                     onClick={() => setShowAllUncertainties((showing) => !showing)}
                     className="ml-2 rounded-full px-2 py-1 text-[11px] font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700 cursor-pointer"
                   >
-                    {showAllUncertainties ? "Show fewer" : `Show all ${groupedUncertainties.length}`}
+                    {showAllUncertainties
+                      ? "Show fewer"
+                      : `Show all ${groupedUncertainties.length}`}
                   </button>
                 )}
               </>
@@ -576,10 +578,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                               type="button"
                               disabled={isLoadingSavedCorrection}
                               onClick={() => {
-                                commitSegments(
-                                  mergeAdjacentSegments(segments, seg.id),
-                                  seg.id
-                                );
+                                commitSegments(mergeAdjacentSegments(segments, seg.id), seg.id);
                                 setOpenActionsId(null);
                               }}
                               className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 disabled:opacity-50 cursor-pointer"
@@ -603,7 +602,8 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                                 className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-xs font-medium text-neutral-700 hover:bg-white hover:text-neutral-950 disabled:opacity-50 cursor-pointer"
                               >
                                 <Scissors className="h-3.5 w-3.5" aria-hidden="true" />
-                                Split at midpoint (p.{seg.start_page + Math.ceil((seg.end_page - seg.start_page) / 2)})
+                                Split at midpoint (p.
+                                {seg.start_page + Math.ceil((seg.end_page - seg.start_page) / 2)})
                               </button>
                               <div className="flex items-center gap-1.5">
                                 <input
@@ -636,9 +636,7 @@ export const ChapterReviewPanel: React.FC<ChapterReviewPanelProps> = ({
                                   !(() => {
                                     const p = Number.parseInt(customSplitPage, 10);
                                     return (
-                                      Number.isInteger(p) &&
-                                      p > seg.start_page &&
-                                      p <= seg.end_page
+                                      Number.isInteger(p) && p > seg.start_page && p <= seg.end_page
                                     );
                                   })()
                                 }

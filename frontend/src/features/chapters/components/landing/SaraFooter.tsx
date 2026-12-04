@@ -53,7 +53,11 @@ export const SaraFooter: React.FC = () => (
     <div className="mx-auto max-w-[1440px] px-6 py-16 sm:px-10 sm:py-20 lg:px-12">
       <div className="grid grid-cols-2 gap-8 md:grid-cols-3 lg:gap-10">
         <div className="col-span-2 space-y-4 md:col-span-1">
-          <Link to="/" aria-label="Sara Home" className="flex items-center gap-2.5 text-neutral-950 no-underline">
+          <Link
+            to="/"
+            aria-label="Sara Home"
+            className="flex items-center gap-2.5 text-neutral-950 no-underline"
+          >
             <img src="/logos/brand-logo.png" alt="" className="h-5 w-5 object-contain" />
             <span className="text-[17px] font-semibold tracking-tight">Sara</span>
           </Link>

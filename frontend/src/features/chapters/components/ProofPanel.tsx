@@ -168,7 +168,9 @@ export const ProofPanel: React.FC<ProofPanelProps> = ({
     Boolean(row.chapter_title) ||
     isChapterItem(row);
   const canReviewChapters =
-    (isChapter || Boolean(photo?.mimeType === "application/pdf") || Boolean(photo?.name?.toLowerCase().endsWith(".pdf"))) &&
+    (isChapter ||
+      Boolean(photo?.mimeType === "application/pdf") ||
+      Boolean(photo?.name?.toLowerCase().endsWith(".pdf"))) &&
     reviewInitialSegments.length > 0;
   const showReview = canReviewChapters && isReviewOpen;
   const toggleChapterReview = () => {

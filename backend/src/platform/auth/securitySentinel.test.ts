@@ -188,7 +188,8 @@ test("SECURITY SENTINEL: X-Expected-User-Id header guards against account sessio
     const { res } = mockRes();
     let nextCalled = false;
     const req = {
-      get: (header: string) => (header.toLowerCase() === "x-expected-user-id" ? "usr-alice" : undefined),
+      get: (header: string) =>
+        header.toLowerCase() === "x-expected-user-id" ? "usr-alice" : undefined,
       principal: { uid: "usr-alice" },
     } as unknown as Request;
     checkAccountConsistency(req, res, () => {
@@ -202,7 +203,8 @@ test("SECURITY SENTINEL: X-Expected-User-Id header guards against account sessio
     const { res, getStatus, getBody } = mockRes();
     let nextCalled = false;
     const req = {
-      get: (header: string) => (header.toLowerCase() === "x-expected-user-id" ? "usr-bob" : undefined),
+      get: (header: string) =>
+        header.toLowerCase() === "x-expected-user-id" ? "usr-bob" : undefined,
       principal: { uid: "usr-alice" },
     } as unknown as Request;
     checkAccountConsistency(req, res, () => {
@@ -251,7 +253,9 @@ test("SECURITY SENTINEL: Security headers baseline verifies defense-in-depth pro
 test("SECURITY SENTINEL: Database initialization guarantees performance covering indexes", () => {
   const db = openChatDatabase(":memory:");
   try {
-    const rows = db.prepare("SELECT name FROM sqlite_master WHERE type='index'").all() as { name: string }[];
+    const rows = db.prepare("SELECT name FROM sqlite_master WHERE type='index'").all() as {
+      name: string;
+    }[];
     const indexNames = new Set(rows.map((r) => r.name));
 
     assert.ok(
@@ -299,6 +303,3 @@ test("SECURITY SENTINEL: Expired JWT tokens are rejected before external auth pr
     (err: unknown) => err instanceof InvalidSupabaseAccessTokenError
   );
 });
-
-
-

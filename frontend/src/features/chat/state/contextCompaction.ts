@@ -51,7 +51,9 @@ export function estimateConversationContextTokens(
       .join("\n");
     return baseTokens + (tailText ? Math.ceil(tailText.length / 4) : 0);
   }
-  return Math.ceil(([checkpointSummary ?? "", ...messages.map((m) => m.content)].join("\n").length) / 4);
+  return Math.ceil(
+    [checkpointSummary ?? "", ...messages.map((m) => m.content)].join("\n").length / 4
+  );
 }
 
 export function shouldAutoCompactContext(input: {
@@ -66,7 +68,10 @@ export function shouldAutoCompactContext(input: {
 }): boolean {
   if (input.temporary || !input.conversationId || input.streaming || input.compacting) return false;
   if (input.messageCount < 10 || input.estimate < input.limit * 0.8) return false;
-  return !(input.lastAttempt?.conversationId === input.conversationId && input.lastAttempt.messageCount === input.messageCount);
+  return !(
+    input.lastAttempt?.conversationId === input.conversationId &&
+    input.lastAttempt.messageCount === input.messageCount
+  );
 }
 
 /** Formats a token count into a compact label (e.g. 850, 1.5K, 128K, 1.5M). */
@@ -93,11 +98,16 @@ export interface ContextMeterSummary {
 }
 
 /** Summarizes context token occupancy into formatted counts, percentage, and warning tone. */
-export function formatContextMeterSummary(input: { usedTokens: number; limitTokens: number }): ContextMeterSummary {
+export function formatContextMeterSummary(input: {
+  usedTokens: number;
+  limitTokens: number;
+}): ContextMeterSummary {
   const used = Number.isFinite(input.usedTokens) && input.usedTokens > 0 ? input.usedTokens : 0;
-  const limit = Number.isFinite(input.limitTokens) && input.limitTokens > 0 ? input.limitTokens : 128_000;
+  const limit =
+    Number.isFinite(input.limitTokens) && input.limitTokens > 0 ? input.limitTokens : 128_000;
   const percent = Math.min(100, Math.max(0, Math.round((used / limit) * 100)));
-  const tone: ContextMeterSummary["tone"] = percent >= 80 ? "high" : percent >= 65 ? "warning" : "normal";
+  const tone: ContextMeterSummary["tone"] =
+    percent >= 80 ? "high" : percent >= 65 ? "warning" : "normal";
 
   return {
     percent,

@@ -1,12 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Check, ChevronRight, Square, X } from "lucide-react";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
-import { AssistantResponse } from "../../chat/components/AssistantResponse";
-import { SubagentProgressIndicator } from "../../chat/components/SubagentProgressIndicator";
-import type {
-  RoadmapTopicDescriptor,
-  RoadmapTopicStatus,
-} from "../services/roadmapProgressStore";
+import { AssistantResponse, SubagentProgressIndicator } from "../../chat/publicApi";
+import type { RoadmapTopicDescriptor, RoadmapTopicStatus } from "../services/roadmapProgressStore";
 import {
   buildExplainPrompt,
   buildFullChatHandoffPrompt,
@@ -333,7 +329,11 @@ export const RoadmapTopicTutorPanel: React.FC<RoadmapTopicTutorPanelProps> = ({
                             <span className="min-w-0 flex-1">{option}</span>
                           </span>
                           {hasAnswered && isCorrect && (
-                            <Check size={13} className="shrink-0 text-emerald-700" aria-hidden="true" />
+                            <Check
+                              size={13}
+                              className="shrink-0 text-emerald-700"
+                              aria-hidden="true"
+                            />
                           )}
                           {hasAnswered && isChosen && !isCorrect && (
                             <X size={13} className="shrink-0 text-red-600" aria-hidden="true" />

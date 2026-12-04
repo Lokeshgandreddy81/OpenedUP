@@ -143,10 +143,7 @@ test("assertProductionConfig requires PostgreSQL in production", () => {
   try {
     // A configured SQLite path does not satisfy production persistence.
     process.env["CHAT_DB_PATH"] = "/var/data/journal/chat.sqlite";
-    assert.throws(
-      () => assertProductionConfig(),
-      /DATABASE_URL is required in production/
-    );
+    assert.throws(() => assertProductionConfig(), /DATABASE_URL is required in production/);
 
     // A SQLite URI is rejected as the database URL.
     process.env["DATABASE_URL"] = "sqlite:///var/data/journal/chat.sqlite";
@@ -191,10 +188,7 @@ test("assertProductionConfig rejects SQLite in a Vercel container without NODE_E
   process.env["CHAT_DB_PATH"] = "/var/data/journal/chat.sqlite";
 
   try {
-    assert.throws(
-      () => assertProductionConfig(),
-      /DATABASE_URL is required in production/
-    );
+    assert.throws(() => assertProductionConfig(), /DATABASE_URL is required in production/);
   } finally {
     if (oldNodeEnv === undefined) delete process.env["NODE_ENV"];
     else process.env["NODE_ENV"] = oldNodeEnv;

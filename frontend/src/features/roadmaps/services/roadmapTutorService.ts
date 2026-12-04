@@ -165,9 +165,7 @@ export function parseMasteryQuizResponse(rawContent: string): ParsedMasteryRespo
           }));
 
         if (questions.length > 0) {
-          const strippedMarkdown = fenceMatch
-            ? rawContent.replace(fenceMatch[0], "").trim()
-            : "";
+          const strippedMarkdown = fenceMatch ? rawContent.replace(fenceMatch[0], "").trim() : "";
           return { markdown: strippedMarkdown, questions };
         }
       }

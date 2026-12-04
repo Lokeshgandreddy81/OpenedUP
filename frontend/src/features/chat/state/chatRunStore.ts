@@ -1,9 +1,6 @@
 import type { LiveChatProgress } from "../components/thinkingProgress";
 import type { TurnRetryState } from "./turnPhase";
-import type {
-  ChatClarificationRequest,
-  ChatPermissionRequest,
-} from "@charan-interiors/contracts";
+import type { ChatClarificationRequest, ChatPermissionRequest } from "@charan-interiors/contracts";
 import type { ChatRunExecutionContext, ChatRunExecutionRequest } from "./chatRunExecutor";
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
 import type { AiModelId, EffortLevel, SwarmMode } from "../components/chatTypes";
@@ -165,7 +162,8 @@ export class ChatRunStore {
     const current = this.runs.get(resolvedRunKey);
     if (!current || current.status !== "streaming") return false;
     const updated = update(current);
-    if (updated.runKey !== current.runKey || updated.ownerUserId !== current.ownerUserId) return false;
+    if (updated.runKey !== current.runKey || updated.ownerUserId !== current.ownerUserId)
+      return false;
     this.runs.set(resolvedRunKey, updated);
     this.publish();
     return true;
@@ -452,7 +450,9 @@ export function createQueuedRunRequest(
       (item) => item.id === run.conversationId || item.id === run.runKey
     ) ?? null;
   const temporary = run.isTemporaryChat;
-  const messages = temporary ? [...snapshot.temporaryMessages] : [...(conversation?.messages ?? [])];
+  const messages = temporary
+    ? [...snapshot.temporaryMessages]
+    : [...(conversation?.messages ?? [])];
   return {
     ...base,
     activeConversation: conversation,

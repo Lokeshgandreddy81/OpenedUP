@@ -21,11 +21,7 @@ const question: ChapterChatMessage = {
 };
 
 test("restores legacy chapter history as a named thread without losing messages", () => {
-  const restored = restoreChapterChatThreadCollection(
-    [question],
-    [],
-    { now: 10 }
-  );
+  const restored = restoreChapterChatThreadCollection([question], [], { now: 10 });
 
   assert.equal(restored.threads.length, 1);
   assert.equal(restored.activeThreadId, restored.threads[0]?.id);
@@ -54,12 +50,18 @@ test("thread actions preserve separate histories and keep one thread active", ()
   const selectedFirst = selectChapterChatThread(renamed, "first");
 
   assert.equal(activeChapterChatThread(selectedFirst)?.id, "first");
-  assert.equal(selectedFirst.threads.find((thread) => thread.id === "first")?.messages[0]?.content,
-    "Explain gradient descent");
-  assert.equal(selectedFirst.threads.find((thread) => thread.id === second.id)?.title,
-    "Example discussion");
-  assert.equal(selectedFirst.threads.find((thread) => thread.id === second.id)?.messages[0]?.content,
-    "Give an example");
+  assert.equal(
+    selectedFirst.threads.find((thread) => thread.id === "first")?.messages[0]?.content,
+    "Explain gradient descent"
+  );
+  assert.equal(
+    selectedFirst.threads.find((thread) => thread.id === second.id)?.title,
+    "Example discussion"
+  );
+  assert.equal(
+    selectedFirst.threads.find((thread) => thread.id === second.id)?.messages[0]?.content,
+    "Give an example"
+  );
 
   const cleared = clearChapterChatThread(selectedFirst, "first", 5);
   assert.deepEqual(cleared.threads.find((thread) => thread.id === "first")?.messages, []);

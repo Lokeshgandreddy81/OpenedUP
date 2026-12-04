@@ -7,10 +7,7 @@ import {
   OPENCODE_QUESTION_GHOST_BTN,
   OPENCODE_QUESTION_NEUTRAL_BTN,
 } from "./intelligent-ui/OpenCodeQuestionCard";
-import {
-  formatPermissionActionKindLabel,
-  type PermissionDecision,
-} from "../state/permissionGate";
+import { formatPermissionActionKindLabel, type PermissionDecision } from "../state/permissionGate";
 
 interface SessionPermissionDockProps {
   request: ChatPermissionRequest;
@@ -93,9 +90,7 @@ export const SessionPermissionDock: React.FC<SessionPermissionDockProps> = ({
             <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700 border border-amber-200/80">
               <ShieldAlert size={13} aria-hidden="true" />
             </span>
-            <span className="text-[12px] font-medium text-neutral-900">
-              Confirmation required
-            </span>
+            <span className="text-[12px] font-medium text-neutral-900">Confirmation required</span>
             <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10.5px] font-medium text-neutral-700">
               {formatPermissionActionKindLabel(request.actionKind)}
             </span>

@@ -311,7 +311,7 @@ function safeNarration(value: string): string {
 function safeAgentTitle(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const title = value
-    .replace(/[\x00-\x1f\x7f]/g, " ")
+    .replace(/(?:(?![\t\n\r])\p{Cc})/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
   return title.slice(0, 80) || fallback;
@@ -321,7 +321,7 @@ function safeObjective(value: unknown): string {
   if (typeof value !== "string") return "Complete the scoped analysis and report concise findings.";
   return (
     value
-      .replace(/[\x00-\x1f\x7f]/g, " ")
+      .replace(/(?:(?![\t\n\r])\p{Cc})/gu, " ")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 1_200) || "Complete the scoped analysis and report concise findings."
@@ -331,7 +331,7 @@ function safeObjective(value: unknown): string {
 function safeCoordinationText(value: unknown, limit: number): string {
   if (typeof value !== "string") return "";
   return value
-    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ")
+    .replace(/(?:(?![\t\n\r])\p{Cc})/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, limit);
@@ -516,7 +516,7 @@ export function shouldBypassDynamicLead(params: {
   )
     return false;
   if (
-    /\b(multi[- ]angle|multiple perspectives|compare|comparison|versus|\bvs\.?\b|pros and cons|pros\s*[\/&]\s*cons|trade[- ]offs?|audit|architecture|strategy|strategic plan|plan|specialist review|review by experts|delegate)\b/i.test(
+    /\b(multi[- ]angle|multiple perspectives|compare|comparison|versus|\bvs\.?\b|pros and cons|pros\s*[/&]\s*cons|trade[- ]offs?|audit|architecture|strategy|strategic plan|plan|specialist review|review by experts|delegate)\b/i.test(
       prompt
     ) ||
     /\bdecision axes?\b/i.test(prompt)

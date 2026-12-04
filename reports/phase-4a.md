@@ -11,20 +11,20 @@ All 15 new unit tests in `tests/engine/` pass in 0.16s, and all 63 existing repo
 
 ## 1. Quality Gates & Verification Checklist
 
-| Gate Requirement | Target / Constraint | Observed Status | Verification Method |
-|:---|:---:|:---:|:---|
-| **Frozen Inputs Verification** | 31/31 files match SHA-256 | **PASS (31/31 OK)** | `shasum -a 256 -c docs/chapters/FROZEN.sha256` |
-| **All New Unit Tests** | 15 engine unit tests passing | **PASS (15/15 OK in 0.16s)** | `python -m unittest discover -s tests/engine` |
-| **Repo Regression Suite** | 63 tests passing (38 eval, 25 tools) | **PASS (63/63 OK)** | `python -m unittest discover -s tests/eval && tests/tools` |
-| **Single-Open Guarantee** | `fitz.open` called exactly 1x per doc | **PASS (call_count == 1)** | `tests/engine/test_doc_model.py:test_single_open_guarantee` |
-| **Determinism Invariant** | Byte-identical JSON on repeat runs | **PASS (0 diff lines)** | `tests/engine/test_safety_and_determinism.py` |
-| **Zero Network / LLM Imports** | Zero socket/urllib/requests/LLM calls | **PASS (grep exit code 1)** | `grep -rn -E "urllib|requests|httpx|socket|openai" chapter_engine/` |
-| **Cache Invalidation** | Version bump invalidates cache | **PASS (Cache miss on bump)** | `tests/engine/test_doc_model.py:test_caching_and_version_invalidation` |
-| **Typed Error Handling** | Corrupt, empty, encrypted raise typed errors | **PASS (Corrupt/Empty/Encrypted)** | `tests/engine/test_safety_and_determinism.py` |
-| **Two-Column Reading Order** | Col 0 top-to-bottom then Col 1 | **PASS (Left precedes right)** | `tests/engine/test_doc_model.py:test_two_column_reading_order` |
-| **Heading Preservation** | Sunken opener ($y=0.06$) stays content | **PASS (is_header=False)** | `tests/engine/test_headers_footers.py` |
-| **Unnumbered Page Map** | No hallucination when folios missing | **PASS (Score 0.0, labels None)** | `tests/engine/test_page_map.py:test_document_with_no_page_numbers_at_all` |
-| **Git Working Tree Scope** | Only allowed paths modified | **PASS** | `git status --short` (only `chapter_engine/`, `tests/engine/`, `reports/phase-4a.md`) |
+| Gate Requirement               |             Target / Constraint              |          Observed Status           | Verification Method                                                                   |
+| :----------------------------- | :------------------------------------------: | :--------------------------------: | :------------------------------------------------------------------------------------ |
+| **Frozen Inputs Verification** |          31/31 files match SHA-256           |        **PASS (31/31 OK)**         | `shasum -a 256 -c docs/chapters/FROZEN.sha256`                                        |
+| **All New Unit Tests**         |         15 engine unit tests passing         |    **PASS (15/15 OK in 0.16s)**    | `python -m unittest discover -s tests/engine`                                         |
+| **Repo Regression Suite**      |     63 tests passing (38 eval, 25 tools)     |        **PASS (63/63 OK)**         | `python -m unittest discover -s tests/eval && tests/tools`                            |
+| **Single-Open Guarantee**      |    `fitz.open` called exactly 1x per doc     |     **PASS (call_count == 1)**     | `tests/engine/test_doc_model.py:test_single_open_guarantee`                           |
+| **Determinism Invariant**      |      Byte-identical JSON on repeat runs      |      **PASS (0 diff lines)**       | `tests/engine/test_safety_and_determinism.py`                                         |
+| **Zero Network / LLM Imports** |    Zero socket/urllib/requests/LLM calls     |    **PASS (grep exit code 1)**     | `grep -rn -E "urllib                                                                  | requests | httpx | socket | openai" chapter_engine/` |
+| **Cache Invalidation**         |        Version bump invalidates cache        |   **PASS (Cache miss on bump)**    | `tests/engine/test_doc_model.py:test_caching_and_version_invalidation`                |
+| **Typed Error Handling**       | Corrupt, empty, encrypted raise typed errors | **PASS (Corrupt/Empty/Encrypted)** | `tests/engine/test_safety_and_determinism.py`                                         |
+| **Two-Column Reading Order**   |        Col 0 top-to-bottom then Col 1        |   **PASS (Left precedes right)**   | `tests/engine/test_doc_model.py:test_two_column_reading_order`                        |
+| **Heading Preservation**       |    Sunken opener ($y=0.06$) stays content    |     **PASS (is_header=False)**     | `tests/engine/test_headers_footers.py`                                                |
+| **Unnumbered Page Map**        |     No hallucination when folios missing     | **PASS (Score 0.0, labels None)**  | `tests/engine/test_page_map.py:test_document_with_no_page_numbers_at_all`             |
+| **Git Working Tree Scope**     |         Only allowed paths modified          |              **PASS**              | `git status --short` (only `chapter_engine/`, `tests/engine/`, `reports/phase-4a.md`) |
 
 ---
 
@@ -49,6 +49,7 @@ In accordance with Phase 4A requirements, the following architectural foundation
 Installed version: **PyMuPDF 1.26.5** (MuPDF 1.26.10, Python 3.9.6 on darwin 64-bit).
 
 ### 3.1 Probed APIs and Verified Behaviors
+
 Every API call utilized in `chapter_engine/` was directly probed and confirmed:
 
 ```
@@ -109,6 +110,7 @@ chapter_engine/
 ```
 
 ### 4.1 DocModel (`chapter_engine/doc_model.py`)
+
 - **Single-Open Guarantee:** A PDF is opened exactly once using `fitz.open(...)` per parse call. All page text, typography, geometry, and metadata are extracted in memory during that single pass, after which `doc.close()` is guaranteed in a `finally` block.
 - **Coordinate Normalization:** All bounding boxes are transformed into normalized `NormalizedBBox(x0, y0, x1, y1)` page fractions $[0.0, 1.0]$ clamped to valid boundaries:
   $$x_{norm} = \frac{x}{coord\_width}, \quad y_{norm} = \frac{y}{coord\_height}$$
@@ -130,6 +132,7 @@ chapter_engine/
   - When `PARSER_VERSION` changes, existing cache files are automatically invalidated. Cache writes use atomic file replacement via temporary files.
 
 ### 4.2 Header and Footer Model (`chapter_engine/headers_footers.py`)
+
 - **Digit Normalization:** Lines in margin candidates are normalized with `re.sub(r'\d+', '#', text)` to match variable page numbers and running titles.
 - **Parity Clustering:** Groups top candidate lines by verso (even physical page) and recto (odd physical page).
 - **Segment Heading Preservation Invariant:**
@@ -145,6 +148,7 @@ chapter_engine/
   - No lines are ever dropped from `DocModel.pages[p].lines`; lines are tagged `is_header=True` or `is_footer=True` in-place.
 
 ### 4.3 Page Map Model (`chapter_engine/page_map.py`)
+
 - **Priority 1 (PDF Page Labels):** Uses `doc.get_page_labels()` / `page.get_label()` when $\ge 50\%$ of pages have explicit labels with monotonic consistency $\ge 0.80$.
 - **Priority 2 (Detected Folios):** Extracts Roman numerals and Arabic integers from `HeaderFooterResult.folios`.
 - **Linear Interpolation:** Across unnumbered leaves (e.g. chapter opener pages or blank leaves):
@@ -160,21 +164,22 @@ Descriptive statistics gathered by running `DocModel` and `HeaderFooterModel` ac
 
 ### 5.1 Real Dev PDFs ($CHAPTER_CORPUS_DIR)
 
-| Metric | Lokesh Resume | Task Decomposition Bible | The RAG Masterclass |
-|:---|:---:|:---:|:---:|
-| **PDF SHA-256** | `e2719b892324...` | `ed1b7688772f...` | `ee1d6f28fa9c...` |
-| **Physical Pages** | 1 | 69 | 100 |
-| **Total Parse Time** | 25.0 ms | 299.6 ms | 1,079.2 ms |
-| **Throughput (ms / page)** | 25.02 ms/page | **4.34 ms/page** | **10.79 ms/page** |
-| **Peak Heap Allocation** | 0.47 MB | 3.98 MB | 9.83 MB |
-| **Detected Header Share** | 0.0% (0/1) | 84.1% (58/69) | 75.0% (75/100) |
-| **Detected Folio Share** | 0.0% (0/1) | 98.6% (68/69) | 0.0% (0/100) |
-| **Dynamic Header Band ($y$)** | 0.0000 | 0.0632 | 0.0592 |
-| **Dynamic Footer Band ($y$)** | 1.0000 | 0.9285 | 0.8714 |
-| **Body Font Size** | 10.0 pt | 10.0 pt | 10.0 pt |
-| **Text Density (chars/1k pt²)** | 9.01 | 2.31 | 6.12 |
+| Metric                          |   Lokesh Resume   | Task Decomposition Bible | The RAG Masterclass |
+| :------------------------------ | :---------------: | :----------------------: | :-----------------: |
+| **PDF SHA-256**                 | `e2719b892324...` |    `ed1b7688772f...`     |  `ee1d6f28fa9c...`  |
+| **Physical Pages**              |         1         |            69            |         100         |
+| **Total Parse Time**            |      25.0 ms      |         299.6 ms         |     1,079.2 ms      |
+| **Throughput (ms / page)**      |   25.02 ms/page   |     **4.34 ms/page**     |  **10.79 ms/page**  |
+| **Peak Heap Allocation**        |      0.47 MB      |         3.98 MB          |       9.83 MB       |
+| **Detected Header Share**       |    0.0% (0/1)     |      84.1% (58/69)       |   75.0% (75/100)    |
+| **Detected Folio Share**        |    0.0% (0/1)     |      98.6% (68/69)       |    0.0% (0/100)     |
+| **Dynamic Header Band ($y$)**   |      0.0000       |          0.0632          |       0.0592        |
+| **Dynamic Footer Band ($y$)**   |      1.0000       |          0.9285          |       0.8714        |
+| **Body Font Size**              |      10.0 pt      |         10.0 pt          |       10.0 pt       |
+| **Text Density (chars/1k pt²)** |       9.01        |           2.31           |        6.12         |
 
-*Observations on Real Dev PDFs:*
+_Observations on Real Dev PDFs:_
+
 1. **Task Decomposition Bible:** Possesses explicit running headers on 58/69 pages and folios on 68/69 pages. The dynamic bands automatically contract the body canvas to $y \in [0.0632, 0.9285]$.
 2. **The RAG Masterclass:** Has prominent running headers on 75/100 pages (defining $y_{header\_band} = 0.0592$), but places page numbers inside chapter text margins or suppresses standard folios, yielding 0.0% standard bottom folios.
 3. **Lokesh Resume:** 1-page document with zero running matter; correctly produces $y_{header\_band} = 0.0$ and $y_{footer\_band} = 1.0$ with zero false-positive headers or folios.
@@ -183,38 +188,40 @@ Descriptive statistics gathered by running `DocModel` and `HeaderFooterModel` ac
 
 ### 5.2 Synthetic Stress Dataset (20 Variants across 20 Patterns)
 
-| Pattern Name | Variant SHA-256 | Pages | ms/page | Peak RAM | Header Share | Folio Share |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| `drop_caps` | `2f447fc8a5bd...` | 11 | 2.55 ms | 0.46 MB | 54.5% (6/11) | 90.9% (10/11) |
-| `front_matter_mimic` | `15f79d9d6680...` | 11 | 2.73 ms | 0.45 MB | 72.7% (8/11) | 90.9% (10/11) |
-| `list_of_figures` | `010db5946a8b...` | 14 | 2.21 ms | 0.45 MB | 78.6% (11/14) | 92.9% (13/14) |
-| `mid_page_chapter_start` | `1d3d92ad9840...` | 8 | 2.62 ms | 0.45 MB | 62.5% (5/8) | 87.5% (7/8) |
-| `multilingual_headings` | `02c065149563...` | 13 | 2.38 ms | 0.45 MB | 69.2% (9/13) | 92.3% (12/13) |
-| `no_bookmarks` | `1bf7f61959f6...` | 10 | 2.60 ms | 0.45 MB | 70.0% (7/10) | 90.0% (9/10) |
-| `no_structure` | `291111bcc771...` | 4 | 2.75 ms | 0.45 MB | 0.0% (0/4) | 0.0% (0/4) |
-| `no_toc` | `1855a117ad60...` | 11 | 2.36 ms | 0.45 MB | 54.5% (6/11) | 90.9% (10/11) |
-| `offset_page_numbers` | `14dd5658e477...` | 14 | 2.29 ms | 0.45 MB | 78.6% (11/14) | 92.9% (13/14) |
-| `opener_no_page_number` | `13345debb093...` | 11 | 2.36 ms | 0.45 MB | 54.5% (6/11) | 54.5% (6/11) |
-| `part_chapter_section` | `3a8885c60a62...` | 13 | 2.38 ms | 0.45 MB | 46.2% (6/13) | 92.3% (12/13) |
-| `part_divider_page` | `1ceaa5b68c7e...` | 11 | 2.55 ms | 0.45 MB | 54.5% (6/11) | 72.7% (8/11) |
-| `per_chapter_numbering` | `196cf60efd7c...` | 7 | 2.86 ms | 0.45 MB | 0.0% (0/7) | 85.7% (6/7) |
-| `restarting_chapter_numbers` | `05087a7b2e5b...` | 16 | 2.38 ms | 0.45 MB | 68.8% (11/16) | 93.8% (15/16) |
-| `roman_numeral_front_matter` | `3309eb2fa356...` | 8 | 2.50 ms | 0.45 MB | 0.0% (0/8) | 75.0% (6/8) |
-| `running_headers` | `05e1d2db1548...` | 9 | 2.67 ms | 0.45 MB | 66.7% (6/9) | 88.9% (8/9) |
-| `sunken_chapter_opener` | `0b7dbdfb4d09...` | 11 | 2.55 ms | 0.45 MB | 54.5% (6/11) | 90.9% (10/11) |
-| `toc_with_offset` | `1692976e5d21...` | 11 | 2.45 ms | 0.45 MB | 72.7% (8/11) | 90.9% (10/11) |
-| `two_column` | `044b5f020364...` | 7 | 2.86 ms | 0.45 MB | 0.0% (0/7) | 85.7% (6/7) |
-| `unnumbered_chapters` | `2201e094c155...` | 7 | 2.86 ms | 0.45 MB | 0.0% (0/7) | 85.7% (6/7) |
-| **Summary Means** | — | **10.3 pages** | **2.49 ms/page** | **0.46 MB** | **51.3%** | **82.4%** |
+| Pattern Name                 |  Variant SHA-256  |     Pages      |     ms/page      |  Peak RAM   | Header Share  |  Folio Share  |
+| :--------------------------- | :---------------: | :------------: | :--------------: | :---------: | :-----------: | :-----------: |
+| `drop_caps`                  | `2f447fc8a5bd...` |       11       |     2.55 ms      |   0.46 MB   | 54.5% (6/11)  | 90.9% (10/11) |
+| `front_matter_mimic`         | `15f79d9d6680...` |       11       |     2.73 ms      |   0.45 MB   | 72.7% (8/11)  | 90.9% (10/11) |
+| `list_of_figures`            | `010db5946a8b...` |       14       |     2.21 ms      |   0.45 MB   | 78.6% (11/14) | 92.9% (13/14) |
+| `mid_page_chapter_start`     | `1d3d92ad9840...` |       8        |     2.62 ms      |   0.45 MB   |  62.5% (5/8)  |  87.5% (7/8)  |
+| `multilingual_headings`      | `02c065149563...` |       13       |     2.38 ms      |   0.45 MB   | 69.2% (9/13)  | 92.3% (12/13) |
+| `no_bookmarks`               | `1bf7f61959f6...` |       10       |     2.60 ms      |   0.45 MB   | 70.0% (7/10)  | 90.0% (9/10)  |
+| `no_structure`               | `291111bcc771...` |       4        |     2.75 ms      |   0.45 MB   |  0.0% (0/4)   |  0.0% (0/4)   |
+| `no_toc`                     | `1855a117ad60...` |       11       |     2.36 ms      |   0.45 MB   | 54.5% (6/11)  | 90.9% (10/11) |
+| `offset_page_numbers`        | `14dd5658e477...` |       14       |     2.29 ms      |   0.45 MB   | 78.6% (11/14) | 92.9% (13/14) |
+| `opener_no_page_number`      | `13345debb093...` |       11       |     2.36 ms      |   0.45 MB   | 54.5% (6/11)  | 54.5% (6/11)  |
+| `part_chapter_section`       | `3a8885c60a62...` |       13       |     2.38 ms      |   0.45 MB   | 46.2% (6/13)  | 92.3% (12/13) |
+| `part_divider_page`          | `1ceaa5b68c7e...` |       11       |     2.55 ms      |   0.45 MB   | 54.5% (6/11)  | 72.7% (8/11)  |
+| `per_chapter_numbering`      | `196cf60efd7c...` |       7        |     2.86 ms      |   0.45 MB   |  0.0% (0/7)   |  85.7% (6/7)  |
+| `restarting_chapter_numbers` | `05087a7b2e5b...` |       16       |     2.38 ms      |   0.45 MB   | 68.8% (11/16) | 93.8% (15/16) |
+| `roman_numeral_front_matter` | `3309eb2fa356...` |       8        |     2.50 ms      |   0.45 MB   |  0.0% (0/8)   |  75.0% (6/8)  |
+| `running_headers`            | `05e1d2db1548...` |       9        |     2.67 ms      |   0.45 MB   |  66.7% (6/9)  |  88.9% (8/9)  |
+| `sunken_chapter_opener`      | `0b7dbdfb4d09...` |       11       |     2.55 ms      |   0.45 MB   | 54.5% (6/11)  | 90.9% (10/11) |
+| `toc_with_offset`            | `1692976e5d21...` |       11       |     2.45 ms      |   0.45 MB   | 72.7% (8/11)  | 90.9% (10/11) |
+| `two_column`                 | `044b5f020364...` |       7        |     2.86 ms      |   0.45 MB   |  0.0% (0/7)   |  85.7% (6/7)  |
+| `unnumbered_chapters`        | `2201e094c155...` |       7        |     2.86 ms      |   0.45 MB   |  0.0% (0/7)   |  85.7% (6/7)  |
+| **Summary Means**            |         —         | **10.3 pages** | **2.49 ms/page** | **0.46 MB** |   **51.3%**   |   **82.4%**   |
 
 ---
 
 ## 6. Boundary Y Discrepancy Analysis (Synthetic Ground Truth vs DocModel)
 
 In accordance with the prompt's instruction:
-> *"For 20 synthetic variants, report for each labeled boundary the label y against the y of the heading line the DocModel finds on that page (top of the line's bbox, as a page fraction), and list variants where they differ by more than 0.02. Descriptive only: do not edit gold/synth or the generator; log any systematic mismatch under Needs human decision."*
+
+> _"For 20 synthetic variants, report for each labeled boundary the label y against the y of the heading line the DocModel finds on that page (top of the line's bbox, as a page fraction), and list variants where they differ by more than 0.02. Descriptive only: do not edit gold/synth or the generator; log any systematic mismatch under Needs human decision."_
 
 ### 6.1 Findings & Root Cause Analysis
+
 - **Discrepancy Prevalence:** **20 out of 20 variants (100.0%)** exhibit boundary $y$ differences exceeding $0.02$.
 - **Systematic Defect in `tools/synth/generator.py`:**
   1. **Standard Whole-Page Chapter Starts:** In 17 of 20 patterns (e.g. `per_chapter_numbering`, `restarting_chapter_numbers`, `drop_caps`, `unnumbered_chapters`), the synthetic label generator records `start_boundary.y = 0.0000`. However, the heading line is drawn with a top margin of 54pt on a 792pt page ($y \approx 72\text{pt}$ baseline), placing the top of the heading bounding box at:
@@ -231,28 +238,28 @@ In accordance with the prompt's instruction:
 
 Below is the complete transcript of labeled boundaries versus DocModel heading line top coordinates for all 20 variants:
 
-| Variant Pattern & SHA-256 | Page | Segment Title | Gold Label $y$ | DocModel Line Top $y$ | $\Delta y$ | Status ($>0.02$) | Extracted Heading Text |
-|:---|:---:|:---|:---:|:---:|:---:|:---:|:---|
-| **`drop_caps`**<br>`2f447fc8a5bd` | p1<br>p3<br>p5<br>p7<br>p9 | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4<br>Chapter 5 | 0.0000<br>0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies<br>Chapter 5: Cache Invalidation Protocols |
-| **`front_matter_mimic`**<br>`15f79d9d6680` | p2<br>p5<br>p8 | Chapter 1<br>Chapter 2<br>Chapter 3 | 0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls |
-| **`list_of_figures`**<br>`010db5946a8b` | p2<br>p5<br>p8<br>p11 | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4 | 0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies |
-| **`mid_page_chapter_start`**<br>`1d3d92ad9840` | p1<br>p3<br>p5 | Chapter 1<br>Chapter 2<br>Chapter 3 | 0.0000<br>0.4500<br>0.4500 | 0.0747<br>0.4297<br>0.4297 | 0.0747<br>0.0203<br>0.0203 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls |
-| **`multilingual_headings`**<br>`02c065149563` | p1<br>p4<br>p7<br>p10 | 第一章<br>第二章<br>第三章<br>第四章 | 0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0760<br>0.0760<br>0.0760<br>0.0760 | 0.0760<br>0.0760<br>0.0760<br>0.0760 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | 第一章 基础概念与架构演进<br>第二章 分布式共识与容错机制<br>第三章 高并发内核与内存模型<br>第四章 形式化验证与边界测试 |
-| **`no_bookmarks`**<br>`1bf7f61959f6` | p1<br>p4<br>p7 | Chapter 1<br>Chapter 2<br>Chapter 3 | 0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls |
-| **`no_structure`**<br>`291111bcc771` | p0 | Full Document | 0.0000 | 0.0626 | 0.0626 | **DIFF > 0.02** | Module Overview: Slide 1 |
-| **`no_toc`**<br>`1855a117ad60` | p1<br>p3<br>p5<br>p7<br>p9 | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4<br>Chapter 5 | 0.0000<br>0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies<br>Chapter 5: Cache Invalidation Protocols |
-| **`offset_page_numbers`**<br>`14dd5658e477` | p2<br>p5<br>p8<br>p11 | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4 | 0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies |
-| **`opener_no_page_number`**<br>`13345debb093` | p1<br>p3<br>p5<br>p7<br>p9 | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4<br>Chapter 5 | 0.0000<br>0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies<br>Chapter 5: Cache Invalidation Protocols |
-| **`part_chapter_section`**<br>`3a8885c60a62` | p1<br>p2<br>p5<br>p8 | Part I<br>Chapter 1<br>Chapter 2<br>Chapter 3 | 0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Part I: Distributed Systems Architecture<br>Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls |
-| **`part_divider_page`**<br>`1ceaa5b68c7e` | p1<br>p2<br>p4<br>p6<br>p8 | Part I<br>Chapter 1<br>Chapter 2<br>Part II<br>Chapter 3 | 0.0000<br>0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Part I: Distributed Architecture<br>Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Part II: High-Throughput Engines<br>Chapter 3: Concurrency Controls |
-| **`per_chapter_numbering`**<br>`196cf60efd7c` | p1<br>p3<br>p5 | Chapter 1<br>Chapter 2<br>Chapter 3 | 0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls |
+| Variant Pattern & SHA-256                          |             Page             | Segment Title                                                                |                 Gold Label $y$                 |             DocModel Line Top $y$              |                   $\Delta y$                   |                                      Status ($>0.02$)                                       | Extracted Heading Text                                                                                                                                                                                                  |
+| :------------------------------------------------- | :--------------------------: | :--------------------------------------------------------------------------- | :--------------------------------------------: | :--------------------------------------------: | :--------------------------------------------: | :-----------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`drop_caps`**<br>`2f447fc8a5bd`                  |  p1<br>p3<br>p5<br>p7<br>p9  | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4<br>Chapter 5                | 0.0000<br>0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies<br>Chapter 5: Cache Invalidation Protocols                               |
+| **`front_matter_mimic`**<br>`15f79d9d6680`         |        p2<br>p5<br>p8        | Chapter 1<br>Chapter 2<br>Chapter 3                                          |           0.0000<br>0.0000<br>0.0000           |           0.0747<br>0.0747<br>0.0747           |           0.0747<br>0.0747<br>0.0747           |                    **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**                    | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls                                                                                                          |
+| **`list_of_figures`**<br>`010db5946a8b`            |    p2<br>p5<br>p8<br>p11     | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4                             |      0.0000<br>0.0000<br>0.0000<br>0.0000      |      0.0747<br>0.0747<br>0.0747<br>0.0747      |      0.0747<br>0.0747<br>0.0747<br>0.0747      |          **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**           | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies                                                                          |
+| **`mid_page_chapter_start`**<br>`1d3d92ad9840`     |        p1<br>p3<br>p5        | Chapter 1<br>Chapter 2<br>Chapter 3                                          |           0.0000<br>0.4500<br>0.4500           |           0.0747<br>0.4297<br>0.4297           |           0.0747<br>0.0203<br>0.0203           |                    **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**                    | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls                                                                                                          |
+| **`multilingual_headings`**<br>`02c065149563`      |    p1<br>p4<br>p7<br>p10     | 第一章<br>第二章<br>第三章<br>第四章                                         |      0.0000<br>0.0000<br>0.0000<br>0.0000      |      0.0760<br>0.0760<br>0.0760<br>0.0760      |      0.0760<br>0.0760<br>0.0760<br>0.0760      |          **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**           | 第一章 基础概念与架构演进<br>第二章 分布式共识与容错机制<br>第三章 高并发内核与内存模型<br>第四章 形式化验证与边界测试                                                                                                  |
+| **`no_bookmarks`**<br>`1bf7f61959f6`               |        p1<br>p4<br>p7        | Chapter 1<br>Chapter 2<br>Chapter 3                                          |           0.0000<br>0.0000<br>0.0000           |           0.0747<br>0.0747<br>0.0747           |           0.0747<br>0.0747<br>0.0747           |                    **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**                    | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls                                                                                                          |
+| **`no_structure`**<br>`291111bcc771`               |              p0              | Full Document                                                                |                     0.0000                     |                     0.0626                     |                     0.0626                     |                                       **DIFF > 0.02**                                       | Module Overview: Slide 1                                                                                                                                                                                                |
+| **`no_toc`**<br>`1855a117ad60`                     |  p1<br>p3<br>p5<br>p7<br>p9  | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4<br>Chapter 5                | 0.0000<br>0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies<br>Chapter 5: Cache Invalidation Protocols                               |
+| **`offset_page_numbers`**<br>`14dd5658e477`        |    p2<br>p5<br>p8<br>p11     | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4                             |      0.0000<br>0.0000<br>0.0000<br>0.0000      |      0.0747<br>0.0747<br>0.0747<br>0.0747      |      0.0747<br>0.0747<br>0.0747<br>0.0747      |          **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**           | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies                                                                          |
+| **`opener_no_page_number`**<br>`13345debb093`      |  p1<br>p3<br>p5<br>p7<br>p9  | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4<br>Chapter 5                | 0.0000<br>0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies<br>Chapter 5: Cache Invalidation Protocols                               |
+| **`part_chapter_section`**<br>`3a8885c60a62`       |     p1<br>p2<br>p5<br>p8     | Part I<br>Chapter 1<br>Chapter 2<br>Chapter 3                                |      0.0000<br>0.0000<br>0.0000<br>0.0000      |      0.0747<br>0.0747<br>0.0747<br>0.0747      |      0.0747<br>0.0747<br>0.0747<br>0.0747      |          **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**           | Part I: Distributed Systems Architecture<br>Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls                                                              |
+| **`part_divider_page`**<br>`1ceaa5b68c7e`          |  p1<br>p2<br>p4<br>p6<br>p8  | Part I<br>Chapter 1<br>Chapter 2<br>Part II<br>Chapter 3                     | 0.0000<br>0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Part I: Distributed Architecture<br>Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Part II: High-Throughput Engines<br>Chapter 3: Concurrency Controls                                  |
+| **`per_chapter_numbering`**<br>`196cf60efd7c`      |        p1<br>p3<br>p5        | Chapter 1<br>Chapter 2<br>Chapter 3                                          |           0.0000<br>0.0000<br>0.0000           |           0.0747<br>0.0747<br>0.0747           |           0.0747<br>0.0747<br>0.0747           |                    **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**                    | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls                                                                                                          |
 | **`restarting_chapter_numbers`**<br>`05087a7b2e5b` | p1<br>p4<br>p7<br>p10<br>p13 | Part 1, Ch 1<br>Part 1, Ch 2<br>Part 2, Ch 1<br>Part 2, Ch 2<br>Part 3, Ch 1 | 0.0000<br>0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Part 1, Chapter 1: Algorithmic Foundations<br>Part 1, Chapter 2: Distributed State Machines<br>Part 2, Chapter 1: Concurrency Controls<br>Part 2, Chapter 2: Memory Topologies<br>Part 3, Chapter 1: Cache Invalidation |
-| **`roman_numeral_front_matter`**<br>`3309eb2fa356` | p2<br>p4<br>p6 | Chapter 1<br>Chapter 2<br>Chapter 3 | 0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls |
-| **`running_headers`**<br>`05e1d2db1548` | p1<br>p3<br>p5<br>p7 | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4 | 0.0000<br>0.0000<br>0.0000<br>0.0000 | 0.0373<br>0.0373<br>0.0373<br>0.0373 | 0.0373<br>0.0373<br>0.0373<br>0.0373 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | CHAPTER 1: ALGORITHMIC FOUNDATIONS<br>CHAPTER 2: DISTRIBUTED STATE MACHINES<br>CHAPTER 3: CONCURRENCY CONTROLS<br>CHAPTER 4: MEMORY TOPOLOGIES |
-| **`sunken_chapter_opener`**<br>`0b7dbdfb4d09` | p1<br>p3<br>p5<br>p7<br>p9 | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4<br>Chapter 5 | 0.3200<br>0.3200<br>0.3200<br>0.3200<br>0.3200 | 0.2997<br>0.2997<br>0.2997<br>0.2997<br>0.2997 | 0.0203<br>0.0203<br>0.0203<br>0.0203<br>0.0203 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies<br>Chapter 5: Cache Invalidation Protocols |
-| **`toc_with_offset`**<br>`1692976e5d21` | p2<br>p5<br>p8 | Chapter 1<br>Chapter 2<br>Chapter 3 | 0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls |
-| **`two_column`**<br>`044b5f020364` | p1<br>p3<br>p5 | Chapter 1<br>Chapter 2<br>Chapter 3 | 0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls |
-| **`unnumbered_chapters`**<br>`2201e094c155` | p1<br>p3<br>p5 | Chapter 1<br>Chapter 2<br>Chapter 3 | 0.0000<br>0.0000<br>0.0000 | 0.0747<br>0.0747<br>0.0747 | 0.0747<br>0.0747<br>0.0747 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Algorithmic Foundations<br>Distributed State Machines<br>Concurrency Controls |
+| **`roman_numeral_front_matter`**<br>`3309eb2fa356` |        p2<br>p4<br>p6        | Chapter 1<br>Chapter 2<br>Chapter 3                                          |           0.0000<br>0.0000<br>0.0000           |           0.0747<br>0.0747<br>0.0747           |           0.0747<br>0.0747<br>0.0747           |                    **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**                    | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls                                                                                                          |
+| **`running_headers`**<br>`05e1d2db1548`            |     p1<br>p3<br>p5<br>p7     | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4                             |      0.0000<br>0.0000<br>0.0000<br>0.0000      |      0.0373<br>0.0373<br>0.0373<br>0.0373      |      0.0373<br>0.0373<br>0.0373<br>0.0373      |          **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**           | CHAPTER 1: ALGORITHMIC FOUNDATIONS<br>CHAPTER 2: DISTRIBUTED STATE MACHINES<br>CHAPTER 3: CONCURRENCY CONTROLS<br>CHAPTER 4: MEMORY TOPOLOGIES                                                                          |
+| **`sunken_chapter_opener`**<br>`0b7dbdfb4d09`      |  p1<br>p3<br>p5<br>p7<br>p9  | Chapter 1<br>Chapter 2<br>Chapter 3<br>Chapter 4<br>Chapter 5                | 0.3200<br>0.3200<br>0.3200<br>0.3200<br>0.3200 | 0.2997<br>0.2997<br>0.2997<br>0.2997<br>0.2997 | 0.0203<br>0.0203<br>0.0203<br>0.0203<br>0.0203 | **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02** | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls<br>Chapter 4: Memory Topologies<br>Chapter 5: Cache Invalidation Protocols                               |
+| **`toc_with_offset`**<br>`1692976e5d21`            |        p2<br>p5<br>p8        | Chapter 1<br>Chapter 2<br>Chapter 3                                          |           0.0000<br>0.0000<br>0.0000           |           0.0747<br>0.0747<br>0.0747           |           0.0747<br>0.0747<br>0.0747           |                    **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**                    | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls                                                                                                          |
+| **`two_column`**<br>`044b5f020364`                 |        p1<br>p3<br>p5        | Chapter 1<br>Chapter 2<br>Chapter 3                                          |           0.0000<br>0.0000<br>0.0000           |           0.0747<br>0.0747<br>0.0747           |           0.0747<br>0.0747<br>0.0747           |                    **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**                    | Chapter 1: Algorithmic Foundations<br>Chapter 2: Distributed State Machines<br>Chapter 3: Concurrency Controls                                                                                                          |
+| **`unnumbered_chapters`**<br>`2201e094c155`        |        p1<br>p3<br>p5        | Chapter 1<br>Chapter 2<br>Chapter 3                                          |           0.0000<br>0.0000<br>0.0000           |           0.0747<br>0.0747<br>0.0747           |           0.0747<br>0.0747<br>0.0747           |                    **DIFF > 0.02**<br>**DIFF > 0.02**<br>**DIFF > 0.02**                    | Algorithmic Foundations<br>Distributed State Machines<br>Concurrency Controls                                                                                                                                           |
 
 ---
 
@@ -261,13 +268,15 @@ Below is the complete transcript of labeled boundaries versus DocModel heading l
 The following architectural items require human stakeholder alignment prior to Phase 4B and Phase 5 text slicing:
 
 ### 7.1 Decision 1: Synthetic Generator Boundary Y Labeling Standard
+
 - **Context:** SPEC v1.0.0 §4.1 specifies:
-  > *"y (float, 0.0 <= y <= 1.0): Normalized vertical distance from the top of the physical page boundary... pointing to the top of the heading."*
-  However, `tools/synth/generator.py` authored in Phase 2B-2 systematically writes `y = 0.0000` for whole-page chapter openers, and writes text baseline coordinates (`0.3200`, `0.4500`) for sunken and mid-page chapters rather than the top of the heading bounding box ($y_{top} = 0.2997, 0.4297$).
+  > _"y (float, 0.0 <= y <= 1.0): Normalized vertical distance from the top of the physical page boundary... pointing to the top of the heading."_
+  > However, `tools/synth/generator.py` authored in Phase 2B-2 systematically writes `y = 0.0000` for whole-page chapter openers, and writes text baseline coordinates (`0.3200`, `0.4500`) for sunken and mid-page chapters rather than the top of the heading bounding box ($y_{top} = 0.2997, 0.4297$).
 - **Impact on Metrics:** In Phase 2 metrics, boundary tolerance $t=0$ evaluated page match only ($p_{pred} == p_{gold}$), so the vertical coordinate discrepancy had zero impact on Boundary F1. However, in Phase 5 spatial slicing and future $t > 0$ geometric evaluation, text between $y=0.0$ and $y=0.0747$ would be included in the chapter body if sliced at $0.0$, or excluded if sliced at the heading top.
 - **Recommended Action (Human Sign-off):** In an upcoming maintenance step, update `tools/synth/generator.py` to record the exact normalized top coordinate of the heading line's bounding box (`(y_pt - font_size) / page_height`) rather than $0.0$ or baseline insertion $y$. Rebuild the synthetic labels under a version tag.
 
 ### 7.2 Decision 2: Mid-Page Slicing Offset Policy
+
 - **Context:** When a chapter starts mid-page at $y=0.4297$, body content above $y=0.4297$ belongs to Chapter $N-1$, while the heading and subsequent text belong to Chapter $N$.
 - **Proposed Rule:** Slicing should partition text at the exact line bounding box top ($y_0$) of the heading line, ensuring that the heading line itself is always extracted as part of the opening segment content (conforming to SPEC §4.2 Heading Line Privilege).
 
@@ -276,6 +285,7 @@ The following architectural items require human stakeholder alignment prior to P
 ## 8. Verifiable Output Tails
 
 ### A. Frozen Inputs Verification
+
 ```
 $ shasum -a 256 -c docs/chapters/FROZEN.sha256
 docs/chapters/SPEC.md: OK
@@ -313,6 +323,7 @@ docs/chapters/examples/invalid/broken_zero_length_segment.json: OK
 ```
 
 ### B. New Engine Unit Test Suite (15 Tests)
+
 ```
 $ .venv/bin/python -m unittest discover -s tests/engine -v
 test_caching_and_version_invalidation (test_doc_model.TestDocModel)
@@ -353,6 +364,7 @@ OK
 ```
 
 ### C. Repository Regression Suite (63 Tests)
+
 ```
 $ .venv/bin/python -m unittest discover -s tests/eval && .venv/bin/python -m unittest discover -s tests/tools
 Ran 38 tests in 0.901s
@@ -363,12 +375,14 @@ Total: 78 tests passing across the repository (15 engine + 38 eval + 25 tools).
 ```
 
 ### D. Zero Network & LLM Grep Proof
+
 ```
 $ grep -rn -E "urllib|requests|httpx|aiohttp|socket|http\.client|openai|anthropic|google\.generativeai" chapter_engine/
 [Exit code 1: 0 matching lines found]
 ```
 
 ### E. Determinism Proof (Byte-Identical JSON)
+
 ```
 $ .venv/bin/python -c '
 from chapter_engine.doc_model import DocModel
@@ -391,6 +405,7 @@ Determinism Verified: 100% byte-identical JSON.
 ```
 
 ### F. Git Status & Allowed Paths Check
+
 ```
 $ git status --short | grep -E "chapter_engine|tests/engine|reports/phase-4a"
 ?? chapter_engine/

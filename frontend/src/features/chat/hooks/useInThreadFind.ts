@@ -123,7 +123,9 @@ export function useInThreadFind(options: UseInThreadFindOptions): UseInThreadFin
       messageId: string,
       options?: { transientHighlight?: boolean; block?: ScrollLogicalPosition }
     ): boolean => {
-      const content = mainRef.current?.querySelector<HTMLElement>("[data-testid='chat-message-content']");
+      const content = mainRef.current?.querySelector<HTMLElement>(
+        "[data-testid='chat-message-content']"
+      );
       const target = [...(content?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [])].find(
         (element) => element.dataset.messageId === messageId
       );

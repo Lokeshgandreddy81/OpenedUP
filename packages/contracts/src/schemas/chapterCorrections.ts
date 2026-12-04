@@ -122,10 +122,7 @@ export const SaveChapterCorrectionRequestSchema = z
     approved_as_is: z.boolean().optional().default(false),
   })
   .superRefine((data, ctx) => {
-    const checkLeak = (
-      target: Record<string, unknown>,
-      issuePath: Array<string | number>
-    ) => {
+    const checkLeak = (target: Record<string, unknown>, issuePath: Array<string | number>) => {
       for (const [k, v] of Object.entries(target)) {
         if (
           (k === "content" || k === "extracted_text" || k === "body_text") &&

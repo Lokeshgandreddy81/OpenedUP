@@ -1,5 +1,5 @@
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
-import type { AiModelId, EffortLevel } from "../../chat/components/chatTypes";
+import type { AiModelId, EffortLevel } from "../../chat/publicApi";
 
 export interface ChapterChatMessage {
   id: string;

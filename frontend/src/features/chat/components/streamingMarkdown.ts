@@ -67,13 +67,8 @@ export function completeStreamingInlineMarkdown(value: string): string {
 
     const markerRun = value.slice(index).match(/^(\*+|~+)/)?.[0] ?? "";
     if ((markerRun.startsWith("*") && markerRun.length > 2) || markerRun === "~") return value;
-    const marker: InlineMarker | null = markerRun === "**"
-      ? "**"
-      : markerRun === "*"
-        ? "*"
-        : markerRun === "~~"
-          ? "~~"
-          : null;
+    const marker: InlineMarker | null =
+      markerRun === "**" ? "**" : markerRun === "*" ? "*" : markerRun === "~~" ? "~~" : null;
     if (!marker || isEscaped(value, index)) {
       index += 1;
       continue;

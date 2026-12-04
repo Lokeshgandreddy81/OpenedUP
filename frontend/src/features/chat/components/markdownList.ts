@@ -13,7 +13,10 @@ export interface MixedMarkdownList {
 
 const listItemPattern = /^(\s*)(?:(\d+)[.)]|[-*+])\s+(.+)$/;
 
-export function parseMixedMarkdownList(lines: string[], startIndex: number): MixedMarkdownList | null {
+export function parseMixedMarkdownList(
+  lines: string[],
+  startIndex: number
+): MixedMarkdownList | null {
   const roots: MarkdownListItem[] = [];
   const stack: MarkdownListItem[] = [];
   let containsMixedNesting = false;

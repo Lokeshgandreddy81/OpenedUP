@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import { authenticatedChatFetch } from "../../../app/api/chatApi";
 import type { ConversationSearchHit } from "@charan-interiors/contracts";
 import { chatRunStore } from "../state/chatRunStore";
@@ -44,7 +52,9 @@ export interface UseConversationHydrationResult {
   remoteSearchResults: ConversationSearchHit[];
   isSearchingRemote: boolean;
   pendingSearchJump: { conversationId: string; messageId: string } | null;
-  setPendingSearchJump: Dispatch<SetStateAction<{ conversationId: string; messageId: string } | null>>;
+  setPendingSearchJump: Dispatch<
+    SetStateAction<{ conversationId: string; messageId: string } | null>
+  >;
 }
 
 export function useConversationHydration(
@@ -172,7 +182,15 @@ export function useConversationHydration(
     return () => {
       cancelled = true;
     };
-  }, [currentUserId, getSelectableChatModel, isDraftConversationId, mapStoredConversationToChatConversation, setActiveConversationId, setConversations, setSelectedModel]);
+  }, [
+    currentUserId,
+    getSelectableChatModel,
+    isDraftConversationId,
+    mapStoredConversationToChatConversation,
+    setActiveConversationId,
+    setConversations,
+    setSelectedModel,
+  ]);
 
   // Remote sidebar search
   useEffect(() => {
@@ -239,12 +257,17 @@ export function useConversationHydration(
 
 export function usePendingSearchJump(options: {
   pendingSearchJump: { conversationId: string; messageId: string } | null;
-  setPendingSearchJump: Dispatch<SetStateAction<{ conversationId: string; messageId: string } | null>>;
+  setPendingSearchJump: Dispatch<
+    SetStateAction<{ conversationId: string; messageId: string } | null>
+  >;
   activeView: string;
   isTemporaryChat: boolean;
   activeConversationId: string;
   currentMessages: readonly ChatMessage[];
-  jumpToMessage: (messageId: string, options?: { transientHighlight?: boolean; block?: ScrollLogicalPosition }) => boolean;
+  jumpToMessage: (
+    messageId: string,
+    options?: { transientHighlight?: boolean; block?: ScrollLogicalPosition }
+  ) => boolean;
 }): void {
   const {
     pendingSearchJump,

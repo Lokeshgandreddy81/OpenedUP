@@ -54,7 +54,10 @@ test("adapts bounded planning assumptions and per-input controls", () => {
   const adapted = adaptRippleSaraCalculator(spec);
   assert.equal(adapted.success, true);
   if (!adapted.success) return;
-  assert.deepEqual(adapted.payload.assumptions, ["Five working days per week", "Capacity stays constant"]);
+  assert.deepEqual(adapted.payload.assumptions, [
+    "Five working days per week",
+    "Capacity stays constant",
+  ]);
   assert.equal(adapted.payload.inputs[0]?.control, "slider");
   assert.equal(adapted.payload.inputs[1]?.control, "number");
 });
@@ -79,7 +82,10 @@ test("rejects invalid planning assumptions and control metadata", () => {
       props: { ...validSpec.ui.props, ...overrides },
     },
   });
-  assert.equal(adaptRippleSaraCalculator(withProps({ assumptions: Array(9).fill("Assumption") })).success, false);
+  assert.equal(
+    adaptRippleSaraCalculator(withProps({ assumptions: Array(9).fill("Assumption") })).success,
+    false
+  );
   assert.equal(adaptRippleSaraCalculator(withProps({ assumptions: [""] })).success, false);
   assert.equal(
     adaptRippleSaraCalculator({

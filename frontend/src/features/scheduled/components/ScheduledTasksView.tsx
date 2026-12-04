@@ -26,10 +26,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { type ScheduledTaskRunRecord } from "@charan-interiors/contracts";
-import {
-  getKeyForModel,
-  getProviderChatRequestConfig,
-} from "../../customize/publicApi";
+import { getKeyForModel, getProviderChatRequestConfig } from "../../customize/publicApi";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import { CreatorLogo } from "../../benchmarks/publicApi";
 import { ClockIcon } from "./ClockIcon";
@@ -813,7 +810,9 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
         className={`${selectedTaskId || mobileShowTemplates ? "hidden md:flex" : "flex"} w-full md:w-60 shrink-0 border-r border-neutral-200/60 bg-neutral-50/50 flex-col h-full select-none`}
       >
         {/* Header row: "Scheduled Tasks" title + Count + Search icon */}
-        <div className={`h-13 px-3 ${isEmbedded ? "pl-11" : ""} flex items-center justify-between border-b-0 shrink-0`}>
+        <div
+          className={`h-13 px-3 ${isEmbedded ? "pl-11" : ""} flex items-center justify-between border-b-0 shrink-0`}
+        >
           <div className="flex items-center gap-1.5 min-w-0">
             {openedFromChat && !isEmbedded && (
               <button
@@ -1020,7 +1019,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                       {/* Title & Frequency */}
                       <div className="min-w-0 flex-1">
                         <span
-                        className={`block max-lg:break-words max-lg:[overflow-wrap:anywhere] lg:truncate text-[12px] leading-tight ${
+                          className={`block max-lg:break-words max-lg:[overflow-wrap:anywhere] lg:truncate text-[12px] leading-tight ${
                             isSelected
                               ? "font-medium text-neutral-950"
                               : "font-normal text-neutral-800"
@@ -1495,9 +1494,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                                   {isSuccess && (
                                     <CheckCircle2 size={12} className="text-emerald-600" />
                                   )}
-                                  {isFailed && (
-                                    <AlertCircle size={12} className="text-rose-600" />
-                                  )}
+                                  {isFailed && <AlertCircle size={12} className="text-rose-600" />}
                                   {isRunning && (
                                     <RotateCw size={12} className="animate-spin text-neutral-800" />
                                   )}
@@ -1694,21 +1691,23 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   </button>
                   {isIconPickerOpen && (
                     <div className="absolute left-0 top-full mt-1.5 p-2 bg-white rounded-2xl shadow-[0_14px_36px_rgba(15,23,42,0.12)] border border-neutral-200/60 z-50 flex items-center gap-1.5 animate-in fade-in zoom-in-95 duration-100">
-                      {["⏱️", "☀️", "✉️", "📖", "🏷️", "🎵", "🎉", "💡", "🤖", "📊", "⚡", "🔍"].map((iconEmoji) => (
-                        <button
-                          key={iconEmoji}
-                          type="button"
-                          onClick={() => {
-                            setModalIcon(iconEmoji);
-                            setIsIconPickerOpen(false);
-                          }}
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center text-base hover:bg-neutral-100 transition-colors cursor-pointer border-0 ${
-                            modalIcon === iconEmoji ? "bg-neutral-100 font-bold" : ""
-                          }`}
-                        >
-                          {iconEmoji}
-                        </button>
-                      ))}
+                      {["⏱️", "☀️", "✉️", "📖", "🏷️", "🎵", "🎉", "💡", "🤖", "📊", "⚡", "🔍"].map(
+                        (iconEmoji) => (
+                          <button
+                            key={iconEmoji}
+                            type="button"
+                            onClick={() => {
+                              setModalIcon(iconEmoji);
+                              setIsIconPickerOpen(false);
+                            }}
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center text-base hover:bg-neutral-100 transition-colors cursor-pointer border-0 ${
+                              modalIcon === iconEmoji ? "bg-neutral-100 font-bold" : ""
+                            }`}
+                          >
+                            {iconEmoji}
+                          </button>
+                        )
+                      )}
                     </div>
                   )}
                 </div>
@@ -1909,7 +1908,9 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                       className="text-[13px] text-neutral-700 hover:text-neutral-950 flex items-center gap-1.5 transition-colors cursor-pointer select-none font-normal border-0"
                     >
                       <span className="flex items-center gap-1.5">
-                        <span className="tabular-nums font-medium text-neutral-900">{modalTime}</span>
+                        <span className="tabular-nums font-medium text-neutral-900">
+                          {modalTime}
+                        </span>
                         {friendlyTimezone && (
                           <span className="text-neutral-500 font-normal">({friendlyTimezone})</span>
                         )}
@@ -2094,10 +2095,7 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                         className="text-[13px] text-neutral-700 hover:text-neutral-950 flex items-center gap-2 cursor-pointer font-normal select-none border-0"
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <CreatorLogo
-                            creator={resolveModelCreator(selectedModel)}
-                            size={14}
-                          />
+                          <CreatorLogo creator={resolveModelCreator(selectedModel)} size={14} />
                           <span className="truncate max-w-[170px] sm:max-w-[220px]">
                             {scheduledModelName(selectedModel)}
                           </span>
@@ -2293,7 +2291,8 @@ export const ScheduledTasksView: React.FC<ScheduledTasksViewProps> = ({
                   <div className="w-10 h-10 rounded-full border-2 border-neutral-200 border-t-neutral-900 animate-spin" />
                   <div>
                     <h4 className="text-[13px] font-medium text-neutral-900">
-                      Executing Task (<span className="tabular-nums">{executionTimerSeconds}s</span>)
+                      Executing Task (<span className="tabular-nums">{executionTimerSeconds}s</span>
+                      )
                     </h4>
                     <p className="text-[11px] text-neutral-500 mt-1 max-w-xs">
                       Running prompt and generating output in background...

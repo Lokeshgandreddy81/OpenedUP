@@ -183,7 +183,8 @@ export async function updateFeedbackStatus(
     const { status } = req.body as { status?: FeedbackStatus };
     if (!id || !status || !VALID_FEEDBACK_STATUSES.has(status)) {
       res.status(400).json({
-        error: "Valid feedback ID and status ('received', 'under_discussion', 'in_review', 'planned', 'resolved') are required",
+        error:
+          "Valid feedback ID and status ('received', 'under_discussion', 'in_review', 'planned', 'resolved') are required",
         requestId: req.id,
       });
       return;

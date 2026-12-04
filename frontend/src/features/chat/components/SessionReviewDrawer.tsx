@@ -35,9 +35,7 @@ export const SessionReviewDrawer: React.FC<SessionReviewDrawerProps> = ({
           {(totalLinesAdded > 0 || totalLinesRemoved > 0) && (
             <span className="inline-flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums">
               <span className="text-emerald-600">+{totalLinesAdded}</span>
-              {totalLinesRemoved > 0 && (
-                <span className="text-rose-600">-{totalLinesRemoved}</span>
-              )}
+              {totalLinesRemoved > 0 && <span className="text-rose-600">-{totalLinesRemoved}</span>}
             </span>
           )}
         </div>
@@ -54,7 +52,8 @@ export const SessionReviewDrawer: React.FC<SessionReviewDrawerProps> = ({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {items.length === 0 ? (
           <div className="rounded-2xl border border-black/[0.07] bg-white px-4 py-8 text-center text-xs text-neutral-500">
-            Generated code blocks, diagrams, and agent files in this conversation will appear here for review.
+            Generated code blocks, diagrams, and agent files in this conversation will appear here
+            for review.
           </div>
         ) : (
           <div className="overflow-hidden rounded-2xl border border-black/[0.08] bg-white divide-y divide-black/[0.06]">
@@ -64,16 +63,11 @@ export const SessionReviewDrawer: React.FC<SessionReviewDrawerProps> = ({
               const Icon =
                 item.kind === "visual" ? Layers : item.kind === "file" ? FileCode2 : Code2;
               return (
-                <section
-                  key={item.id}
-                  className={isFocused ? "bg-neutral-50/90" : "bg-white"}
-                >
+                <section key={item.id} className={isFocused ? "bg-neutral-50/90" : "bg-white"}>
                   <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 transition-colors hover:bg-neutral-50/70">
                     <button
                       type="button"
-                      onClick={() =>
-                        setExpandedIds((prev) => ({ ...prev, [item.id]: !isOpen }))
-                      }
+                      onClick={() => setExpandedIds((prev) => ({ ...prev, [item.id]: !isOpen }))}
                       aria-expanded={isOpen}
                       className="flex min-w-0 flex-1 items-center gap-2.5 text-left border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded-md cursor-pointer"
                     >

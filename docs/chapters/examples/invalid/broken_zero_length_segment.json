@@ -7,9 +7,7 @@
   "total_words": 12000,
   "status": "auto_accepted",
   "confidence": 0.95,
-  "signals_used": [
-    "outline_bookmark"
-  ],
+  "signals_used": ["outline_bookmark"],
   "timings": {
     "total_ms": 150.0
   },

@@ -1,8 +1,4 @@
-import type {
-  ChatConversation,
-  ChatMessage,
-  ChatMessageAttachment,
-} from "../components/chatTypes";
+import type { ChatConversation, ChatMessage, ChatMessageAttachment } from "../components/chatTypes";
 
 export type ConversationExportFormat = "markdown" | "json";
 
@@ -44,9 +40,7 @@ function sanitizeAttachment(attachment: ChatMessageAttachment): SanitizedExportA
 function sanitizeMessage(message: ChatMessage) {
   return {
     ...message,
-    ...(message.attachments
-      ? { attachments: message.attachments.map(sanitizeAttachment) }
-      : {}),
+    ...(message.attachments ? { attachments: message.attachments.map(sanitizeAttachment) } : {}),
     ...(message.retryPayload
       ? {
           retryPayload: {
@@ -66,9 +60,7 @@ function formatMessageMarkdown(message: ChatMessage): string {
 
   if (message.attachments?.length) {
     blocks.push(
-      message.attachments
-        .map((att) => `- Attachment: ${att.name} (${att.size} bytes)`)
-        .join("\n")
+      message.attachments.map((att) => `- Attachment: ${att.name} (${att.size} bytes)`).join("\n")
     );
   }
 

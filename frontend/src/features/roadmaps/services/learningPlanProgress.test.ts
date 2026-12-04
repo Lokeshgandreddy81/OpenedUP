@@ -15,9 +15,7 @@ const MOCK_INDEX: RawConceptIndexMap = {
     ["ts-basics", "TypeScript Basics", "Types"],
     ["ts-generics", "Generics", "Advanced"],
   ],
-  "best-practice-api-security": [
-    ["rate-limit", "Rate Limiting", "Protection"],
-  ],
+  "best-practice-api-security": [["rate-limit", "Rate Limiting", "Protection"]],
 };
 
 test("computeLearningPlanProgress summarizes tracks and prioritizes in_progress in Next Up", () => {

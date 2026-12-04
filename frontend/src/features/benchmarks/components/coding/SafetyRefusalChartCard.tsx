@@ -120,7 +120,10 @@ export const SafetyRefusalChartCard: React.FC<SafetyRefusalChartCardProps> = ({
     () =>
       ALL_CODING_AGENT_MODELS.flatMap((model) => {
         // Null marks a benchmark without a published measurement; a measured 0% stays visible.
-        if (!hasSafetyRefusalMeasurements(model, activeTab) || !selectedModelIds.includes(model.id)) {
+        if (
+          !hasSafetyRefusalMeasurements(model, activeTab) ||
+          !selectedModelIds.includes(model.id)
+        ) {
           return [];
         }
         const rates = model.safetyRefusals;

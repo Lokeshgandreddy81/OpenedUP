@@ -8,7 +8,11 @@ import {
 } from "./markdownFenceUtils.js";
 
 test("recognizes CommonMark fences indented by up to three spaces", () => {
-  assert.deepEqual(parseMarkdownFence("   ```mermaid"), { character: "`", length: 3, info: "mermaid" });
+  assert.deepEqual(parseMarkdownFence("   ```mermaid"), {
+    character: "`",
+    length: 3,
+    info: "mermaid",
+  });
   assert.deepEqual(parseMarkdownFence("  ~~~~json"), { character: "~", length: 4, info: "json" });
   assert.equal(parseMarkdownFence("    ```mermaid"), null);
   assert.equal(parseMarkdownFence("```bad`info"), null);
@@ -37,7 +41,10 @@ test("section navigation ignores headings inside indented and long fences", () =
     "~~~~",
   ]);
 
-  assert.deepEqual(headings.map(({ text }) => text), ["Visible heading", "Also visible"]);
+  assert.deepEqual(
+    headings.map(({ text }) => text),
+    ["Visible heading", "Also visible"]
+  );
 });
 
 test("isMarkdownFenceOpen recognizes backtick and tilde visual fences and rejects invalid fences", () => {

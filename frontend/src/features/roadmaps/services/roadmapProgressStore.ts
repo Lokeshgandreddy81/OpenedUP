@@ -79,9 +79,8 @@ function sanitizeProgressMap(raw: unknown): RoadmapProgressMap {
     const candidate = value as Partial<RoadmapTopicProgressEntry>;
     const status = candidate.status;
     if (!status || !VALID_STATUSES.has(status)) continue;
-    const note = typeof candidate.note === "string" && candidate.note.length > 0
-      ? candidate.note
-      : undefined;
+    const note =
+      typeof candidate.note === "string" && candidate.note.length > 0 ? candidate.note : undefined;
     const proofUrl =
       typeof candidate.proofUrl === "string" && candidate.proofUrl.trim().length > 0
         ? candidate.proofUrl.trim().slice(0, 500)

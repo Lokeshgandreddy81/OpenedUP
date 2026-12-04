@@ -3,5 +3,5 @@
   "provider": "rapidocr",
   "dpi": 72,
   "max_ocr_pages": 500,
-  "min_needs_ocr_ratio": 0.50
+  "min_needs_ocr_ratio": 0.5
 }

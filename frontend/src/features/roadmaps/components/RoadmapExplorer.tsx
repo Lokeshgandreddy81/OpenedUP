@@ -505,8 +505,7 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({
               conceptMatches.length > 0 ? (
                 <>
                   {conceptMatches.length} matching{" "}
-                  {conceptMatches.length === 1 ? "topic" : "topics"} across {totalRoadmaps}{" "}
-                  roadmaps
+                  {conceptMatches.length === 1 ? "topic" : "topics"} across {totalRoadmaps} roadmaps
                 </>
               ) : (
                 <>
@@ -531,7 +530,11 @@ export const RoadmapExplorer: React.FC<RoadmapExplorerProps> = ({
 
         <main className="mt-10 space-y-14 sm:mt-12 sm:space-y-16">
           {isSearching && conceptMatches.length > 0 && (
-            <section aria-label="Matching topics across roadmaps" data-testid="roadmap-concept-results" className="py-1">
+            <section
+              aria-label="Matching topics across roadmaps"
+              data-testid="roadmap-concept-results"
+              className="py-1"
+            >
               <div className="flex items-baseline justify-between gap-4">
                 <h2 className="font-serif text-[30px] font-medium tracking-tight text-neutral-950 sm:text-[34px]">
                   Topics

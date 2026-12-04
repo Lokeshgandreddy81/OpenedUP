@@ -9,8 +9,7 @@ import { getRequestIdentity } from "./identity.js";
  */
 export function checkAdminAccess(req: Request, res: Response): boolean {
   const allowDevHeaders =
-    process.env["NODE_ENV"] !== "production" &&
-    process.env["ALLOW_DEV_HEADER_AUTH"] === "true";
+    process.env["NODE_ENV"] !== "production" && process.env["ALLOW_DEV_HEADER_AUTH"] === "true";
 
   const isAuthenticated = Boolean(
     req.principal?.uid || (allowDevHeaders && req.headers["x-user-id"])

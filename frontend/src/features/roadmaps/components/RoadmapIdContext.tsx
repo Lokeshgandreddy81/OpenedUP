@@ -106,8 +106,9 @@ export function useRoadmapProgressController(
     if (initialTopicId && topics.some((topic) => topic.id === initialTopicId)) {
       setSelectedTopicId(initialTopicId);
       const frame = window.requestAnimationFrame(() => {
-        const element = Array.from(document.querySelectorAll<HTMLElement>("[data-roadmap-node-id]"))
-          .find((el) => el.dataset.roadmapNodeId === initialTopicId);
+        const element = Array.from(
+          document.querySelectorAll<HTMLElement>("[data-roadmap-node-id]")
+        ).find((el) => el.dataset.roadmapNodeId === initialTopicId);
         element?.scrollIntoView({ block: "center", behavior: "smooth" });
       });
       return () => window.cancelAnimationFrame(frame);
@@ -117,10 +118,7 @@ export function useRoadmapProgressController(
   }, [roadmapKey, initialTopicId, topics]);
 
   const topicIds = useMemo(() => topics.map((topic) => topic.id), [topics]);
-  const summary = useMemo(
-    () => summarizeRoadmapProgress(topicIds, progress),
-    [topicIds, progress]
-  );
+  const summary = useMemo(() => summarizeRoadmapProgress(topicIds, progress), [topicIds, progress]);
 
   const selectedIndex = useMemo(
     () => (selectedTopicId ? topics.findIndex((topic) => topic.id === selectedTopicId) : -1),

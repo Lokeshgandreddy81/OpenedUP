@@ -12,9 +12,7 @@
     "review": 0.7
   },
   "flags": [],
-  "signals_used": [
-    "outline_bookmark"
-  ],
+  "signals_used": ["outline_bookmark"],
   "timings": {
     "total_ms": 150.0
   },

@@ -16,15 +16,19 @@ const props = {
 };
 
 test("ordinary chats hide context controls even when a checkpoint exists", () => {
-  const markup = renderToStaticMarkup(createElement(ContextCompactionControls, {
-    ...props,
-    status: "Conversation checkpoint active",
-  }));
+  const markup = renderToStaticMarkup(
+    createElement(ContextCompactionControls, {
+      ...props,
+      status: "Conversation checkpoint active",
+    })
+  );
   assert.equal(markup, "");
 });
 
 test("near-limit saved chats show a compact action without exposing the estimate", () => {
-  const markup = renderToStaticMarkup(createElement(ContextCompactionControls, { ...props, nearLimit: true }));
+  const markup = renderToStaticMarkup(
+    createElement(ContextCompactionControls, { ...props, nearLimit: true })
+  );
   assert.match(markup, /Context is getting close to its limit/);
   assert.match(markup, /Compact context/);
   assert.match(markup, /context-compaction-controls/);
@@ -33,25 +37,31 @@ test("near-limit saved chats show a compact action without exposing the estimate
 });
 
 test("active compaction returns empty markup because inline status renders in ChatMessages", () => {
-  const markup = renderToStaticMarkup(createElement(ContextCompactionControls, {
-    ...props,
-    nearLimit: true,
-    status: "Compacting conversation…",
-    compacting: true,
-  }));
+  const markup = renderToStaticMarkup(
+    createElement(ContextCompactionControls, {
+      ...props,
+      nearLimit: true,
+      status: "Compacting conversation…",
+      compacting: true,
+    })
+  );
   assert.equal(markup, "");
 });
 
 test("transient compaction errors return empty markup without nearLimit because failures render inline in ChatMessages", () => {
-  const markup = renderToStaticMarkup(createElement(ContextCompactionControls, {
-    ...props,
-    status: "Compaction cancelled",
-  }));
+  const markup = renderToStaticMarkup(
+    createElement(ContextCompactionControls, {
+      ...props,
+      status: "Compaction cancelled",
+    })
+  );
   assert.equal(markup, "");
 });
 
 test("temporary conversations do not render compaction controls", () => {
-  const markup = renderToStaticMarkup(createElement(ContextCompactionControls, { ...props, temporary: true }));
+  const markup = renderToStaticMarkup(
+    createElement(ContextCompactionControls, { ...props, temporary: true })
+  );
   assert.equal(markup, "");
 });
 
@@ -68,7 +78,13 @@ test("automatic compaction waits while streaming, requires ten messages, and sup
   };
   assert.equal(shouldAutoCompactContext({ ...base, streaming: true }), false);
   assert.equal(shouldAutoCompactContext({ ...base, messageCount: 9 }), false);
-  assert.equal(shouldAutoCompactContext({ ...base, lastAttempt: { conversationId: "chat-1", messageCount: 12 } }), false);
+  assert.equal(
+    shouldAutoCompactContext({
+      ...base,
+      lastAttempt: { conversationId: "chat-1", messageCount: 12 },
+    }),
+    false
+  );
   assert.equal(shouldAutoCompactContext(base), true);
   assert.equal(shouldAutoCompactContext({ ...base, messageCount: 13 }), true);
 });

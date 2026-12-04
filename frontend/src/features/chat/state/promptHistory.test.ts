@@ -24,16 +24,31 @@ test("navigatePromptHistory walks older prompts on Up and restores unsent draft 
   const step1 = navigatePromptHistory({ entries, index: -1, draft: "" }, "up", "unsent draft");
   assert.deepEqual(step1, { index: 0, draft: "unsent draft", text: "latest sent" });
 
-  const step2 = navigatePromptHistory({ entries, index: step1!.index, draft: step1!.draft }, "up", step1!.text);
+  const step2 = navigatePromptHistory(
+    { entries, index: step1!.index, draft: step1!.draft },
+    "up",
+    step1!.text
+  );
   assert.deepEqual(step2, { index: 1, draft: "unsent draft", text: "older sent" });
 
   // At oldest entry -> null (no-op)
-  assert.equal(navigatePromptHistory({ entries, index: 1, draft: "unsent draft" }, "up", "older sent"), null);
+  assert.equal(
+    navigatePromptHistory({ entries, index: 1, draft: "unsent draft" }, "up", "older sent"),
+    null
+  );
 
-  const back1 = navigatePromptHistory({ entries, index: 1, draft: "unsent draft" }, "down", "older sent");
+  const back1 = navigatePromptHistory(
+    { entries, index: 1, draft: "unsent draft" },
+    "down",
+    "older sent"
+  );
   assert.deepEqual(back1, { index: 0, draft: "unsent draft", text: "latest sent" });
 
-  const backToDraft = navigatePromptHistory({ entries, index: 0, draft: "unsent draft" }, "down", "latest sent");
+  const backToDraft = navigatePromptHistory(
+    { entries, index: 0, draft: "unsent draft" },
+    "down",
+    "latest sent"
+  );
   assert.deepEqual(backToDraft, { index: -1, draft: "", text: "unsent draft" });
 });
 

@@ -58,7 +58,12 @@ test("chart payload rejects missing category labels, series labels, and nonnumer
       path: "series.0.label",
     },
     {
-      payload: { type: "chart", chartType: "bar", xAxisLabels: ["A"], series: [{ label: "Scores", values: ["missing"] }] },
+      payload: {
+        type: "chart",
+        chartType: "bar",
+        xAxisLabels: ["A"],
+        series: [{ label: "Scores", values: ["missing"] }],
+      },
       path: "series.0.values.0",
     },
   ];
@@ -67,7 +72,10 @@ test("chart payload rejects missing category labels, series labels, and nonnumer
     const result = resolveIntelligentUi(payload);
     assert.equal(result.status, "invalid");
     if (result.status === "invalid") {
-      assert.ok(result.issues.some((issue) => issue.path === path), `${path} should be reported`);
+      assert.ok(
+        result.issues.some((issue) => issue.path === path),
+        `${path} should be reported`
+      );
     }
   }
 });

@@ -30,12 +30,15 @@ test("chart hover tooltips stay within the chart and flip below points near the 
 });
 
 test("polar chart selection follows category identity across reordering and resets for a different chart", () => {
-  const selected = togglePolarCategorySelection(null, "distribution", "[\"Latency\",0]");
+  const selected = togglePolarCategorySelection(null, "distribution", '["Latency",0]');
 
-  assert.deepEqual(selected, { chartKey: "distribution", categoryKey: "[\"Latency\",0]" });
-  assert.equal(resolvePolarSelectionIndex(selected, "distribution", ["[\"Cost\",0]", "[\"Latency\",0]"]), 1);
-  assert.equal(resolvePolarSelectionIndex(selected, "another-chart", ["[\"Latency\",0]"]), null);
-  assert.equal(togglePolarCategorySelection(selected, "distribution", "[\"Latency\",0]"), null);
+  assert.deepEqual(selected, { chartKey: "distribution", categoryKey: '["Latency",0]' });
+  assert.equal(
+    resolvePolarSelectionIndex(selected, "distribution", ['["Cost",0]', '["Latency",0]']),
+    1
+  );
+  assert.equal(resolvePolarSelectionIndex(selected, "another-chart", ['["Latency",0]']), null);
+  assert.equal(togglePolarCategorySelection(selected, "distribution", '["Latency",0]'), null);
 });
 
 const barChart: ChartVisualPayload = {

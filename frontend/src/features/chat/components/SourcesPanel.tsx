@@ -50,14 +50,20 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({ sources, onClose }) 
                     rel="noreferrer"
                     className="group flex items-start gap-2.5 rounded-2xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs transition-colors hover:bg-neutral-50"
                   >
-                    <Globe size={14} className="mt-0.5 shrink-0 text-neutral-400 group-hover:text-neutral-700" />
+                    <Globe
+                      size={14}
+                      className="mt-0.5 shrink-0 text-neutral-400 group-hover:text-neutral-700"
+                    />
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <p className="truncate font-medium text-neutral-900">{src.title}</p>
                       <p className="truncate text-[11px] text-neutral-500">
                         {src.snippet || src.url}
                       </p>
                     </div>
-                    <ArrowUpRight size={13} className="mt-0.5 shrink-0 text-neutral-400 group-hover:text-neutral-800" />
+                    <ArrowUpRight
+                      size={13}
+                      className="mt-0.5 shrink-0 text-neutral-400 group-hover:text-neutral-800"
+                    />
                   </a>
                 </li>
               ))}

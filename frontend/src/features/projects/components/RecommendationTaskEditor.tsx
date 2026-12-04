@@ -25,7 +25,9 @@ export const RecommendationTaskEditor: React.FC<RecommendationTaskEditorProps> =
   const save = () => {
     if (!title.trim() || !Number.isFinite(estimatedDays)) return;
     onSave({
-      id: globalThis.crypto?.randomUUID?.() ?? `task-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      id:
+        globalThis.crypto?.randomUUID?.() ??
+        `task-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       title: title.trim(),
       ...(description.trim() ? { description: description.trim() } : {}),
       status: "planned",

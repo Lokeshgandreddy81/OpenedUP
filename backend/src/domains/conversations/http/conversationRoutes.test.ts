@@ -267,9 +267,8 @@ test("GET /api/conversations/search enforces auth, validates query params, searc
     body: JSON.stringify({ title: "Archived Nimbus Notes", model: "gemini-3.8-flash" }),
   });
   assert.equal(archivedConvRes.status, 201);
-  const archivedConvId = (
-    (await archivedConvRes.json()) as { conversation: { id: string } }
-  ).conversation.id;
+  const archivedConvId = ((await archivedConvRes.json()) as { conversation: { id: string } })
+    .conversation.id;
   await nativeFetch(`${baseUrl}/${archivedConvId}`, {
     method: "PATCH",
     headers: ownerHeaders,

@@ -39,7 +39,8 @@ export const LandingCodeReview: React.FC = () => (
               Summary
             </span>
             <span className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-neutral-600">
-              Changes <span className="font-mono text-emerald-600 font-semibold tabular-nums">+1,228</span>{" "}
+              Changes{" "}
+              <span className="font-mono text-emerald-600 font-semibold tabular-nums">+1,228</span>{" "}
               <span className="font-mono text-rose-500 font-semibold tabular-nums">-88</span>
             </span>
           </div>
@@ -89,9 +90,15 @@ export const LandingCodeReview: React.FC = () => (
             </div>
 
             <div className="flex items-center gap-1.5 pt-1 text-[10px]">
-              <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 tabular-nums">👍 4</span>
-              <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 tabular-nums">🚀 2</span>
-              <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 tabular-nums">🎉 1</span>
+              <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 tabular-nums">
+                👍 4
+              </span>
+              <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 tabular-nums">
+                🚀 2
+              </span>
+              <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-neutral-600 tabular-nums">
+                🎉 1
+              </span>
             </div>
           </div>
           <div className="flex-1 space-y-3 pt-0.5">

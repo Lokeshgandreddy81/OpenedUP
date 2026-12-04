@@ -564,10 +564,10 @@ export async function listProviderCredentials(
   unavailable: ProviderId[] = []
 ): Promise<ProviderId[]> {
   const rows = (await getDatabaseClient()
-      .prepare(
-        "SELECT provider_id FROM provider_credentials WHERE user_id = ? ORDER BY provider_id ASC"
-      )
-      .all(userId)) as Array<{ provider_id: ProviderId }>;
+    .prepare(
+      "SELECT provider_id FROM provider_credentials WHERE user_id = ? ORDER BY provider_id ASC"
+    )
+    .all(userId)) as Array<{ provider_id: ProviderId }>;
   const usable: ProviderId[] = [];
   for (const { provider_id } of rows) {
     try {

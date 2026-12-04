@@ -381,9 +381,11 @@ export const ProjectsScreen: React.FC<{
       );
     }
     list.sort((a, b) => {
-      if (sortBy === "updated" || sortBy === "recent") return (b.updatedAt || 0) - (a.updatedAt || 0);
+      if (sortBy === "updated" || sortBy === "recent")
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
       if (sortBy === "created") return (b.createdAt || 0) - (a.createdAt || 0);
-      if (sortBy === "name" || sortBy === "title") return (a.name || "").localeCompare(b.name || "");
+      if (sortBy === "name" || sortBy === "title")
+        return (a.name || "").localeCompare(b.name || "");
       return 0;
     });
     return list;
@@ -634,15 +636,19 @@ export const ProjectsScreen: React.FC<{
         throw new Error(errorMessage);
       }
 
-      replyContent = await consumeChatStream(response, (delta) => {
-        replyContent += delta;
-        updateAssistant(replyContent, true);
-      }, (event) => {
-        if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
-          replyContent = typeof event.data.content === "string" ? event.data.content : "";
+      replyContent = await consumeChatStream(
+        response,
+        (delta) => {
+          replyContent += delta;
           updateAssistant(replyContent, true);
+        },
+        (event) => {
+          if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
+            replyContent = typeof event.data.content === "string" ? event.data.content : "";
+            updateAssistant(replyContent, true);
+          }
         }
-      });
+      );
       updateAssistant(replyContent, false);
     } catch (error: unknown) {
       if (userStoppedInitialRequestRef.current) {
@@ -977,12 +983,7 @@ export const ProjectsScreen: React.FC<{
                 }`}
               >
                 <span>
-                  Sort:{" "}
-                  {sortBy === "updated"
-                    ? "Recent"
-                    : sortBy === "name"
-                    ? "Title"
-                    : "Created"}
+                  Sort: {sortBy === "updated" ? "Recent" : sortBy === "name" ? "Title" : "Created"}
                 </span>
                 <ArrowUpDown size={12} strokeWidth={1.75} />
               </button>
@@ -1008,7 +1009,9 @@ export const ProjectsScreen: React.FC<{
                     className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 border-0"
                   >
                     <span>Recent activity</span>
-                    {(sortBy === "updated" || sortBy === "recent") && <Check size={12} className="text-neutral-900" />}
+                    {(sortBy === "updated" || sortBy === "recent") && (
+                      <Check size={12} className="text-neutral-900" />
+                    )}
                   </button>
                   <button
                     type="button"
@@ -1020,7 +1023,9 @@ export const ProjectsScreen: React.FC<{
                     className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-950 border-0"
                   >
                     <span>Title (A to Z)</span>
-                    {(sortBy === "name" || sortBy === "title") && <Check size={12} className="text-neutral-900" />}
+                    {(sortBy === "name" || sortBy === "title") && (
+                      <Check size={12} className="text-neutral-900" />
+                    )}
                   </button>
                   <button
                     type="button"
@@ -1160,7 +1165,10 @@ export const ProjectsScreen: React.FC<{
                               {project.files && project.files.length > 0 && (
                                 <div className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 border border-neutral-200/60 px-2.5 py-0.5 text-[11px] font-medium text-neutral-600 tabular-nums">
                                   <Files size={12} className="text-neutral-500" />
-                                  <span>{project.files.length} {project.files.length === 1 ? "file" : "files"}</span>
+                                  <span>
+                                    {project.files.length}{" "}
+                                    {project.files.length === 1 ? "file" : "files"}
+                                  </span>
                                 </div>
                               )}
                             </div>
@@ -1222,7 +1230,9 @@ export const ProjectsScreen: React.FC<{
                             {project.sessions?.length ?? 0}{" "}
                             {(project.sessions?.length ?? 0) === 1 ? "session" : "sessions"}
                           </span>
-                          <span className="tabular-nums">{formatRelativeTime(project.updatedAt)}</span>
+                          <span className="tabular-nums">
+                            {formatRelativeTime(project.updatedAt)}
+                          </span>
                         </div>
                       </div>
                     </article>

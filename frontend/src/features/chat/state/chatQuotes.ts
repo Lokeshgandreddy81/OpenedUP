@@ -1,6 +1,8 @@
 import type { ChatQuote } from "../components/chatTypes";
 
-export function formatQuoteLocationLabel(quote: Pick<ChatQuote, "sourceLabel" | "language" | "startLine" | "endLine">): string | null {
+export function formatQuoteLocationLabel(
+  quote: Pick<ChatQuote, "sourceLabel" | "language" | "startLine" | "endLine">
+): string | null {
   if (typeof quote.startLine === "number") {
     const scope = quote.language || quote.sourceLabel || "Code";
     const range =
@@ -12,10 +14,7 @@ export function formatQuoteLocationLabel(quote: Pick<ChatQuote, "sourceLabel" | 
   return quote.sourceLabel ?? null;
 }
 
-export function addUniqueQuote(
-  quotes: readonly ChatQuote[],
-  next: ChatQuote
-): ChatQuote[] {
+export function addUniqueQuote(quotes: readonly ChatQuote[], next: ChatQuote): ChatQuote[] {
   const normalized = next.text.trim();
   if (!normalized) return [...quotes];
   const exists = quotes.some(
@@ -48,7 +47,9 @@ export function buildPromptWithQuotes(
         .map((line) => `> ${line}`)
         .join("\n");
       const trimmedNote = quote.note?.trim();
-      return trimmedNote ? `${header}\n${quotedLines}\nNote: ${trimmedNote}` : `${header}\n${quotedLines}`;
+      return trimmedNote
+        ? `${header}\n${quotedLines}\nNote: ${trimmedNote}`
+        : `${header}\n${quotedLines}`;
     })
     .join("\n\n");
   const trimmed = text.trim();

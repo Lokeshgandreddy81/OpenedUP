@@ -1,13 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
-import {
-  computeVisibleLensNodeIds,
-  type RoadmapPathLensMode,
-} from "../services/roadmapPathLens";
-import type {
-  RoadmapTopicStatus,
-  RoadmapTreeSection,
-} from "../services/roadmapProgressStore";
+import { computeVisibleLensNodeIds, type RoadmapPathLensMode } from "../services/roadmapPathLens";
+import type { RoadmapTopicStatus, RoadmapTreeSection } from "../services/roadmapProgressStore";
 
 const LENS_OPTIONS: ReadonlyArray<{ id: RoadmapPathLensMode; label: string }> = [
   { id: "all", label: "All" },
@@ -138,7 +132,9 @@ export const RoadmapPathLensBar: React.FC<RoadmapPathLensBarProps> = ({
           type="button"
           onClick={onReset}
           className={`h-8 cursor-pointer rounded-[8px] px-2.5 text-[12px] font-medium transition-colors hover:bg-[#f2f2f2] hover:text-neutral-950 ${
-            directMatchCount === 0 ? "text-neutral-900 underline underline-offset-2" : "text-neutral-600"
+            directMatchCount === 0
+              ? "text-neutral-900 underline underline-offset-2"
+              : "text-neutral-600"
           }`}
         >
           Reset

@@ -55,8 +55,22 @@ function makeChapterRow(overrides: Partial<ReceiptRow> = {}): ReceiptRow {
 
 test("#8: computeShoeboxEngine does not emit receipt total/date errors or fail reconciliation on chapter rows", () => {
   const rows: ReceiptRow[] = [
-    makeChapterRow({ row: 1, chapter_number: 1, chapter_title: "Introduction", merchant: "Introduction", start_page: 1, end_page: 5 }),
-    makeChapterRow({ row: 2, chapter_number: 2, chapter_title: "Methods", merchant: "Methods", start_page: 6, end_page: 14 }),
+    makeChapterRow({
+      row: 1,
+      chapter_number: 1,
+      chapter_title: "Introduction",
+      merchant: "Introduction",
+      start_page: 1,
+      end_page: 5,
+    }),
+    makeChapterRow({
+      row: 2,
+      chapter_number: 2,
+      chapter_title: "Methods",
+      merchant: "Methods",
+      start_page: 6,
+      end_page: 14,
+    }),
   ];
 
   const batch = computeShoeboxEngine(rows, 1);
@@ -66,8 +80,8 @@ test("#8: computeShoeboxEngine does not emit receipt total/date errors or fail r
   assert.equal(batch.computedRows[1]?.needs_check, false);
   for (const computed of batch.computedRows) {
     assert.ok(
-      !computed.all_flags.some((f) =>
-        f.note.includes("total unreadable") || f.note.includes("date unreadable")
+      !computed.all_flags.some(
+        (f) => f.note.includes("total unreadable") || f.note.includes("date unreadable")
       ),
       "Chapter rows must never receive receipt total/date unreadable errors"
     );
@@ -90,7 +104,15 @@ test("#8: computeShoeboxEngine validates chapter page ordering while roadmap cla
 
   const roadmapBatch = computeShoeboxEngine(
     [
-      makeChapterRow({ row: 1, chapter_number: 1, chapter_title: "Core Theory", merchant: "Core Theory", is_tax_invoice: null, start_page: 1, end_page: 10 }),
+      makeChapterRow({
+        row: 1,
+        chapter_number: 1,
+        chapter_title: "Core Theory",
+        merchant: "Core Theory",
+        is_tax_invoice: null,
+        start_page: 1,
+        end_page: 10,
+      }),
       makeChapterRow({
         row: 2,
         chapter_number: 2,
@@ -167,8 +189,10 @@ test("#9: applyCodeVerifiedDuplicates does not falsely flag common titles across
       merchant: "Introduction",
       start_page: 1,
       end_page: 4,
-      content: "This volume chronicles twentieth-century constitutional reforms in Europe and Asia over fifty years.",
-      extracted_text: "This volume chronicles twentieth-century constitutional reforms in Europe and Asia over fifty years.",
+      content:
+        "This volume chronicles twentieth-century constitutional reforms in Europe and Asia over fifty years.",
+      extracted_text:
+        "This volume chronicles twentieth-century constitutional reforms in Europe and Asia over fifty years.",
     }),
     makeChapterRow({
       row: 4,
@@ -187,7 +211,11 @@ test("#9: applyCodeVerifiedDuplicates does not falsely flag common titles across
 
   const checked = applyCodeVerifiedDuplicates(rows);
   for (const r of checked) {
-    assert.equal(r.duplicate_of, null, `Row #${r.row} (${r.chapter_title}) should not be flagged as duplicate`);
+    assert.equal(
+      r.duplicate_of,
+      null,
+      `Row #${r.row} (${r.chapter_title}) should not be flagged as duplicate`
+    );
   }
 });
 

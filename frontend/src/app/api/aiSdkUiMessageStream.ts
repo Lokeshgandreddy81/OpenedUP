@@ -120,7 +120,8 @@ export async function consumeAiSdkUiMessageStream(
     }
     if (type === "text-end") {
       const id = typeof chunk.id === "string" ? chunk.id : "";
-      if (!id || id !== activeTextId) throw invalidStream("text-end must close the active text block.");
+      if (!id || id !== activeTextId)
+        throw invalidStream("text-end must close the active text block.");
       activeTextId = null;
       return;
     }
@@ -129,7 +130,9 @@ export async function consumeAiSdkUiMessageStream(
       const fence = presentationFence(chunk.data);
       if (fence) emit(fence);
       else {
-        emit("\n[This interactive response could not be shown because its structured content was invalid.]\n");
+        emit(
+          "\n[This interactive response could not be shown because its structured content was invalid.]\n"
+        );
       }
       return;
     }
@@ -175,7 +178,8 @@ export async function consumeAiSdkUiMessageStream(
     reader.releaseLock();
   }
 
-  if (!finished || !doneMarkerSeen) throw invalidStream("the stream ended before finish and [DONE].");
+  if (!finished || !doneMarkerSeen)
+    throw invalidStream("the stream ended before finish and [DONE].");
   if (!content.trim()) throw new Error("The model returned an empty response.");
   return content;
 }

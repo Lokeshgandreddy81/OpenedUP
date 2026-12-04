@@ -2,10 +2,7 @@ import React, { useCallback, useMemo } from "react";
 import { ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useRoadmapProgressController } from "../../../components/RoadmapIdContext";
-import {
-  RoadmapPathLensBar,
-  useRoadmapPathLens,
-} from "../../../components/RoadmapPathLensBar";
+import { RoadmapPathLensBar, useRoadmapPathLens } from "../../../components/RoadmapPathLensBar";
 import { RoadmapSplitLayout } from "../../../components/RoadmapSplitLayout";
 import { useRoadmapOutline } from "../../../components/RoadmapStageJumpControl";
 import { RoadmapStickyHeader } from "../../../components/RoadmapStickyHeader";
@@ -271,7 +268,11 @@ const StageRow: React.FC<InteractiveNodeProps & { stage: RoleRoadmapStage }> = (
             onClick={() => onInspectNode(stage.node.id)}
             className="flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 px-5 py-3 text-center text-[13px] font-semibold leading-snug tracking-wide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
-            <RoadmapNodeProgressMark status={status} importance={stage.node.status} variant="dark" />
+            <RoadmapNodeProgressMark
+              status={status}
+              importance={stage.node.status}
+              variant="dark"
+            />
             <span>{stage.node.title}</span>
           </button>
           {stage.node.roadmapId && (
@@ -347,12 +348,7 @@ export const RoleRoadmapPage: React.FC<RoleRoadmapPageProps> = ({
   const pathLens = useRoadmapPathLens(sections, getStatus);
   const outline = useRoadmapOutline(sections, controller.progress);
 
-  const inspectorProps = buildInspectorProps(
-    controller,
-    title,
-    topics.length,
-    handleSelectRoadmap
-  );
+  const inspectorProps = buildInspectorProps(controller, title, topics.length, handleSelectRoadmap);
 
   return (
     <RoadmapSplitLayout inspector={inspectorProps} className="text-neutral-900">
@@ -415,7 +411,9 @@ export const RoleRoadmapPage: React.FC<RoleRoadmapPageProps> = ({
                       onInspectNode={controller.openTopic}
                       onSelectRoadmap={handleSelectRoadmap}
                     />
-                    {stage.noteAfter ? <RoadmapNoteBanner>{stage.noteAfter}</RoadmapNoteBanner> : null}
+                    {stage.noteAfter ? (
+                      <RoadmapNoteBanner>{stage.noteAfter}</RoadmapNoteBanner>
+                    ) : null}
                     {stage.projectIdea ? (
                       <RoadmapCheckpointButton
                         stageId={stage.id}

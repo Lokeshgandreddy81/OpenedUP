@@ -12,10 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { getRoadmapCatalogEntry } from "../data/roadmapCatalog";
-import type {
-  RoadmapTopicDescriptor,
-  RoadmapTopicStatus,
-} from "../services/roadmapProgressStore";
+import type { RoadmapTopicDescriptor, RoadmapTopicStatus } from "../services/roadmapProgressStore";
 import { RoadmapTopicTutorPanel } from "./RoadmapTopicTutorPanel";
 
 export interface RoadmapTopicInspectorProps {
@@ -161,9 +158,7 @@ export const RoadmapTopicInspector: React.FC<RoadmapTopicInspectorProps> = ({
       const target = event.target as HTMLElement | null;
       const isEditingText =
         target &&
-        (target.tagName === "TEXTAREA" ||
-          target.tagName === "INPUT" ||
-          target.isContentEditable);
+        (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable);
 
       if (event.key === "Escape") {
         event.stopPropagation();
@@ -270,26 +265,23 @@ export const RoadmapTopicInspector: React.FC<RoadmapTopicInspectorProps> = ({
           data-component="roadmap-topic-bar"
           className="flex h-8 min-w-0 items-center gap-2 bg-white px-3 text-xs font-[440] leading-4 tracking-[-0.04px] text-neutral-500"
         >
-          <span
-            className="flex h-4 w-4 shrink-0 items-center justify-center"
-            aria-hidden="true"
-          >
+          <span className="flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
             <StatusGlyph status={status} />
           </span>
           <div className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap tabular-nums">
-            <span className="shrink-0 font-[530] text-[#161616]">
-              {statusDisplayLabel(status)}
-            </span>
+            <span className="shrink-0 font-[530] text-[#161616]">{statusDisplayLabel(status)}</span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{roadmapTitle}</span>
-            {typeof topicIndex === "number" && typeof totalTopics === "number" && totalTopics > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="shrink-0">
-                  {topicIndex + 1} / {totalTopics}
-                </span>
-              </>
-            )}
+            {typeof topicIndex === "number" &&
+              typeof totalTopics === "number" &&
+              totalTopics > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="shrink-0">
+                    {topicIndex + 1} / {totalTopics}
+                  </span>
+                </>
+              )}
             {typeof topic.estimatedMinutes === "number" && (
               <>
                 <span aria-hidden="true">·</span>
@@ -537,7 +529,8 @@ export const RoadmapTopicInspector: React.FC<RoadmapTopicInspectorProps> = ({
 
         {/* Proof-of-work deliverable link for checkpoints */}
         {onChangeProofUrl &&
-          (topic.kind === "checkpoint" || topic.projectIdea || proofUrl.trim().length > 0) && (() => {
+          (topic.kind === "checkpoint" || topic.projectIdea || proofUrl.trim().length > 0) &&
+          (() => {
             const trimmedProof = proofUrl.trim();
             const hasSafeHttpUrl = /^https?:\/\/\S+$/i.test(trimmedProof);
             return (

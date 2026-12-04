@@ -93,7 +93,9 @@ export const ExecutionTraceSummary: React.FC<ExecutionTraceSummaryProps> = ({
                   className="inline-flex items-center gap-1 rounded-md bg-neutral-100/80 px-1.5 py-0.5 text-[11.5px] text-neutral-700 hover:bg-neutral-200/70 hover:text-neutral-950 border-0 cursor-pointer transition-colors"
                 >
                   <span className="truncate max-w-[150px]">{diff.title}</span>
-                  <span className="font-mono text-[10.5px] text-emerald-700">+{diff.linesAdded}</span>
+                  <span className="font-mono text-[10.5px] text-emerald-700">
+                    +{diff.linesAdded}
+                  </span>
                 </button>
               ))}
               {onOpenReviewPane && (
@@ -118,7 +120,9 @@ export const ExecutionTraceSummary: React.FC<ExecutionTraceSummaryProps> = ({
                   title={tool.summary}
                 >
                   <span className="font-mono text-neutral-800">{tool.name}</span>
-                  {tool.durationLabel && <span className="text-neutral-400">{tool.durationLabel}</span>}
+                  {tool.durationLabel && (
+                    <span className="text-neutral-400">{tool.durationLabel}</span>
+                  )}
                 </span>
               ))}
             </div>

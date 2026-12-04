@@ -15,7 +15,10 @@ export function ContextCompactionControls(props: ContextCompactionControlsProps)
   if (props.temporary || props.compacting || !props.nearLimit || !props.canCompact) return null;
 
   return (
-    <div data-testid="context-compaction-controls" className="mx-auto mb-2 flex min-h-8 w-full items-center gap-2 px-2 py-1 text-sm text-neutral-600">
+    <div
+      data-testid="context-compaction-controls"
+      className="mx-auto mb-2 flex min-h-8 w-full items-center gap-2 px-2 py-1 text-sm text-neutral-600"
+    >
       <span role="status" aria-live="polite" className="flex min-w-0 items-center gap-2">
         <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-neutral-600" />
         <span>Context is getting close to its limit</span>

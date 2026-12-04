@@ -494,10 +494,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   React.useEffect(() => {
     const scrollContainer = scrollContainerRef.current;
     if (!scrollContainer) return;
-    const nextFollow = rearmFollowForNewUserTurn(
-      followLatestRef.current,
-      latestUserMessageId
-    );
+    const nextFollow = rearmFollowForNewUserTurn(followLatestRef.current, latestUserMessageId);
     if (nextFollow !== followLatestRef.current) {
       followLatestRef.current = nextFollow;
       manualScrollAnchorRef.current = null;
@@ -549,10 +546,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     const scrollContainer = scrollContainerRef.current;
     const contentColumn = contentColumnRef.current;
     if (!scrollContainer || !contentColumn) return;
-    followLatestRef.current = applyManualScrollFollow(
-      followLatestRef.current,
-      scrollContainer
-    );
+    followLatestRef.current = applyManualScrollFollow(followLatestRef.current, scrollContainer);
     const isFollowing = followLatestRef.current.shouldFollow;
     manualScrollAnchorRef.current = isFollowing
       ? null
@@ -691,9 +685,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     .find((item) => item.role === "assistant")?.model
                 : undefined;
               const nextAssistantModel = !prevIsUser
-                ? messages
-                    .slice(messageIndex + 1)
-                    .find((item) => item.role === "assistant")?.model
+                ? messages.slice(messageIndex + 1).find((item) => item.role === "assistant")?.model
                 : undefined;
               const showModelSwitchDivider =
                 Boolean(previousAssistantModel) &&
@@ -720,7 +712,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   )}
                   {showModelSwitchDivider && nextModelDisplayName && (
                     <TimelineSeparator
-                      icon={<Cpu size={13} strokeWidth={1.75} className="shrink-0 text-[#808080]" aria-hidden="true" />}
+                      icon={
+                        <Cpu
+                          size={13}
+                          strokeWidth={1.75}
+                          className="shrink-0 text-[#808080]"
+                          aria-hidden="true"
+                        />
+                      }
                       label={`Switched to ${nextModelDisplayName}`}
                       testId="chat-turn-model-divider"
                     />
@@ -728,9 +727,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                   <div
                     data-message-id={message.id}
                     data-message-role={message.role}
-                    data-navigation-highlight={
-                      isNavigationHighlight ? "true" : undefined
-                    }
+                    data-navigation-highlight={isNavigationHighlight ? "true" : undefined}
                     data-find-match={isFindMatch ? "true" : undefined}
                     data-find-active={isActiveFind ? "true" : undefined}
                     className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${prevIsUser ? "-mt-3" : ""} ${highlightClass}`}
@@ -864,8 +861,13 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                           </span>
                                         )}
                                         <div className="flex items-start gap-2">
-                                          <span className="mt-0.5 h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400" aria-hidden="true" />
-                                          <span className="line-clamp-3 whitespace-pre-wrap">{quote.text}</span>
+                                          <span
+                                            className="mt-0.5 h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400"
+                                            aria-hidden="true"
+                                          />
+                                          <span className="line-clamp-3 whitespace-pre-wrap">
+                                            {quote.text}
+                                          </span>
                                         </div>
                                         {quote.note && (
                                           <p className="text-[11px] font-medium text-neutral-800">
@@ -1016,7 +1018,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               Boolean(message.model) &&
               previousAssistantModel !== message.model;
             const modelDisplayName = message.model ? getModelMeta(message.model).name : undefined;
-            const showFooterModelName = Boolean(modelDisplayName) && visibleModelIds.has(message.id);
+            const showFooterModelName =
+              Boolean(modelDisplayName) && visibleModelIds.has(message.id);
             const isLatestAssistant = message.id === lastAssistantMessageId;
             const keepFooterVisible =
               isLatestAssistant ||
@@ -1034,7 +1037,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                 )}
                 {showModelSwitchDivider && modelDisplayName && (
                   <TimelineSeparator
-                    icon={<Cpu size={13} strokeWidth={1.75} className="shrink-0 text-[#808080]" aria-hidden="true" />}
+                    icon={
+                      <Cpu
+                        size={13}
+                        strokeWidth={1.75}
+                        className="shrink-0 text-[#808080]"
+                        aria-hidden="true"
+                      />
+                    }
                     label={`Switched to ${modelDisplayName}`}
                     testId="chat-turn-model-divider"
                   />
@@ -1042,9 +1052,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                 <div
                   data-message-id={message.id}
                   data-message-role={message.role}
-                  data-navigation-highlight={
-                    isNavigationHighlight ? "true" : undefined
-                  }
+                  data-navigation-highlight={isNavigationHighlight ? "true" : undefined}
                   data-find-match={isFindMatch ? "true" : undefined}
                   data-find-active={isActiveFind ? "true" : undefined}
                   className={`scroll-mt-16 group/assistant flex items-start w-full max-w-full ${highlightClass}`}
@@ -1328,7 +1336,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           {copiedId === message.id ? (
                             <Check size={13} className="text-neutral-900" strokeWidth={2} />
                           ) : copyFailedId === message.id ? (
-                            <CircleAlert size={13} className="text-neutral-900" strokeWidth={1.75} />
+                            <CircleAlert
+                              size={13}
+                              className="text-neutral-900"
+                              strokeWidth={1.75}
+                            />
                           ) : (
                             <Copy size={13} strokeWidth={1.75} />
                           )}
@@ -1349,7 +1361,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                       ) : null}
                       {(() => {
                         const versionMeta = getMessageVersionMeta(message);
-                        if (!versionMeta.hasMultiple || Boolean(message.isStreaming) || !onSelectResponseVersion) {
+                        if (
+                          !versionMeta.hasMultiple ||
+                          Boolean(message.isStreaming) ||
+                          !onSelectResponseVersion
+                        ) {
                           return null;
                         }
                         return (
@@ -1483,7 +1499,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                 )}
                                 {onMessageFeedback && (
                                   <>
-                                    {((message.canSaveArtifact !== false && Boolean(onSaveArtifact)) ||
+                                    {((message.canSaveArtifact !== false &&
+                                      Boolean(onSaveArtifact)) ||
                                       Boolean(onForkFromMessage)) && (
                                       <div className="my-1 border-t border-neutral-100" />
                                     )}
@@ -1561,7 +1578,9 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               prev === message.id ? null : message.id
                             );
                           }}
-                          aria-expanded={onOpenSourcesPane ? undefined : expandedSourcesId === message.id}
+                          aria-expanded={
+                            onOpenSourcesPane ? undefined : expandedSourcesId === message.id
+                          }
                           className="inline-flex h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 tabular-nums"
                         >
                           <span>Sources ({message.sources.length})</span>
@@ -1573,14 +1592,15 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                           <span aria-hidden="true">·</span>
                         )}
                         {thinkingDuration && <span>{thinkingDuration}</span>}
-                        {typeof message.tokensPerSecond === "number" && message.tokensPerSecond > 0 && (
-                          <>
-                            {(showFooterModelName || thinkingDuration) && (
-                              <span aria-hidden="true">·</span>
-                            )}
-                            <span>{message.tokensPerSecond} tok/s</span>
-                          </>
-                        )}
+                        {typeof message.tokensPerSecond === "number" &&
+                          message.tokensPerSecond > 0 && (
+                            <>
+                              {(showFooterModelName || thinkingDuration) && (
+                                <span aria-hidden="true">·</span>
+                              )}
+                              <span>{message.tokensPerSecond} tok/s</span>
+                            </>
+                          )}
                       </div>
                     </div>
                     {isStopped && (
@@ -1591,32 +1611,41 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         />
                       </div>
                     )}
-                    {expandedSourcesId === message.id && message.sources && message.sources.length > 0 && (
-                      <div
-                        className="mt-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5 text-xs text-neutral-700 space-y-1.5"
-                        aria-label="Turn sources"
-                      >
-                        {message.sources.map((src, idx) => (
-                          <div key={`${src.url ?? src.title}-${idx}`} className="flex flex-col gap-0.5">
-                            {src.url ? (
-                              <a
-                                href={src.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="font-medium text-neutral-900 underline decoration-neutral-300 hover:decoration-neutral-700 truncate"
-                              >
-                                {src.title}
-                              </a>
-                            ) : (
-                              <span className="font-medium text-neutral-900 truncate">{src.title}</span>
-                            )}
-                            {src.snippet && (
-                              <p className="text-[11px] text-neutral-500 line-clamp-2">{src.snippet}</p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    {expandedSourcesId === message.id &&
+                      message.sources &&
+                      message.sources.length > 0 && (
+                        <div
+                          className="mt-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5 text-xs text-neutral-700 space-y-1.5"
+                          aria-label="Turn sources"
+                        >
+                          {message.sources.map((src, idx) => (
+                            <div
+                              key={`${src.url ?? src.title}-${idx}`}
+                              className="flex flex-col gap-0.5"
+                            >
+                              {src.url ? (
+                                <a
+                                  href={src.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="font-medium text-neutral-900 underline decoration-neutral-300 hover:decoration-neutral-700 truncate"
+                                >
+                                  {src.title}
+                                </a>
+                              ) : (
+                                <span className="font-medium text-neutral-900 truncate">
+                                  {src.title}
+                                </span>
+                              )}
+                              {src.snippet && (
+                                <p className="text-[11px] text-neutral-500 line-clamp-2">
+                                  {src.snippet}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     {artifactSaveErrorId === message.id && (
                       <p className="text-xs text-neutral-900 font-medium" role="alert">
                         Could not save this response. Your chat is still here; retry when your

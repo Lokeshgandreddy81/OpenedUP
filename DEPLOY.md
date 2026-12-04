@@ -29,28 +29,28 @@ Set these in **Vercel Project Settings > Environment Variables** for the `Produc
 
 ### Required Production Variables
 
-| Variable Name | Purpose | Example Value | What Breaks If Missing / Insecure |
-|---|---|---|---|
-| `NODE_ENV` | Sets production runtime | `production` | If left unset or `development`, security assertions are bypassed. |
-| `DATABASE_URL` | Supabase Postgres Transaction Pooler connection URI | `postgresql://postgres.[project-ref]:[db-pw]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true` | **Fatal error on boot**. Backend cannot start or connect to persistent storage. Must use port `6543`. |
-| `BYOK_ENCRYPTION_KEY` | AES-256-GCM primary encryption key for user API keys | `(32-byte random base64 string)` | **Fatal error on boot**. If missing or invalid length, server halts. If lost, stored user credentials become permanently unrecoverable. |
-| `CRON_SECRET` | Secret token used by Vercel Cron to trigger background tasks | `(random 32+ character string)` | Vercel Cron jobs fail with `401 Unauthorized`. |
-| `SUPABASE_URL` | Supabase project API URL | `https://xyzproject.supabase.co` | User authentication token validation and storage uploads fail. |
-| `SUPABASE_ANON_KEY` | Supabase public/publishable API key | `eyJhbGciOi...` | Frontend authentication and client-side token acquisition fail. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase administrative service role key | `eyJhbGciOi...` | Pre-signed upload URLs and background storage cleanup fail. |
+| Variable Name               | Purpose                                                      | Example Value                                                                                                 | What Breaks If Missing / Insecure                                                                                                       |
+| --------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                  | Sets production runtime                                      | `production`                                                                                                  | If left unset or `development`, security assertions are bypassed.                                                                       |
+| `DATABASE_URL`              | Supabase Postgres Transaction Pooler connection URI          | `postgresql://postgres.[project-ref]:[db-pw]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true` | **Fatal error on boot**. Backend cannot start or connect to persistent storage. Must use port `6543`.                                   |
+| `BYOK_ENCRYPTION_KEY`       | AES-256-GCM primary encryption key for user API keys         | `(32-byte random base64 string)`                                                                              | **Fatal error on boot**. If missing or invalid length, server halts. If lost, stored user credentials become permanently unrecoverable. |
+| `CRON_SECRET`               | Secret token used by Vercel Cron to trigger background tasks | `(random 32+ character string)`                                                                               | Vercel Cron jobs fail with `401 Unauthorized`.                                                                                          |
+| `SUPABASE_URL`              | Supabase project API URL                                     | `https://xyzproject.supabase.co`                                                                              | User authentication token validation and storage uploads fail.                                                                          |
+| `SUPABASE_ANON_KEY`         | Supabase public/publishable API key                          | `eyJhbGciOi...`                                                                                               | Frontend authentication and client-side token acquisition fail.                                                                         |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase administrative service role key                     | `eyJhbGciOi...`                                                                                               | Pre-signed upload URLs and background storage cleanup fail.                                                                             |
 
 ### Recommended & Optional Production Variables
 
-| Variable Name | Purpose | Default | Example Value | Notes |
-|---|---|---|---|---|
-| `TRUST_PROXY` | Reverse proxy hop count for IP detection | `unset` | `1` | **Set to `1` on Vercel.** Informs Express to read client IP from `X-Forwarded-For`, preventing shared IP rate-limiting. |
-| `ALLOW_DEV_HEADER_AUTH` | Enables insecure `x-user-id` mocking | `false` | `false` | **Must never be true in production.** If set to `true` with `NODE_ENV=production`, process halts immediately on startup. |
-| `CHAT_RATE_LIMIT_PER_MINUTE` | Per-user rate limit on chat endpoints | `30` | `60` | Applied per container instance. |
-| `CHAT_MAX_CONCURRENT_STREAMS_PER_USER` | Max concurrent streaming responses per user | `3` | `3` | Caps parallel LLM streams opened by a single account on each instance. |
-| `USER_UPLOADS_PER_HOUR` | Max custom skill uploads per hour | `3` | `10` | Limits custom package uploads. |
-| `BYOK_FALLBACK_ENCRYPTION_KEYS` | Secondary decryption keys for zero-downtime rotation | `unset` | `key1,key2` | Required only during encryption key rotation cycles. |
-| `GEMINI_API_KEY` | Server-side Gemini key for document OCR fallback | `unset` | `AIzaSy...` | Server PDF text extraction fallback. User chats utilize user BYOK keys. |
-| `DATABASE_SSL_CA` | Custom CA certificate for Postgres SSL | `unset` | `-----BEGIN CERTIFICATE...` | Built-in Supabase Root CA is used automatically if unset. |
+| Variable Name                          | Purpose                                              | Default | Example Value               | Notes                                                                                                                    |
+| -------------------------------------- | ---------------------------------------------------- | ------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `TRUST_PROXY`                          | Reverse proxy hop count for IP detection             | `unset` | `1`                         | **Set to `1` on Vercel.** Informs Express to read client IP from `X-Forwarded-For`, preventing shared IP rate-limiting.  |
+| `ALLOW_DEV_HEADER_AUTH`                | Enables insecure `x-user-id` mocking                 | `false` | `false`                     | **Must never be true in production.** If set to `true` with `NODE_ENV=production`, process halts immediately on startup. |
+| `CHAT_RATE_LIMIT_PER_MINUTE`           | Per-user rate limit on chat endpoints                | `30`    | `60`                        | Applied per container instance.                                                                                          |
+| `CHAT_MAX_CONCURRENT_STREAMS_PER_USER` | Max concurrent streaming responses per user          | `3`     | `3`                         | Caps parallel LLM streams opened by a single account on each instance.                                                   |
+| `USER_UPLOADS_PER_HOUR`                | Max custom skill uploads per hour                    | `3`     | `10`                        | Limits custom package uploads.                                                                                           |
+| `BYOK_FALLBACK_ENCRYPTION_KEYS`        | Secondary decryption keys for zero-downtime rotation | `unset` | `key1,key2`                 | Required only during encryption key rotation cycles.                                                                     |
+| `GEMINI_API_KEY`                       | Server-side Gemini key for document OCR fallback     | `unset` | `AIzaSy...`                 | Server PDF text extraction fallback. User chats utilize user BYOK keys.                                                  |
+| `DATABASE_SSL_CA`                      | Custom CA certificate for Postgres SSL               | `unset` | `-----BEGIN CERTIFICATE...` | Built-in Supabase Root CA is used automatically if unset.                                                                |
 
 ---
 
@@ -88,6 +88,7 @@ Set these in **Vercel Project Settings > Environment Variables** for the `Produc
 ### 3.3 Storage Buckets
 
 Ensure the following private buckets exist in Supabase Storage (created automatically by database migrations):
+
 - `openedup-pdfs` (Private, 100MB limit)
 - `openedup-images` (Private, 10MB limit)
 - `openedup-skill-packages` (Private, 20MB limit)
@@ -147,10 +148,10 @@ When the application boots (`node dist/server.js`), the following checks occur:
 
 ### Health Check Endpoints
 
-| Endpoint | Auth Required | Success Response | Failure Response | Usage |
-|---|---|---|---|---|
-| `GET /health` (or `/healthz`) | **None** | `200 OK`<br>`{"status":"ok","database":"ok"}` | `503 Service Unavailable`<br>`{"status":"unhealthy","database":"error"}` | Vercel & container liveness probe. Executes `SELECT 1 AS ok` against `getDatabaseClient()`. |
-| `GET /readyz` | **None** | `200 OK`<br>`{"status":"ready",...}` | `503 Service Unavailable`<br>`{"status":"degraded",...}` | Readiness probe verifying database queries, encryption vault status, and Python tool environment. |
+| Endpoint                      | Auth Required | Success Response                              | Failure Response                                                         | Usage                                                                                             |
+| ----------------------------- | ------------- | --------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `GET /health` (or `/healthz`) | **None**      | `200 OK`<br>`{"status":"ok","database":"ok"}` | `503 Service Unavailable`<br>`{"status":"unhealthy","database":"error"}` | Vercel & container liveness probe. Executes `SELECT 1 AS ok` against `getDatabaseClient()`.       |
+| `GET /readyz`                 | **None**      | `200 OK`<br>`{"status":"ready",...}`          | `503 Service Unavailable`<br>`{"status":"degraded",...}`                 | Readiness probe verifying database queries, encryption vault status, and Python tool environment. |
 
 ---
 
@@ -159,6 +160,7 @@ When the application boots (`node dist/server.js`), the following checks occur:
 ### 6.1 Vercel Cron Limits & vercel.json
 
 In `vercel.json`:
+
 ```json
 {
   "crons": [
@@ -183,6 +185,7 @@ In `vercel.json`:
 If your workload requires tasks to execute every few minutes without upgrading to Vercel Pro, trigger the endpoint using an external runner:
 
 #### Exact Curl Command
+
 ```bash
 curl -X GET "https://www.tosara.in/api/cron/scheduled-tasks" \
   -H "Authorization: Bearer <YOUR_CRON_SECRET>" \
@@ -190,7 +193,9 @@ curl -X GET "https://www.tosara.in/api/cron/scheduled-tasks" \
 ```
 
 #### GitHub Actions Workflow Example (Document Only — Do Not Enable in Repo)
+
 Create `.github/workflows/external-cron.yml`:
+
 ```yaml
 name: External Task Cron Trigger
 on:
@@ -211,6 +216,7 @@ jobs:
 ```
 
 ### 6.3 Timeout Limits & User Experience
+
 - **Request Duration**: Container services run under Vercel Fluid Compute with standard function timeouts (300 seconds default on Hobby; up to 800 seconds on Pro). Top-level `"functions"` maxDuration does not apply to container images because routes are delegated via `"destination": { "service": "backend" }`.
 - **User Experience on Exceeded Timeout**:
   - If an AI generation stream exceeds the gateway limit, the edge proxy terminates the HTTP connection with `504 Gateway Timeout`.
@@ -251,6 +257,7 @@ dbs:
 ```
 
 ### Entrypoint Script
+
 ```bash
 #!/bin/sh
 set -e
@@ -262,6 +269,7 @@ exec node dist/server.js
 ```
 
 ### Disaster Recovery Restore Command
+
 ```bash
 litestream restore -config /etc/litestream.yml -o /var/data/journal/chat.sqlite https://journal-sqlite-backups.s3.amazonaws.com/db
 ```
@@ -273,4 +281,3 @@ litestream restore -config /etc/litestream.yml -o /var/data/journal/chat.sqlite 
 - [Autonomous Multi-Agent Guidelines (AGENTS.md)](AGENTS.md)
 - [Executive Orchestrator Operating Charter (ORCHESTRATOR.md)](ORCHESTRATOR.md)
 - [Repository Overview & Setup (README.md)](README.md)
-

@@ -292,7 +292,10 @@ export function normalizeVisualFences(content: string): string {
       );
     if (compactHeaderMermaid) {
       const combined = `${compactHeaderMermaid[2] ?? ""}${compactHeaderMermaid[3] ?? ""}`.trim();
-      if (!(compactHeaderMermaid[2]?.toLowerCase() === "timeline" && /^[\s]*[{[]/.test(compactHeaderMermaid[3] ?? ""))) {
+      if (!(
+        compactHeaderMermaid[2]?.toLowerCase() === "timeline" &&
+        /^[\s]*[{[]/.test(compactHeaderMermaid[3] ?? "")
+      )) {
         const body = splitCompactMermaidStatements(combined);
         const outTicks = "`".repeat(Math.max(3, longestBacktickRun(body) + 1));
         output.push(`${outTicks}mermaid`);
@@ -766,7 +769,10 @@ export function classifyVisualFence(
 
   if (MERMAID_HEADER_LANG_RE.test(normLang)) {
     const trimmedCode = code.trim();
-    if (!(normLang === "timeline" && (trimmedCode.startsWith("{") || trimmedCode.startsWith("[")))) {
+    if (!(
+      normLang === "timeline" &&
+      (trimmedCode.startsWith("{") || trimmedCode.startsWith("["))
+    )) {
       return {
         kind: "mermaid",
         chart: resolveMermaidChartFromHeaderLang(trimmedLang, code),
@@ -856,7 +862,11 @@ export function classifyVisualFence(
     }
   }
 
-  if (normLang === "" && !isTruncated && (code.trim().startsWith("{") || code.trim().startsWith("["))) {
+  if (
+    normLang === "" &&
+    !isTruncated &&
+    (code.trim().startsWith("{") || code.trim().startsWith("["))
+  ) {
     const parsed = tryParseJsonLoose(code);
     if (isResolvedVisualJsonForUntagged(parsed)) {
       return { kind: "intelligent-ui", payload: parsed, isTruncated: false };
@@ -973,7 +983,9 @@ export function validateVisualResponse(
         );
       }
       if (lang === "" && fence.isClosed) {
-        return classifyVisualFence(fence.language, fence.body, fence.isClosed).kind === "intelligent-ui";
+        return (
+          classifyVisualFence(fence.language, fence.body, fence.isClosed).kind === "intelligent-ui"
+        );
       }
       return false;
     })();

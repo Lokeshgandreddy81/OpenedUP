@@ -44,12 +44,8 @@ export async function updatePassword(password: string): Promise<void> {
 }
 
 export async function getSupabaseAccessToken(): Promise<string | null> {
-  const isMockAuthEnabled =
-    import.meta.env.DEV && import.meta.env.VITE_E2E_MOCK_AUTH === "true";
-  if (
-    isMockAuthEnabled &&
-    window.localStorage.getItem("sara-e2e-signed-out") !== "true"
-  ) {
+  const isMockAuthEnabled = import.meta.env.DEV && import.meta.env.VITE_E2E_MOCK_AUTH === "true";
+  if (isMockAuthEnabled && window.localStorage.getItem("sara-e2e-signed-out") !== "true") {
     return "e2e-mock-access-token";
   }
   if (!supabase) return null;

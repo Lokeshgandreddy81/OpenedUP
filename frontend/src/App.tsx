@@ -91,7 +91,7 @@ const AuthCallbackPage = lazyWithRetry(() =>
   }))
 );
 const ResetPasswordPage = lazyWithRetry(() =>
-  import("./features/auth/pages/ResetPasswordPage").then(({ ResetPasswordPage }) => ({
+  import("./features/auth").then(({ ResetPasswordPage }) => ({
     default: ResetPasswordPage,
   }))
 );

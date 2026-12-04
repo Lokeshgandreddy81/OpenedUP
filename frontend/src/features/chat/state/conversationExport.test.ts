@@ -9,12 +9,21 @@ import {
 } from "./conversationExport";
 
 test("buildExportFilename slugifies titles, handles special chars, caps length, and falls back", () => {
-  assert.equal(buildExportFilename("Living Room Marble Spec", "markdown"), "living-room-marble-spec.md");
-  assert.equal(buildExportFilename("Q4 Budget / Floorplan #2!", "json"), "q4-budget-floorplan-2.json");
+  assert.equal(
+    buildExportFilename("Living Room Marble Spec", "markdown"),
+    "living-room-marble-spec.md"
+  );
+  assert.equal(
+    buildExportFilename("Q4 Budget / Floorplan #2!", "json"),
+    "q4-budget-floorplan-2.json"
+  );
   assert.equal(buildExportFilename("   ---///   ", "markdown"), "conversation.md");
   assert.equal(buildExportFilename("", "json"), "conversation.json");
 
-  const longFilename = buildExportFilename("a".repeat(59) + " extra words beyond limit", "markdown");
+  const longFilename = buildExportFilename(
+    "a".repeat(59) + " extra words beyond limit",
+    "markdown"
+  );
   assert.equal(longFilename, `${"a".repeat(59)}.md`);
   assert.equal(longFilename.replace(/\.md$/, "").length <= 60, true);
 
@@ -115,7 +124,10 @@ test("formatConversationAsMarkdown renders title, metadata, checkpoint, turns, a
   assert.match(markdown, /- \[x\] Verify wall dimensions/);
   assert.match(markdown, /- \[ \] Price travertine slabs/);
   assert.match(markdown, /- \[ \] Finalize schedule/);
-  assert.match(markdown, /- \*\*Layout Analyst\*\* \(completed\): Check island clearance and circulation/);
+  assert.match(
+    markdown,
+    /- \*\*Layout Analyst\*\* \(completed\): Check island clearance and circulation/
+  );
   assert.match(markdown, /- \*\*Cost Estimator\*\* \(running\): Estimate stone and millwork cost/);
   assert.match(markdown, /Here is the breakdown with specialist checks\./);
 

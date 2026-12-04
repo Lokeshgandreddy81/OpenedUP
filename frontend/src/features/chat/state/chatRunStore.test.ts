@@ -194,10 +194,7 @@ test("follow-ups are FIFO, capped at three, and carried through draft promotion 
   assert.equal(store.settleRun("conversation-queued"), true);
   assert.equal(store.takeNextCompletedMessage("draft:queued")?.id, "one");
 
-  assert.equal(
-    store.startRun({ runKey: "conversation-queued", ownerUserId: "user-a" }).ok,
-    true
-  );
+  assert.equal(store.startRun({ runKey: "conversation-queued", ownerUserId: "user-a" }).ok, true);
   assert.deepEqual(
     store.getRun("conversation-queued")?.queuedMessages.map((message) => message.id),
     ["two", "three"]

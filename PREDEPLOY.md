@@ -15,29 +15,29 @@ Configure these environment variables in the **Vercel Project Settings > Environ
 
 Set these for the `Production` (and optionally `Preview`) environment, scoped to the backend service:
 
-| Variable Name | Where to Set | Purpose & Configuration Instructions |
-|---|---|---|
-| `NODE_ENV` | Vercel Project Settings > Environment Variables | Set to `production`. Activates strict startup security assertions, disables development header mocking, and enforces HTTPS-only policies. |
-| `DATABASE_URL` | Vercel Project Settings > Environment Variables | Supabase PostgreSQL Transaction Pooler connection URI. Must use port `6543` with `?pgbouncer=true` (e.g. `postgresql://postgres.[project-ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true`). Do NOT use session port 5432. |
-| `BYOK_ENCRYPTION_KEY` | Vercel Project Settings > Environment Variables | AES-256-GCM primary master encryption key for user API keys. Generate via `openssl rand -base64 32`. Must be exactly 32 bytes when base64-decoded. If lost, encrypted user credentials cannot be recovered. |
-| `CRON_SECRET` | Vercel Project Settings > Environment Variables | High-entropy random secret (32+ characters) used by Vercel Cron to authenticate periodic endpoints (`/api/cron/*`). Generate via `openssl rand -hex 32`. |
-| `TRUST_PROXY` | Vercel Project Settings > Environment Variables | Set to `1`. Informs Express that the application runs behind one reverse proxy (Vercel edge gateway) so client IP addresses are accurately parsed from `X-Forwarded-For`. |
-| `SUPABASE_URL` | Vercel Project Settings > Environment Variables | Supabase project API base URL (format: `https://[project-ref].supabase.co`). Used by the backend to verify Supabase JWTs and communicate with storage. |
-| `SUPABASE_PUBLISHABLE_KEY` (or `SUPABASE_ANON_KEY`) | Vercel Project Settings > Environment Variables | Public Supabase anonymous client key. Used by backend token verification services to validate auth headers. |
-| `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) | Vercel Project Settings > Environment Variables | Administrative service role key for Supabase. Used by the backend to generate pre-signed upload URLs and execute storage cleanup tasks. Keep strictly secret. |
-| `ALLOW_DEV_HEADER_AUTH` | Vercel Project Settings > Environment Variables | Must be unset or set to `false`. If set to `true` when `NODE_ENV=production`, the application refuses to boot. |
-| `PORT` | Vercel Project Settings > Environment Variables | Port for container HTTP listener (defaults to `3000` or port assigned by Vercel). |
-| `CHAT_RATE_LIMIT_PER_MINUTE` | Vercel Project Settings > Environment Variables (Optional) | Integer (e.g. `30` or `60`). Per-instance chat request ceiling. Defaults to 30 if unset. |
-| `CHAT_MAX_CONCURRENT_STREAMS_PER_USER` | Vercel Project Settings > Environment Variables (Optional) | Integer (e.g. `3`). Per-instance concurrent streaming ceiling per user. Defaults to 3 if unset. |
+| Variable Name                                          | Where to Set                                               | Purpose & Configuration Instructions                                                                                                                                                                                                                      |
+| ------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                             | Vercel Project Settings > Environment Variables            | Set to `production`. Activates strict startup security assertions, disables development header mocking, and enforces HTTPS-only policies.                                                                                                                 |
+| `DATABASE_URL`                                         | Vercel Project Settings > Environment Variables            | Supabase PostgreSQL Transaction Pooler connection URI. Must use port `6543` with `?pgbouncer=true` (e.g. `postgresql://postgres.[project-ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true`). Do NOT use session port 5432. |
+| `BYOK_ENCRYPTION_KEY`                                  | Vercel Project Settings > Environment Variables            | AES-256-GCM primary master encryption key for user API keys. Generate via `openssl rand -base64 32`. Must be exactly 32 bytes when base64-decoded. If lost, encrypted user credentials cannot be recovered.                                               |
+| `CRON_SECRET`                                          | Vercel Project Settings > Environment Variables            | High-entropy random secret (32+ characters) used by Vercel Cron to authenticate periodic endpoints (`/api/cron/*`). Generate via `openssl rand -hex 32`.                                                                                                  |
+| `TRUST_PROXY`                                          | Vercel Project Settings > Environment Variables            | Set to `1`. Informs Express that the application runs behind one reverse proxy (Vercel edge gateway) so client IP addresses are accurately parsed from `X-Forwarded-For`.                                                                                 |
+| `SUPABASE_URL`                                         | Vercel Project Settings > Environment Variables            | Supabase project API base URL (format: `https://[project-ref].supabase.co`). Used by the backend to verify Supabase JWTs and communicate with storage.                                                                                                    |
+| `SUPABASE_PUBLISHABLE_KEY` (or `SUPABASE_ANON_KEY`)    | Vercel Project Settings > Environment Variables            | Public Supabase anonymous client key. Used by backend token verification services to validate auth headers.                                                                                                                                               |
+| `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) | Vercel Project Settings > Environment Variables            | Administrative service role key for Supabase. Used by the backend to generate pre-signed upload URLs and execute storage cleanup tasks. Keep strictly secret.                                                                                             |
+| `ALLOW_DEV_HEADER_AUTH`                                | Vercel Project Settings > Environment Variables            | Must be unset or set to `false`. If set to `true` when `NODE_ENV=production`, the application refuses to boot.                                                                                                                                            |
+| `PORT`                                                 | Vercel Project Settings > Environment Variables            | Port for container HTTP listener (defaults to `3000` or port assigned by Vercel).                                                                                                                                                                         |
+| `CHAT_RATE_LIMIT_PER_MINUTE`                           | Vercel Project Settings > Environment Variables (Optional) | Integer (e.g. `30` or `60`). Per-instance chat request ceiling. Defaults to 30 if unset.                                                                                                                                                                  |
+| `CHAT_MAX_CONCURRENT_STREAMS_PER_USER`                 | Vercel Project Settings > Environment Variables (Optional) | Integer (e.g. `3`). Per-instance concurrent streaming ceiling per user. Defaults to 3 if unset.                                                                                                                                                           |
 
 ### 1.2 Frontend Build Variables (`VITE_*`)
 
 Vite bakes variables prefixed with `VITE_` into static JavaScript bundles during `npm run build`. Set these for `Production` and `Preview`:
 
-| Variable Name | Where to Set | Purpose & Configuration Instructions |
-|---|---|---|
-| `VITE_SUPABASE_URL` | Vercel Project Settings > Environment Variables (Frontend) | The public Supabase project URL (`https://[project-ref].supabase.co`). Used by the browser for OAuth sign-in and direct storage uploads. |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Vercel Project Settings > Environment Variables (Frontend) | The public/anon publishable key for your Supabase project. Safe to expose in frontend client code. |
+| Variable Name                   | Where to Set                                               | Purpose & Configuration Instructions                                                                                                     |
+| ------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | Vercel Project Settings > Environment Variables (Frontend) | The public Supabase project URL (`https://[project-ref].supabase.co`). Used by the browser for OAuth sign-in and direct storage uploads. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Vercel Project Settings > Environment Variables (Frontend) | The public/anon publishable key for your Supabase project. Safe to expose in frontend client code.                                       |
 
 ---
 
@@ -69,20 +69,26 @@ Before pushing to the production branch or promoting a deployment:
 ## 3. Vercel Build & Runtime Logs Verification
 
 ### 3.1 Build Logs
+
 In Vercel Dashboard > Deployments > select deployment > **Building**:
+
 - Verify Docker build succeeds through Stage 1 (`builder`) and Stage 2 (`runner`).
 - Verify `npm run --workspace=@charan-interiors/contracts build` succeeds.
 - Verify `vite build` creates static frontend assets in `frontend/dist/`.
 - Ensure no dependency build warnings or missing binary errors appear.
 
 ### 3.2 Runtime Logs
+
 In Vercel Dashboard > Deployments > select deployment > **Logs**:
+
 - Check for startup line: `Backend API server running on http://0.0.0.0:3000`.
 - Verify there are NO fatal startup assertion errors (`assertProductionConfig`).
 - Verify that `WARN: CRON_SECRET environment variable is unset` does **not** appear once `CRON_SECRET` is configured.
 
 ### 3.3 Cron Logs
+
 In Vercel Dashboard > Project > **Cron Jobs**:
+
 - Verify both declared crons are registered:
   - `/api/cron/scheduled-tasks`
   - `/api/cron/upload-cleanup`
@@ -135,6 +141,7 @@ Use these paths to inspect production configuration without exposing secret valu
 If unexpected errors occur after production deployment:
 
 ### Option 1: Instant Rollback via Vercel Dashboard (Fastest, zero downtime)
+
 1. Go to **Vercel Dashboard > Deployments**.
 2. Locate the previous known-good deployment.
 3. Click the **three dots (...)** menu on that deployment.
@@ -142,15 +149,19 @@ If unexpected errors occur after production deployment:
 5. Traffic immediately routes to the previous deployment artifact within seconds.
 
 ### Option 2: Instant Rollback via Vercel CLI
+
 ```bash
 # Roll back production traffic to the previous deployment
 vercel rollback
 ```
+
 Or specify the target deployment URL directly:
+
 ```bash
 vercel rollback https://journal-[hash].vercel.app
 ```
 
 ### Database Rollback Safety
+
 - The migration `20261102160000_revoke_anon_access.sql` only affects PostgREST roles (`anon`, `authenticated`). The backend service connects as `postgres` (service role) and is unaffected.
 - No application tables or columns are dropped in this release, ensuring backwards compatibility if a rollback is triggered.

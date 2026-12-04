@@ -108,8 +108,14 @@ test("buildSlashCommands respects capability flags and exposes disabled state on
     })
   );
 
-  assert.equal(commands.some((cmd) => cmd.id === "temp"), false);
-  assert.equal(commands.some((cmd) => cmd.id === "benchmarks"), false);
+  assert.equal(
+    commands.some((cmd) => cmd.id === "temp"),
+    false
+  );
+  assert.equal(
+    commands.some((cmd) => cmd.id === "benchmarks"),
+    false
+  );
 
   const compact = commands.find((cmd) => cmd.id === "compact");
   assert.ok(compact);
@@ -123,10 +129,16 @@ test("buildSlashCommands respects capability flags and exposes disabled state on
 
 test("buildSlashCommands includes /export only when hasExport is true", () => {
   const omittedByDefault = buildSlashCommands(makeSlashOptions());
-  assert.equal(omittedByDefault.some((cmd) => cmd.id === "export"), false);
+  assert.equal(
+    omittedByDefault.some((cmd) => cmd.id === "export"),
+    false
+  );
 
   const omittedExplicitly = buildSlashCommands(makeSlashOptions({ hasExport: false }));
-  assert.equal(omittedExplicitly.some((cmd) => cmd.id === "export"), false);
+  assert.equal(
+    omittedExplicitly.some((cmd) => cmd.id === "export"),
+    false
+  );
 
   const included = buildSlashCommands(makeSlashOptions({ hasExport: true }));
   const exportCmd = included.find((cmd) => cmd.id === "export");
@@ -137,10 +149,16 @@ test("buildSlashCommands includes /export only when hasExport is true", () => {
 
 test("buildSlashCommands includes /find only when hasFind is true", () => {
   const omittedByDefault = buildSlashCommands(makeSlashOptions());
-  assert.equal(omittedByDefault.some((cmd) => cmd.id === "find"), false);
+  assert.equal(
+    omittedByDefault.some((cmd) => cmd.id === "find"),
+    false
+  );
 
   const omittedExplicitly = buildSlashCommands(makeSlashOptions({ hasFind: false }));
-  assert.equal(omittedExplicitly.some((cmd) => cmd.id === "find"), false);
+  assert.equal(
+    omittedExplicitly.some((cmd) => cmd.id === "find"),
+    false
+  );
 
   const included = buildSlashCommands(makeSlashOptions({ hasFind: true }));
   const findCmd = included.find((cmd) => cmd.id === "find");
@@ -153,10 +171,18 @@ test("buildSlashCommands includes /find only when hasFind is true", () => {
 
 test("buildSlashCommands includes /instructions only when hasOpenCustomInstructions is true", () => {
   const omittedByDefault = buildSlashCommands(makeSlashOptions());
-  assert.equal(omittedByDefault.some((cmd) => cmd.id === "instructions"), false);
+  assert.equal(
+    omittedByDefault.some((cmd) => cmd.id === "instructions"),
+    false
+  );
 
-  const omittedExplicitly = buildSlashCommands(makeSlashOptions({ hasOpenCustomInstructions: false }));
-  assert.equal(omittedExplicitly.some((cmd) => cmd.id === "instructions"), false);
+  const omittedExplicitly = buildSlashCommands(
+    makeSlashOptions({ hasOpenCustomInstructions: false })
+  );
+  assert.equal(
+    omittedExplicitly.some((cmd) => cmd.id === "instructions"),
+    false
+  );
 
   const included = buildSlashCommands(makeSlashOptions({ hasOpenCustomInstructions: true }));
   const instructionsCmd = included.find((cmd) => cmd.id === "instructions");
@@ -290,9 +316,7 @@ test("buildMentionItems and filterMentionItems aggregate sources, rank exact/pre
           delayDays: 0,
         },
       ],
-      files: [
-        { id: "pf1", name: "spec.md", size: 10, content: "# Spec" },
-      ],
+      files: [{ id: "pf1", name: "spec.md", size: 10, content: "# Spec" }],
     },
   ];
   const artifacts: ArtifactItem[] = [
@@ -436,7 +460,10 @@ test("buildArtifactContextAttachment formats metadata, selects extension, and tr
   assert.equal(attachment.type, "text/plain");
   assert.ok(attachment.content);
   assert.equal(attachment.size, attachment.content.length);
-  assert.match(attachment.content, /^Title: API Client Helper\nCategory: Code\nLanguage: typescript/);
+  assert.match(
+    attachment.content,
+    /^Title: API Client Helper\nCategory: Code\nLanguage: typescript/
+  );
   assert.match(attachment.content, /export const ping/);
 
   const hugeArtifact: ArtifactItem = {
@@ -471,9 +498,7 @@ test("buildSlashCommands exposes /plan and /schedule workflow shortcuts when ena
     false
   );
 
-  const withWorkflows = buildSlashCommands(
-    makeSlashOptions({ hasPlan: true, hasSchedule: true })
-  );
+  const withWorkflows = buildSlashCommands(makeSlashOptions({ hasPlan: true, hasSchedule: true }));
   const planCmd = withWorkflows.find((cmd) => cmd.id === "plan");
   const scheduleCmd = withWorkflows.find((cmd) => cmd.id === "schedule");
   assert.ok(planCmd);

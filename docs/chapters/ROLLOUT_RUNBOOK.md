@@ -22,6 +22,7 @@ The deployment is controlled by six environment variables:
 ## Mandatory Pre-Rollout Release Gate (Playbook Phase 9)
 
 Do **NOT** set `CHAPTER_ENGINE_V2_ENABLED=true` or advance beyond shadow mode for production users until ALL items below pass on the locked real test split (`gold/test/`):
+
 1. `gold/test/` contains $\ge 300$ blind-labeled real documents and `eval/FROZEN.sha256` passes.
 2. Silent-wrong rate $\le 1\%$ with 95% confidence interval reported.
 3. No stratum silent-wrong rate $> 2\times$ overall silent-wrong rate.
@@ -31,6 +32,7 @@ Do **NOT** set `CHAPTER_ENGINE_V2_ENABLED=true` or advance beyond shadow mode fo
 7. PDF Parser License and Local OCR Engine: RESOLVED in `engine-5a-9-permissive`. V2 engine runtime uses `pypdfium2` (Apache-2.0 / BSD-3-Clause) with 0 fitz imports; local scanned-PDF adapter uses `RapidOCR` (`rapidocr-onnxruntime`, Apache-2.0) opt-in via `CHAPTER_ENGINE_OCR_ENABLED=true`. `PyMuPDF` remains in `python/requirements.txt` strictly for legacy fallback `python/src/pdf_chapter_extractor.py` until 100% v2 cutover.
 
 ### Test-Set Discipline (Phase 9 Step 6 Invariant)
+
 > [!IMPORTANT]
 > **Strict Anti-Contamination Mandate:** If any code changes after viewing test failures, those documents **must immediately move to `dev`** and **fresh test documents are required**. Evaluating on the final locked test split is permitted only once as a final release check.
 
@@ -58,6 +60,7 @@ Do **NOT** set `CHAPTER_ENGINE_V2_ENABLED=true` or advance beyond shadow mode fo
 ## Production Telemetry & Alert Response Procedure
 
 ### 1. Silent-Wrong Alert: `ALERT chapter_silent_wrong_threshold_exceeded`
+
 - **Condition**: User corrections to `auto_accepted` extractions exceed 1.0% ($n \ge 50$ samples).
 - **Procedure**:
   1. Immediately trigger the Instant Rollback Procedure below.
@@ -65,10 +68,12 @@ Do **NOT** set `CHAPTER_ENGINE_V2_ENABLED=true` or advance beyond shadow mode fo
   3. Analyze why reconciliation failed to assign `needs_review` to those documents.
 
 ### 2. Latency Alert: `p95 > 10.0s`
+
 - **Condition**: Extraction latency p95 exceeds 10 seconds for born-digital PDFs ($\le 300$ pages).
 - **Procedure**: Inspect subprocess semaphore queuing depth and check for unindexed PDF rendering or sequence matching bottlenecks.
 
 ### 3. Failure Alert: `status == "failed" > 2.0%`
+
 - **Condition**: Over a 1-hour window, extraction failures exceed 2.0%.
 - **Procedure**: Check container memory limits, corrupted PDF ingress, or missing Python environment packages.
 

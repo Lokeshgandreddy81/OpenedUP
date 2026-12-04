@@ -15,9 +15,9 @@ export interface CodeReviewBestPracticeRoadmapPageProps {
   onSelectRoadmap?: (roadmapId: string) => void;
 }
 
-export const CodeReviewBestPracticeRoadmapPage: React.FC<
-  CodeReviewBestPracticeRoadmapPageProps
-> = (props) => (
+export const CodeReviewBestPracticeRoadmapPage: React.FC<CodeReviewBestPracticeRoadmapPageProps> = (
+  props
+) => (
   <BestPracticeRoadmapPage
     roadmapId="best-practice-code-review"
     title="Code Review Best Practices"

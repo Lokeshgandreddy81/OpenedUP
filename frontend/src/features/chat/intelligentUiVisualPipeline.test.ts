@@ -1891,9 +1891,8 @@ test("AssistantResponse and ArtifactContentView render flowchart aliases, tilde 
   });
   const { AssistantResponse } = await import("./components/AssistantResponse.js");
   const { ArtifactContentView } = await import("../artifacts/components/ArtifactContentView.js");
-  const { getArtifactFileInfo, isRenderableMarkup } = await import(
-    "../artifacts/utils/artifactFormats.js"
-  );
+  const { getArtifactFileInfo, isRenderableMarkup } =
+    await import("../artifacts/utils/artifactFormats.js");
 
   // 1. Flowchart alias fence (```flowchart LR without explicit ```mermaid)
   const flowchartFenceMarkup = renderToStaticMarkup(
@@ -1989,9 +1988,8 @@ test("AssistantResponse and ArtifactContentView render flowchart aliases, tilde 
 });
 
 test("extractFlowchartNodes and validateRenderedMermaidSvg handle apostrophes, comparisons, nested parens, v11 props, and grouped multi-text labels", async () => {
-  const { extractFlowchartNodes, validateRenderedMermaidSvg } = await import(
-    "./components/intelligent-ui/mermaidTheme"
-  );
+  const { extractFlowchartNodes, validateRenderedMermaidSvg } =
+    await import("./components/intelligent-ui/mermaidTheme");
 
   const trickyFlow = `flowchart LR
   A[User's Request] --> B[Parse (JSON) Payload]

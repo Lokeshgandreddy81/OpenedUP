@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, List } from "lucide-react";
 import type { RoadmapProgressMap, RoadmapTreeSection } from "../services/roadmapProgressStore";
-import { buildRoadmapStageOutline, type RoadmapOutlineEntry } from "../services/roadmapStageOutline";
+import {
+  buildRoadmapStageOutline,
+  type RoadmapOutlineEntry,
+} from "../services/roadmapStageOutline";
 
 export function useRoadmapOutline(
   sections: readonly RoadmapTreeSection[],
@@ -12,9 +15,9 @@ export function useRoadmapOutline(
 
 export function scrollToRoadmapAnchor(anchorId: string): void {
   if (typeof document === "undefined") return;
-  const target = Array.from(document.querySelectorAll<HTMLElement>("[data-roadmap-anchor-id]")).find(
-    (element) => element.dataset.roadmapAnchorId === anchorId
-  );
+  const target = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-roadmap-anchor-id]")
+  ).find((element) => element.dataset.roadmapAnchorId === anchorId);
   target?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -64,9 +67,7 @@ export const RoadmapStageJumpControl: React.FC<RoadmapStageJumpControlProps> = (
       >
         <List size={13} aria-hidden="true" className="text-[#5c5c5c]" />
         <span className="hidden sm:inline">Sections</span>
-        <span className="text-[11px] font-[440] text-[#5c5c5c] tabular-nums">
-          {outline.length}
-        </span>
+        <span className="text-[11px] font-[440] text-[#5c5c5c] tabular-nums">{outline.length}</span>
         <ChevronDown
           size={12}
           aria-hidden="true"

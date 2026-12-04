@@ -380,7 +380,10 @@ export function applyCodeVerifiedDuplicates(
           .toLowerCase();
 
         const normalizeBody = (r: ReceiptRow): string => {
-          const raw = (r.extracted_text || r.content || "").replace(/\s+/g, " ").trim().toLowerCase();
+          const raw = (r.extracted_text || r.content || "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .toLowerCase();
           if (!raw || /^section \d+\s*:/i.test(raw)) return "";
           return raw;
         };
@@ -427,7 +430,11 @@ export function applyCodeVerifiedDuplicates(
           textLater.length >= 80 &&
           (textEarlier === textLater || textEarlier.slice(0, 200) === textLater.slice(0, 200));
 
-        if (substantialSameContent || (exactSameTitle && (overlap || sameShortContent)) || sameMultiPageSpan) {
+        if (
+          substantialSameContent ||
+          (exactSameTitle && (overlap || sameShortContent)) ||
+          sameMultiPageSpan
+        ) {
           const reason = sameMultiPageSpan
             ? `Identical page span (${earlier.start_page}–${earlier.end_page}) as chapter #${earlier.row}`
             : `Duplicate chapter of #${earlier.row}`;

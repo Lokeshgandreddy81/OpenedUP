@@ -2,7 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import "@xyflow/react/dist/style.css";
 import { AssistantResponse } from "./components/AssistantResponse";
-import { ArtifactContentView } from "../artifacts/components/ArtifactContentView";
+import { ArtifactContentView } from "../artifacts/publicApi";
 import "../../index.css";
 
 const COMPACT_FLOWCHART_RESPONSE = `Here is the request validation flow (compact single-line Mermaid fence with decision branches and long labels):
@@ -141,18 +141,26 @@ const VisualPipelinePreview: React.FC = () => (
         Sara Visual Pipeline End-to-End Verification
       </h1>
       <p className="mt-1 text-sm text-neutral-600">
-        Exercises compact Mermaid flowcharts, sequence/state diagrams, composite presentations with diagrams &amp; charts, truncated error states, persisted visual artifacts, and sanitized HTML previews.
+        Exercises compact Mermaid flowcharts, sequence/state diagrams, composite presentations with
+        diagrams &amp; charts, truncated error states, persisted visual artifacts, and sanitized
+        HTML previews.
       </p>
     </header>
 
-    <section data-testid="case-compact-flowchart" className="rounded-2xl border border-neutral-200 p-4">
+    <section
+      data-testid="case-compact-flowchart"
+      className="rounded-2xl border border-neutral-200 p-4"
+    >
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
         1. Compact Mermaid Flowchart (Decision Branches &amp; Long Labels)
       </h2>
       <AssistantResponse content={COMPACT_FLOWCHART_RESPONSE} isStreaming={false} />
     </section>
 
-    <section data-testid="case-sequence-diagram" className="rounded-2xl border border-neutral-200 p-4">
+    <section
+      data-testid="case-sequence-diagram"
+      className="rounded-2xl border border-neutral-200 p-4"
+    >
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
         2a. Sequence Diagram
       </h2>
@@ -173,35 +181,54 @@ const VisualPipelinePreview: React.FC = () => (
       <AssistantResponse content={CLASS_DIAGRAM_RESPONSE} isStreaming={false} />
     </section>
 
-    <section data-testid="case-composite-chart" className="rounded-2xl border border-neutral-200 p-4">
+    <section
+      data-testid="case-composite-chart"
+      className="rounded-2xl border border-neutral-200 p-4"
+    >
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
         3. Composite Presentation (Text + Structured Diagram + Chart)
       </h2>
       <AssistantResponse content={COMPOSITE_AND_CHART_RESPONSE} isStreaming={false} />
     </section>
 
-    <section data-testid="case-truncated-error" className="rounded-2xl border border-neutral-200 p-4">
+    <section
+      data-testid="case-truncated-error"
+      className="rounded-2xl border border-neutral-200 p-4"
+    >
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
         4. Truncated Stream Error State
       </h2>
       <AssistantResponse content={TRUNCATED_AND_INVALID_RESPONSE} isStreaming={false} />
     </section>
 
-    <section data-testid="case-persisted-artifact" className="rounded-2xl border border-neutral-200 p-4">
+    <section
+      data-testid="case-persisted-artifact"
+      className="rounded-2xl border border-neutral-200 p-4"
+    >
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
         5. Reopened Persisted Visual Artifact
       </h2>
-      <ArtifactContentView category="Documents" content={PERSISTED_ARTIFACT_MD} language="markdown" />
+      <ArtifactContentView
+        category="Documents"
+        content={PERSISTED_ARTIFACT_MD}
+        language="markdown"
+      />
     </section>
 
-    <section data-testid="case-sanitized-html" className="rounded-2xl border border-neutral-200 p-4">
+    <section
+      data-testid="case-sanitized-html"
+      className="rounded-2xl border border-neutral-200 p-4"
+    >
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
         6. Sanitized Static HTML Artifact Preview
       </h2>
       <ArtifactContentView category="Code" content={UNSAFE_HTML_ARTIFACT} language="html" />
     </section>
 
-    <section data-testid="case-flowchart-alias" className="rounded-2xl border border-neutral-200 p-4">
+    <section
+      data-testid="case-flowchart-alias"
+      className="rounded-2xl border border-neutral-200 p-4"
+    >
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
         7. Flowchart Fence Alias with init(htmlLabels) &amp; Apostrophes
       </h2>
@@ -215,7 +242,10 @@ const VisualPipelinePreview: React.FC = () => (
       <AssistantResponse content={TILDE_MERMAID_RESPONSE} isStreaming={false} />
     </section>
 
-    <section data-testid="case-json-diagram-alias" className="rounded-2xl border border-neutral-200 p-4">
+    <section
+      data-testid="case-json-diagram-alias"
+      className="rounded-2xl border border-neutral-200 p-4"
+    >
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
         9. JSON Diagram with label/source/target Aliases
       </h2>

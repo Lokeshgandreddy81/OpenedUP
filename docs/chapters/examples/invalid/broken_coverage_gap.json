@@ -7,7 +7,7 @@
   "total_words": 25000,
   "status": "auto_accepted",
   "confidence": 0.95,
-  "thresholds": { "auto_accept": 0.85, "review": 0.50 },
+  "thresholds": { "auto_accept": 0.85, "review": 0.5 },
   "signals_used": ["outline_bookmark"],
   "timings": { "total_ms": 150.0 },
   "segments": [

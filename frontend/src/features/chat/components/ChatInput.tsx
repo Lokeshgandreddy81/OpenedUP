@@ -71,8 +71,8 @@ import {
   savePromptHistory,
 } from "../state/promptHistory";
 import { formatQuoteLocationLabel } from "../state/chatQuotes";
-import type { ArtifactItem } from "../../artifacts/services/artifactStore";
-import type { ProjectItem } from "../../projects/components/projectTypes";
+import type { ArtifactItem } from "../../artifacts";
+import type { ProjectItem } from "../../projects";
 import type { SkillItem } from "../../skills";
 
 const ProjectsIcon: React.FC<{ size?: number; className?: string }> = ({

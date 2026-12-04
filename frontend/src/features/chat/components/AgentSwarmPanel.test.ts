@@ -34,7 +34,10 @@ test("agent rows use compact task surfaces and keep assignments and output off t
   assert.match(markup, /aria-label="Open Redis Specialist preview · Thinking"/);
   assert.doesNotMatch(markup, /aria-haspopup=/);
   assert.match(markup, /data-component="task-tool-card"/);
-  assert.match(markup, /data-component="task-tool-surface" class="flex min-w-0 flex-1 items-center gap-2 rounded-\[8px\] bg-neutral-100 px-3 py-2"/);
+  assert.match(
+    markup,
+    /data-component="task-tool-surface" class="flex min-w-0 flex-1 items-center gap-2 rounded-\[8px\] bg-neutral-100 px-3 py-2"/
+  );
   assert.match(markup, /data-component="task-tool-title"[^>]*>Redis Specialist</);
   assert.equal((markup.match(/data-testid="subagent-progress-indicator"/g) ?? []).length, 1);
   assert.doesNotMatch(markup, />Inspect</);
@@ -77,7 +80,10 @@ test("settled agent rows remain compact and the completion label appears once", 
   assert.match(markup, /Release reviewer/);
   assert.match(markup, /aria-label="Open Release reviewer preview · Complete"/);
   assert.doesNotMatch(markup, /subagent-progress-indicator/);
-  assert.doesNotMatch(markup, /Find blocking release risks|rollback path is ready|Verify rollback readiness/);
+  assert.doesNotMatch(
+    markup,
+    /Find blocking release risks|rollback path is ready|Verify rollback readiness/
+  );
 });
 
 test("agent tool summaries report recorded results and successful outcomes", () => {
@@ -123,9 +129,27 @@ test("failed, cancelled, and timed out states stay distinguishable to assistive 
     goal: "Compare approaches",
     phase: "cancelled",
     agents: [
-      { id: "failed", name: "Failed reviewer", role: "Review", objective: "Review.", status: "failed" },
-      { id: "stopped", name: "Stopped analyst", role: "Analysis", objective: "Analyze.", status: "cancelled" },
-      { id: "slow", name: "Slow critic", role: "Critic", objective: "Critique.", status: "timed_out" },
+      {
+        id: "failed",
+        name: "Failed reviewer",
+        role: "Review",
+        objective: "Review.",
+        status: "failed",
+      },
+      {
+        id: "stopped",
+        name: "Stopped analyst",
+        role: "Analysis",
+        objective: "Analyze.",
+        status: "cancelled",
+      },
+      {
+        id: "slow",
+        name: "Slow critic",
+        role: "Critic",
+        objective: "Critique.",
+        status: "timed_out",
+      },
     ],
     messages: [],
     toolEvents: [],
@@ -142,8 +166,26 @@ test("swarm activity and coordination history remain available without exposing 
       swarmId: "coordination-run",
       goal: "Review a design",
       phase: "deliberating",
-      agents: [{ id: "reviewer", name: "Design reviewer", role: "Review", objective: "Review.", status: "running" }],
-      messages: [{ id: "handoff", from: "reviewer", to: "coordinator", round: 2, kind: "handoff", content: "SECRET_BODY", status: "completed" }],
+      agents: [
+        {
+          id: "reviewer",
+          name: "Design reviewer",
+          role: "Review",
+          objective: "Review.",
+          status: "running",
+        },
+      ],
+      messages: [
+        {
+          id: "handoff",
+          from: "reviewer",
+          to: "coordinator",
+          round: 2,
+          kind: "handoff",
+          content: "SECRET_BODY",
+          status: "completed",
+        },
+      ],
       toolEvents: [],
       digest: {
         agreedDecisions: [{ topic: "Cache policy", decision: "Keep invalidation explicit" }],
@@ -151,7 +193,11 @@ test("swarm activity and coordination history remain available without exposing 
         unresolvedCaveats: ["Cold-start behavior still needs measurement"],
       },
     },
-    { activities: [{ id: "tool-1", kind: "tool", summary: "Checking the design file", status: "active" }] }
+    {
+      activities: [
+        { id: "tool-1", kind: "tool", summary: "Checking the design file", status: "active" },
+      ],
+    }
   );
 
   assert.match(markup, /Checking the design file/);

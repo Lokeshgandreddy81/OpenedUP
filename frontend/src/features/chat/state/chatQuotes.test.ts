@@ -49,6 +49,9 @@ test("buildPromptWithQuotes formats quoted context and line-comment annotations 
     annotatedLine,
     "[Comment — ts · L10–L11]\n> const x = 1;\n> const y = 2;\nNote: Avoid magic numbers\n\nRefactor this"
   );
-  assert.equal(formatQuoteLocationLabel({ language: "bash", startLine: 3, endLine: 3 }), "bash · L3");
+  assert.equal(
+    formatQuoteLocationLabel({ language: "bash", startLine: 3, endLine: 3 }),
+    "bash · L3"
+  );
   assert.equal(buildPromptWithQuotes("Plain", []), "Plain");
 });

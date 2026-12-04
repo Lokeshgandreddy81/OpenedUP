@@ -9,6 +9,7 @@ This document defines the storage layout, ingestion process, blind labeling prot
 To ensure reproducibility while maintaining complete separation between code and copyrighted or proprietary source material, the repository adheres to a strict zero-binary, zero-document-text moat.
 
 ### Directory Structure
+
 ```
 repo/
 ├── .gitignore                      # Enforces *.pdf, /corpus/, CHAPTER_CORPUS_DIR exclusions
@@ -26,6 +27,7 @@ repo/
 ```
 
 ### Invariants
+
 1. **Never Commit PDFs**: PDF files must never be committed to git. All binaries reside in the local corpus directory, resolved by their SHA-256 hash.
 2. **Never Commit Document Text**: Ground-truth label files (`gold/**/*.json`) store segment titles, boundary coordinates `(page_index, y)`, segment types, and document metadata. They never contain extracted document body text.
 3. **Content-Addressed Referencing**: All labels reference target documents exclusively through `pdf_sha256` (64-character lowercase hex digest).
@@ -37,6 +39,7 @@ repo/
 Every PDF document used for evaluation must be formally ingested into the local corpus index.
 
 ### CLI Syntax
+
 ```bash
 python -m tools.label ingest PATH \
   --source "arxiv|manual_download|archive.org|..." \
@@ -50,6 +53,7 @@ python -m tools.label ingest PATH \
 ```
 
 ### Ingestion Steps
+
 1. Computes streaming SHA-256 hex digest of the file.
 2. Validates PDF structure and reads physical page count using PyMuPDF.
 3. Checks `index.json` for duplicates. Duplicate ingestion is refused with a clear error.
@@ -63,6 +67,7 @@ python -m tools.label ingest PATH \
 The evaluation test split (`gold/test/`) is locked to provide unbiased measurement of production release candidates. Ground-truth labels for the test split must be authored strictly under the **Blind Labeling Protocol**.
 
 ### Core Requirements
+
 1. **No Pipeline Output**: The annotator must never see predictions or segment proposals from the legacy pipeline, candidate models, or heuristic extractors.
 2. **No Automated TOC Parsing**: Prefill proposals from automated printed-TOC parsers (`tools/label/toc_parser.py`) are strictly prohibited.
 3. **Visual Inspection Only**: Annotators view only:
@@ -94,6 +99,7 @@ python -m tools.silver build --pdf PATH --out gold/dev/ [--level 1]
 ```
 
 ### Safety Moats
+
 - **Test Split Refusal**: The tool raises an immediate `ValueError` if `--out` targets `gold/test`. Silver bootstrap is forbidden on the test split.
 - **Bookmark Stripping**: To prevent pipelines from "cheating" by reading PDF outlines during evaluation, the tool strips all bookmarks from the document (`doc.set_toc([])`), saves the stripped PDF into the corpus under a new SHA-256 hash, and generates the label pointing to the stripped binary.
 

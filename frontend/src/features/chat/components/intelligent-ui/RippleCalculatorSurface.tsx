@@ -9,7 +9,9 @@ export const RippleCalculatorSurface: React.FC<{
   stateKey?: string;
   onDiscussScenario?: (prompt: string) => void;
 }> = ({ data, stateKey, onDiscussScenario }) => {
-  const [values, setValues] = React.useState<Record<string, string>>(() => readCalculatorValues(data, stateKey));
+  const [values, setValues] = React.useState<Record<string, string>>(() =>
+    readCalculatorValues(data, stateKey)
+  );
   const [savedScenarios, setSavedScenarios] = React.useState<SavedCalculatorScenario[]>(() =>
     readSavedCalculatorScenarios(data, stateKey)
   );
@@ -28,18 +30,21 @@ export const RippleCalculatorSurface: React.FC<{
 
   const scenarioCapacityReached = savedScenarios.length >= MAX_SAVED_CALCULATOR_SCENARIOS;
   const normalizedScenarioName = normalizeScenarioName(scenarioName);
-  const scenarioNameTaken = normalizedScenarioName !== null && savedScenarios.some((scenario) =>
-    scenario.name.toLowerCase() === normalizedScenarioName.toLowerCase() &&
-    !(scenarioEditor?.kind === "rename" && scenario.name === scenarioEditor.sourceName)
-  );
+  const scenarioNameTaken =
+    normalizedScenarioName !== null &&
+    savedScenarios.some(
+      (scenario) =>
+        scenario.name.toLowerCase() === normalizedScenarioName.toLowerCase() &&
+        !(scenarioEditor?.kind === "rename" && scenario.name === scenarioEditor.sourceName)
+    );
   const scenarioNameIsBlank = scenarioName.trim().length === 0;
   const scenarioNameIsInvalid =
     scenarioNameIsBlank || scenarioNameTaken || normalizedScenarioName === null;
   const canSubmitScenario = Boolean(
     scenarioEditor &&
-      !scenarioNameIsInvalid &&
-      (scenarioEditor.kind !== "save" || result !== null) &&
-      (scenarioEditor.kind === "rename" || !scenarioCapacityReached)
+    !scenarioNameIsInvalid &&
+    (scenarioEditor.kind !== "save" || result !== null) &&
+    (scenarioEditor.kind === "rename" || !scenarioCapacityReached)
   );
 
   const submitScenarioEditor = (event: React.FormEvent<HTMLFormElement>) => {
@@ -52,15 +57,25 @@ export const RippleCalculatorSurface: React.FC<{
       const snapshot = snapshotCalculatorValues(data, values);
       if (!snapshot) return;
       setSavedScenarios((current) => {
-        if (current.length >= MAX_SAVED_CALCULATOR_SCENARIOS || current.some((scenario) => scenario.name.toLowerCase() === name.toLowerCase())) return current;
+        if (
+          current.length >= MAX_SAVED_CALCULATOR_SCENARIOS ||
+          current.some((scenario) => scenario.name.toLowerCase() === name.toLowerCase())
+        )
+          return current;
         return [...current, { name, values: snapshot }];
       });
       setStatusMessage(`Saved scenario ${name}.`);
     } else if (scenarioEditor.kind === "rename") {
-      setSavedScenarios((current) => renameSavedCalculatorScenario(current, scenarioEditor.sourceName, name) ?? current);
+      setSavedScenarios(
+        (current) =>
+          renameSavedCalculatorScenario(current, scenarioEditor.sourceName, name) ?? current
+      );
       setStatusMessage(`Renamed scenario to ${name}.`);
     } else {
-      setSavedScenarios((current) => duplicateSavedCalculatorScenario(current, scenarioEditor.sourceName, name) ?? current);
+      setSavedScenarios(
+        (current) =>
+          duplicateSavedCalculatorScenario(current, scenarioEditor.sourceName, name) ?? current
+      );
       setStatusMessage(`Duplicated scenario as ${name}.`);
     }
     setScenarioName("");
@@ -72,23 +87,21 @@ export const RippleCalculatorSurface: React.FC<{
     setScenarioName(initialName);
   };
 
-  const editorTitle = scenarioEditor?.kind === "rename"
-    ? "Rename scenario"
-    : scenarioEditor?.kind === "duplicate"
-      ? "Duplicate scenario"
-      : "Scenario name";
-  const editorSubmitLabel = scenarioEditor?.kind === "rename"
-    ? "Rename"
-    : scenarioEditor?.kind === "duplicate"
-      ? "Duplicate"
-      : "Save";
+  const editorTitle =
+    scenarioEditor?.kind === "rename"
+      ? "Rename scenario"
+      : scenarioEditor?.kind === "duplicate"
+        ? "Duplicate scenario"
+        : "Scenario name";
+  const editorSubmitLabel =
+    scenarioEditor?.kind === "rename"
+      ? "Rename"
+      : scenarioEditor?.kind === "duplicate"
+        ? "Duplicate"
+        : "Save";
 
   return (
-    <section
-      className="my-5 space-y-4 py-4"
-      aria-label={data.title}
-      data-ripple-calculator
-    >
+    <section className="my-5 space-y-4 py-4" aria-label={data.title} data-ripple-calculator>
       <header className="space-y-1">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5c5c5c]">
           Interactive tool
@@ -101,7 +114,10 @@ export const RippleCalculatorSurface: React.FC<{
         )}
       </header>
       {data.assumptions && data.assumptions.length > 0 && (
-        <section aria-label="Planning assumptions" className="space-y-1 border-l-2 border-[#3b5cf6] pl-3">
+        <section
+          aria-label="Planning assumptions"
+          className="space-y-1 border-l-2 border-[#3b5cf6] pl-3"
+        >
           <h3 className="text-[13px] font-medium text-neutral-800">Assumptions</h3>
           <ul className="list-disc space-y-1 pl-4 text-[13px] leading-5 text-neutral-600">
             {data.assumptions.map((assumption, index) => (
@@ -120,7 +136,10 @@ export const RippleCalculatorSurface: React.FC<{
             <div key={input.id} className="block min-w-0 space-y-1.5">
               {input.control === "slider" ? (
                 <>
-                  <label htmlFor={`${inputId}-slider`} className="block text-[13px] font-medium text-neutral-700">
+                  <label
+                    htmlFor={`${inputId}-slider`}
+                    className="block text-[13px] font-medium text-neutral-700"
+                  >
                     {input.label}
                   </label>
                   <input
@@ -151,7 +170,9 @@ export const RippleCalculatorSurface: React.FC<{
                 </>
               ) : (
                 <label className="block space-y-1.5">
-                  <span className="block text-[13px] font-medium text-neutral-700">{input.label}</span>
+                  <span className="block text-[13px] font-medium text-neutral-700">
+                    {input.label}
+                  </span>
                   <input
                     type="number"
                     inputMode="decimal"
@@ -162,7 +183,9 @@ export const RippleCalculatorSurface: React.FC<{
                     onChange={(event) => updateValue(event.target.value)}
                     className="ripple-calculator-input w-full border-0 border-b border-neutral-300 bg-transparent px-0 py-2 text-[16px] tabular-nums text-neutral-900 outline-none transition-colors focus:border-[#3b5cf6] focus:ring-0"
                   />
-                  <span className="sr-only">Range {input.min} to {input.max}</span>
+                  <span className="sr-only">
+                    Range {input.min} to {input.max}
+                  </span>
                 </label>
               )}
             </div>
@@ -174,7 +197,8 @@ export const RippleCalculatorSurface: React.FC<{
         aria-live="polite"
       >
         <span className="text-[13px] font-medium text-neutral-600">
-          {data.scenarioComparison === "budget" ? "Current option · " : ""}{data.resultLabel}
+          {data.scenarioComparison === "budget" ? "Current option · " : ""}
+          {data.resultLabel}
         </span>
         {result === null ? (
           <span className="text-[13px] text-rose-700" role="status">
@@ -264,7 +288,10 @@ export const RippleCalculatorSurface: React.FC<{
         </span>
       </div>
       {scenarioEditor && (
-        <form onSubmit={submitScenarioEditor} className="flex flex-wrap items-end gap-2 border-t border-neutral-200 pt-3">
+        <form
+          onSubmit={submitScenarioEditor}
+          className="flex flex-wrap items-end gap-2 border-t border-neutral-200 pt-3"
+        >
           <label className="min-w-0 flex-1 space-y-1">
             <span className="block text-[13px] font-medium text-neutral-700">{editorTitle}</span>
             <input
@@ -302,9 +329,14 @@ export const RippleCalculatorSurface: React.FC<{
         </form>
       )}
       {savedScenarios.length > 0 && (
-        <section aria-label="Saved calculator scenarios" className="border-t border-neutral-200 pt-3">
+        <section
+          aria-label="Saved calculator scenarios"
+          className="border-t border-neutral-200 pt-3"
+        >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-serif text-[18px] leading-tight text-neutral-950">Saved scenarios</h3>
+            <h3 className="font-serif text-[18px] leading-tight text-neutral-950">
+              Saved scenarios
+            </h3>
             <span className="text-xs tabular-nums text-neutral-500">
               {savedScenarios.length} of {MAX_SAVED_CALCULATOR_SCENARIOS}
             </span>
@@ -314,12 +346,19 @@ export const RippleCalculatorSurface: React.FC<{
               const scenarioResult = calculateCalculatorResult(data, scenario.values);
               const comparison = compareBudgetScenario(data, scenario.values, values);
               return (
-                <li key={scenario.name} className="grid gap-2 py-3 first:pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                <li
+                  key={scenario.name}
+                  className="grid gap-2 py-3 first:pt-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
+                >
                   <div className="min-w-0">
                     <div className="grid gap-y-1 sm:flex sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-3">
-                      <h4 className="break-words text-[14px] font-medium text-neutral-900">{scenario.name}</h4>
+                      <h4 className="break-words text-[14px] font-medium text-neutral-900">
+                        {scenario.name}
+                      </h4>
                       {scenarioResult === null ? (
-                        <span className="text-[13px] text-rose-700" role="status">Inputs are no longer valid.</span>
+                        <span className="text-[13px] text-rose-700" role="status">
+                          Inputs are no longer valid.
+                        </span>
                       ) : (
                         <div className="flex shrink-0 items-baseline gap-2 justify-self-end sm:justify-self-auto">
                           <span className="text-[13px] text-neutral-600">{data.resultLabel}</span>
@@ -332,7 +371,10 @@ export const RippleCalculatorSurface: React.FC<{
                         </div>
                       )}
                     </div>
-                    <div role="list" className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px] leading-relaxed text-neutral-600">
+                    <div
+                      role="list"
+                      className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px] leading-relaxed text-neutral-600"
+                    >
                       {data.inputs.map((input) => (
                         <div key={input.id} role="listitem" className="break-words">
                           <span className="font-medium text-neutral-700">{input.label}:</span>{" "}
@@ -343,8 +385,13 @@ export const RippleCalculatorSurface: React.FC<{
                     {comparison && (
                       <div className="mt-2 space-y-1.5 border-l-2 border-[#3b5cf6] pl-3 text-[12px] leading-5 text-neutral-600">
                         <p>
-                          <span className="font-medium text-neutral-800">Total change vs current option (+ means higher):</span>{" "}
-                          <span className="tabular-nums">{comparison.totalDelta > 0 ? "+" : ""}{formatCalculatorResult(comparison.totalDelta)}</span>{" "}
+                          <span className="font-medium text-neutral-800">
+                            Total change vs current option (+ means higher):
+                          </span>{" "}
+                          <span className="tabular-nums">
+                            {comparison.totalDelta > 0 ? "+" : ""}
+                            {formatCalculatorResult(comparison.totalDelta)}
+                          </span>{" "}
                           <span>{data.resultLabel.toLowerCase()}</span>
                         </p>
                         <div>
@@ -355,7 +402,9 @@ export const RippleCalculatorSurface: React.FC<{
                             <ul className="mt-0.5 list-disc pl-4">
                               {comparison.changedInputs.map((input) => (
                                 <li key={input.id}>
-                                  {input.label}: <span className="tabular-nums">{input.currentValue}</span>{" → "}
+                                  {input.label}:{" "}
+                                  <span className="tabular-nums">{input.currentValue}</span>
+                                  {" → "}
                                   <span className="tabular-nums">{input.scenarioValue}</span>
                                 </li>
                               ))}
@@ -368,7 +417,12 @@ export const RippleCalculatorSurface: React.FC<{
                   <div className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap sm:justify-end">
                     <button
                       type="button"
-                      onClick={() => openScenarioEditor({ kind: "rename", sourceName: scenario.name }, scenario.name)}
+                      onClick={() =>
+                        openScenarioEditor(
+                          { kind: "rename", sourceName: scenario.name },
+                          scenario.name
+                        )
+                      }
                       aria-label={`Rename scenario ${scenario.name}`}
                       className="min-h-11 rounded-full bg-neutral-100 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] sm:min-h-8 sm:px-2.5 sm:py-1"
                     >
@@ -377,10 +431,12 @@ export const RippleCalculatorSurface: React.FC<{
                     <button
                       type="button"
                       disabled={scenarioCapacityReached}
-                      onClick={() => openScenarioEditor(
-                        { kind: "duplicate", sourceName: scenario.name },
-                        nextDuplicateScenarioName(savedScenarios, scenario.name)
-                      )}
+                      onClick={() =>
+                        openScenarioEditor(
+                          { kind: "duplicate", sourceName: scenario.name },
+                          nextDuplicateScenarioName(savedScenarios, scenario.name)
+                        )
+                      }
                       aria-label={`Duplicate scenario ${scenario.name}`}
                       className="min-h-11 rounded-full bg-neutral-100 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] sm:min-h-8 sm:px-2.5 sm:py-1"
                     >
@@ -399,7 +455,9 @@ export const RippleCalculatorSurface: React.FC<{
                     <button
                       type="button"
                       onClick={() => {
-                        setSavedScenarios((current) => current.filter((item) => item.name !== scenario.name));
+                        setSavedScenarios((current) =>
+                          current.filter((item) => item.name !== scenario.name)
+                        );
                         setStatusMessage(`Deleted scenario ${scenario.name}.`);
                       }}
                       aria-label={`Delete scenario ${scenario.name}`}
@@ -413,7 +471,9 @@ export const RippleCalculatorSurface: React.FC<{
             })}
           </ul>
           {scenarioCapacityReached && (
-            <p className="mt-1 text-xs text-neutral-500">Delete a saved scenario to make room for another.</p>
+            <p className="mt-1 text-xs text-neutral-500">
+              Delete a saved scenario to make room for another.
+            </p>
           )}
         </section>
       )}
@@ -429,15 +489,16 @@ export interface SavedCalculatorScenario {
   values: Record<string, string>;
 }
 
-type ScenarioEditor =
-  | { kind: "save" }
-  | { kind: "rename" | "duplicate"; sourceName: string };
+type ScenarioEditor = { kind: "save" } | { kind: "rename" | "duplicate"; sourceName: string };
 
 export function compareBudgetScenario(
   data: RippleCalculatorPayload,
   scenario: Record<string, string>,
   current: Record<string, string>
-): { changedInputs: Array<{ id: string; label: string; currentValue: string; scenarioValue: string }>; totalDelta: number } | null {
+): {
+  changedInputs: Array<{ id: string; label: string; currentValue: string; scenarioValue: string }>;
+  totalDelta: number;
+} | null {
   if (data.scenarioComparison !== "budget") return null;
   const scenarioTotal = calculateCalculatorResult(data, scenario);
   const currentTotal = calculateCalculatorResult(data, current);
@@ -486,7 +547,13 @@ export function renameSavedCalculatorScenario(
   nextName: string
 ): SavedCalculatorScenario[] | null {
   const name = normalizeScenarioName(nextName);
-  if (!name || scenarios.some((scenario) => scenario.name.toLowerCase() === name.toLowerCase() && scenario.name !== sourceName)) {
+  if (
+    !name ||
+    scenarios.some(
+      (scenario) =>
+        scenario.name.toLowerCase() === name.toLowerCase() && scenario.name !== sourceName
+    )
+  ) {
     return null;
   }
   let found = false;
@@ -525,7 +592,8 @@ export function snapshotCalculatorValues(
     const value = values[input.id];
     if (typeof value !== "string" || value.trim() === "") return null;
     const numericValue = Number(value);
-    if (!Number.isFinite(numericValue) || numericValue < input.min || numericValue > input.max) return null;
+    if (!Number.isFinite(numericValue) || numericValue < input.min || numericValue > input.max)
+      return null;
     snapshot[input.id] = value;
   }
   return snapshot;
@@ -537,13 +605,24 @@ export function readSavedCalculatorScenarios(
   storage?: Pick<Storage, "getItem" | "setItem">
 ): SavedCalculatorScenario[] {
   const stored = readInteractiveUiState(stateKey, storage);
-  if (!stored || typeof stored !== "object" || !("savedScenarios" in stored) || !Array.isArray(stored.savedScenarios)) {
+  if (
+    !stored ||
+    typeof stored !== "object" ||
+    !("savedScenarios" in stored) ||
+    !Array.isArray(stored.savedScenarios)
+  ) {
     return [];
   }
   const scenarios: SavedCalculatorScenario[] = [];
   const names = new Set<string>();
   for (const candidate of stored.savedScenarios) {
-    if (!candidate || typeof candidate !== "object" || !("name" in candidate) || !("values" in candidate)) continue;
+    if (
+      !candidate ||
+      typeof candidate !== "object" ||
+      !("name" in candidate) ||
+      !("values" in candidate)
+    )
+      continue;
     const name = typeof candidate.name === "string" ? normalizeScenarioName(candidate.name) : null;
     if (!name || names.has(name.toLowerCase())) continue;
     const values = candidate.values;
@@ -578,9 +657,7 @@ function formatCalculatorResult(value: number): string {
 }
 
 function initialCalculatorDefaults(data: RippleCalculatorPayload): Record<string, string> {
-  return Object.fromEntries(
-    data.inputs.map((input) => [input.id, String(input.initialValue)])
-  );
+  return Object.fromEntries(data.inputs.map((input) => [input.id, String(input.initialValue)]));
 }
 
 export function readCalculatorValues(

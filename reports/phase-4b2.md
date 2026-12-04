@@ -4,13 +4,14 @@
 **Base Commit / Tag:** `621b1bf` (`synth-2b4`), ancestor of `994a480` (`engine-4b1`)  
 **Status:** COMPLETE (Round 2 Rework under Rule 11; NO commit, NO staging)  
 **Date:** 2026-11-22  
-**Staging Status:** NOTHING IS STAGED (`git diff --cached --stat` is empty)  
+**Staging Status:** NOTHING IS STAGED (`git diff --cached --stat` is empty)
 
 ---
 
 ## 1. Summary
 
 Phase 4B-2 implements three independent candidate and feature signals computed from `DocModel` along with configuration files of weights, adhering strictly to the architectural invariant that **nothing in 4B-2 chooses chapters**. All arbitration and boundary selection are deferred downstream:
+
 1. **Typography Heading Signal (`chapter_engine/signals/typography.py`)**: Computes relative font scale, bold styling, uppercase ratio, centering, vertical spacing, block density, column-relative indentation, style recurrence, and numbering patterns with explicit weights in `chapter_engine/config/typography.json` and an emission threshold (0.40).
 2. **Chapter-Opener Page-Shape Signal (`chapter_engine/signals/page_shape.py`)**: Emits a distinct, JSON-serializable `PageShapeModel` (not a `Candidate`) capturing layout geometry per page: low text density at top, absence of running head, large top whitespace, large first-line font, absence of folios, and part-divider detection.
 3. **Numbering-Sequence Signal (`chapter_engine/signals/sequence.py`)**: Traverses candidate headings, extracts Arabic, Roman, Latin, and CJK numbering, detects gaps (`gap_after`), duplicates, and restarts per Part divider, and emits sequence membership evidence under the frozen schema.
@@ -54,6 +55,7 @@ All 64 engine tests (38 pre-existing + 26 new) pass cleanly, bringing the reposi
 ## 3. Commands Run with Real Tails
 
 ### 1. R2-1: Literal Schemas, Annotations, and Freeze Verification
+
 ```bash
 $ sed -n 30,45p python/src/chapter_schemas.py
     "needs_review",
@@ -83,9 +85,11 @@ $ shasum -a 256 python/src/chapter_schemas.py
 $ git show engine-4b1:reports/phase-4b1.md | grep -n "numbered_sequence"
 63:         'signal': FieldInfo(annotation=Literal['outline_bookmark', 'printed_toc', 'typography_heading', 'numbered_sequence', 'cross_reference', 'blank_page_transition', 'header_footer_transition'], required=True),
 ```
-*Resolution:* The committed `reports/phase-4b1.md` printed a fabricated Literal. The real frozen schema has always contained the 7 literals above. `numbered_sequence` is not in the frozen schema, so sequence evidence is legally emitted as `signal="regex_pattern"` per Decision D8.
+
+_Resolution:_ The committed `reports/phase-4b1.md` printed a fabricated Literal. The real frozen schema has always contained the 7 literals above. `numbered_sequence` is not in the frozen schema, so sequence evidence is legally emitted as `signal="regex_pattern"` per Decision D8.
 
 ### Literal `Candidate.model_fields` and `Evidence.model_fields` repr output:
+
 ```python
 Candidate.model_fields:
 {'candidate_id': FieldInfo(annotation=str, required=True, metadata=[MinLen(min_length=1)]),
@@ -111,7 +115,9 @@ Evidence.model_fields:
 ```
 
 ### 2. R2-2: Self-Match Guard Mutation Test Runs
+
 #### Failing Run under Monkeypatched Mutation:
+
 ```bash
 $ .venv/bin/python -c '
 import fitz
@@ -145,6 +151,7 @@ AssertionError: MUTATION FAILURE: expected self_matched=False, got True with mat
 ```
 
 #### Passing Run with Guard Restored:
+
 ```bash
 $ .venv/bin/python -c '
 import fitz
@@ -174,27 +181,31 @@ print("PASS: Guard is active, self_matched is False, self_page_matches_excluded 
 '
 PASS: Guard is active, self_matched is False, self_page_matches_excluded = 1
 ```
-*Note on feeding*: `matched_page_count` feeds strictly into `Evidence.details` as descriptive verification evidence; it does not artificially modify the candidate confidence score.
+
+_Note on feeding_: `matched_page_count` feeds strictly into `Evidence.details` as descriptive verification evidence; it does not artificially modify the candidate confidence score.
 
 ### 3. R2-3: Evidence for Claims
+
 #### (a) Task Bible 11 Title Misses Literal Rows:
+
 ```
-page_index | candidate title                          | gold title                                   
+page_index | candidate title                          | gold title
 ---------------------------------------------------------------------------------------------------------
-1          | PART I — FOUNDATIONS OF DECOMPOSITION    | Table of Contents                            
-5          | PART I                                   | Part I: Foundations of Decomposition         
-11         | PART II                                  | Part II: The Core Frameworks                 
-17         | PART III                                 | Part III: Decomposing for Human Teams        
-23         | PART IV                                  | Part IV: Decomposing for AI Agents           
-29         | PART V                                   | Part V: Multi-Agent and Swarm Decomposition  
-36         | PART VI                                  | Part VI: Dependency and Scheduling           
-42         | PART VII                                 | Part VII: Quality and Validation             
-48         | PART VIII                                | Part VIII: Advanced Techniques               
-55         | PART IX                                  | Part IX: Reference & Field Manual            
-62         | REFERENCE                                | Appendices: Reference Materials              
+1          | PART I — FOUNDATIONS OF DECOMPOSITION    | Table of Contents
+5          | PART I                                   | Part I: Foundations of Decomposition
+11         | PART II                                  | Part II: The Core Frameworks
+17         | PART III                                 | Part III: Decomposing for Human Teams
+23         | PART IV                                  | Part IV: Decomposing for AI Agents
+29         | PART V                                   | Part V: Multi-Agent and Swarm Decomposition
+36         | PART VI                                  | Part VI: Dependency and Scheduling
+42         | PART VII                                 | Part VII: Quality and Validation
+48         | PART VIII                                | Part VIII: Advanced Techniques
+55         | PART IX                                  | Part IX: Reference & Field Manual
+62         | REFERENCE                                | Appendices: Reference Materials
 ```
 
 #### (b) Segment and Distinct Start Page Counts Query:
+
 ```bash
 $ python -c '
 import json
@@ -214,23 +225,26 @@ task_decomposition_bible: total=66, internal=65, distinct_pages=65
 ```
 
 #### (c) Sequence Groups on Task Bible and rag_masterclass:
+
 ```
 === Sequence Groups for task_decomposition_bible ===
 group kind   | first    | last     | sequence items | gaps   | restarts
 ----------------------------------------------------------------------
-arabic       | 1        | 47       | 96             | True   | True    
-letter       | A        | F        | 11             | False  | False   
-roman        | 100      | 1        | 25             | True   | True    
+arabic       | 1        | 47       | 96             | True   | True
+letter       | A        | F        | 11             | False  | False
+roman        | 100      | 1        | 25             | True   | True
 
 === Sequence Groups for rag_masterclass ===
 group kind   | first    | last     | sequence items | gaps   | restarts
 ----------------------------------------------------------------------
-arabic       | 1        | 106      | 144            | True   | True    
+arabic       | 1        | 106      | 144            | True   | True
 ```
-*Explanation of 121 sequence items on 47-chapter Task Bible:*
+
+_Explanation of 121 sequence items on 47-chapter Task Bible:_
 The 121 numeric sequence items consist of 96 Arabic items + 25 Roman items ($96 + 25 = 121$). The 96 Arabic items arise because each of the 47 chapters appears twice in the book (47 in the printed TOC on pages 1–2, and 47 chapter openers in the body on pages 6–61: $47 \times 2 = 94$), plus 2 in-text chapter cross-references ($94 + 2 = 96$). The Arabic sequence spans values 1 to 47 completely.
 
 #### (d) Right-Column Two-Column Unit Test Code & Passing Run:
+
 ```python
     def test_two_column_heading_column_relative_indentation(self):
         """In two-column pages, heading in right column must have detected_level equal to left column."""
@@ -255,7 +269,9 @@ The 121 numeric sequence items consist of 96 Arabic items + 25 Roman items ($96 
         self.assertEqual(right_cands[0].detected_level, 1)
         self.assertEqual(right_cands[0].detected_level, left_cands[0].detected_level)
 ```
+
 Passing run:
+
 ```bash
 $ .venv/bin/python -m unittest tests.engine.test_typography.TestTypographySignal.test_two_column_heading_column_relative_indentation
 .
@@ -266,9 +282,11 @@ OK
 ```
 
 #### (e) Why "List of Figures" Is Emitted and "Table of Contents" Is Not:
+
 In `chapter_engine/signals/typography.py` (lines 102–104), `_is_caption(text)` regex `^(?:figure|fig\.|table|tab\.|listing|diagram|chart)\s+[0-9a-zA-Z\.]+` matches `"Table of Contents"` because `"table\s+of"` matches `table\s+[0-9a-zA-Z\.]+`, penalizing it as a table caption (`score = 0.0` at line 286), whereas `"List of Figures"` does not start with any caption prefix and scores 0.810.
 
 ### 4. R2-4: Full 5-Signal Determinism Benchmark Commands & Output
+
 ```bash
 $ PYTHONHASHSEED=1 .venv/bin/python tests/engine/measure_all_signals.py --json > /tmp/all_signals_1.json
 $ PYTHONHASHSEED=2 .venv/bin/python tests/engine/measure_all_signals.py --json > /tmp/all_signals_2.json
@@ -282,7 +300,9 @@ $ shasum -a 256 /tmp/all_signals_1.json /tmp/all_signals_2.json
 $ diff -u /tmp/all_signals_1.json /tmp/all_signals_2.json | wc -l
        0
 ```
+
 Timing keys and schema validation on dumped disk records:
+
 ```bash
 $ python -c '
 import json
@@ -330,16 +350,21 @@ Validated 2058 page shape models: 100% OK
 ```
 
 ### 5. Quality Gate Checks
+
 - No-Network Grep:
+
 ```bash
 $ grep -rnE "(import urllib|import requests|import socket|import http|import openai|import anthropic|from google\.generativeai|import httpx|import aiohttp)" chapter_engine/
 (exit code 1, zero matches found)
 ```
+
 - Untouched 4B-1 Files:
+
 ```bash
 $ git diff 994a480 -- chapter_engine/signals/bookmarks.py chapter_engine/signals/printed_toc.py chapter_engine/signals/__init__.py
 (exit code 0, 0 lines diff)
 ```
+
 - Frozen Checksums: `shasum -a 256 -c docs/chapters/FROZEN.sha256` -> 31/31 OK.
 - Test Discovery Counts:
   - `tests/eval`: 38 tests (0.891s)
@@ -348,6 +373,7 @@ $ git diff 994a480 -- chapter_engine/signals/bookmarks.py chapter_engine/signals
   - **Total**: 129 / 129 tests passing.
 - Staging Status: Nothing is staged (`git diff --cached --stat` is empty).
 - Raw Git Status:
+
 ```bash
 $ git status --short > /tmp/git_status_raw.txt
 $ wc -l /tmp/git_status_raw.txt
@@ -362,10 +388,11 @@ $ grep -c '^\?\?' /tmp/git_status_raw.txt
 
 ## 4. Metrics Before -> After
 
-*Note on Phase 4B-2 Baseline:* Phase 4B-2 introduces new candidate and feature extractors where no prior typography or page-shape signals existed. Where Phase 4B-1 measurements exist (bookmarks and printed TOC), they are preserved in `extract_all_signals_v2`.
+_Note on Phase 4B-2 Baseline:_ Phase 4B-2 introduces new candidate and feature extractors where no prior typography or page-shape signals existed. Where Phase 4B-1 measurements exist (bookmarks and printed TOC), they are preserved in `extract_all_signals_v2`.
 
 ### Regression Measurements on Synthetic Stress Corpus (176 Variants across 22 Patterns)
-*(Labeled strictly as regression data, not accuracy; synthetic fonts are clean and unperturbed)*
+
+_(Labeled strictly as regression data, not accuracy; synthetic fonts are clean and unperturbed)_
 
 ```
 ===================================================================================================================
@@ -401,7 +428,8 @@ OVERALL (Excl. Adversarial)  |  642 |   847 |  20.8% |    100.0% |     100.0% | 
 ```
 
 ### Descriptive Measurements on Real Dev Corpus (3 Documents)
-*(No real-doc hit rates quoted; fixtures hold draft unreviewed labels)*
+
+_(No real-doc hit rates quoted; fixtures hold draft unreviewed labels)_
 
 ```
 ===================================================================================================================
@@ -432,8 +460,8 @@ task_decomposition_bible   |    69 |            65 |        354 |       121 |   
 ## 6. Needs Human Decision
 
 1. **Sequence Evidence Schema Representation (Decision D8)**:
-   - *Option A (Recommended & Implemented)*: Emit sequence evidence with `signal="regex_pattern"` and detailed metadata in `details={"signal_name": "numbered_sequence", ...}`. Keeps frozen `chapter_schemas.py` and `chapterExtraction.ts` 100% untouched and passing all validation.
-   - *Option B*: Unfreeze schema files and add `"numbered_sequence"` to `SignalSource`. Requires recomputing `FROZEN.sha256` and updating contract tests.
+   - _Option A (Recommended & Implemented)_: Emit sequence evidence with `signal="regex_pattern"` and detailed metadata in `details={"signal_name": "numbered_sequence", ...}`. Keeps frozen `chapter_schemas.py` and `chapterExtraction.ts` 100% untouched and passing all validation.
+   - _Option B_: Unfreeze schema files and add `"numbered_sequence"` to `SignalSource`. Requires recomputing `FROZEN.sha256` and updating contract tests.
 2. **Typography Candidate Emission Threshold (0.40)**:
    - The current threshold (0.40) is intentionally permissive to maximize recall across diverse layouts. Downstream calibration (Phase 5) will determine whether to raise it to 0.50 or retain 0.40 with sequence gating.
 3. **Multi-Line Heading Merge**:

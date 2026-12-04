@@ -11,10 +11,7 @@ import { CostChartCard } from "./CostChartCard";
 import { ExecutionTimeChartCard } from "./ExecutionTimeChartCard";
 import { SafetyRefusalChartCard } from "./SafetyRefusalChartCard";
 import { ArtificialAnalysisCodingAgentLeaderboard } from "./ArtificialAnalysisCodingAgentLeaderboard";
-import {
-  ALL_CODING_AGENT_MODELS,
-  type CodingAgentModelItem,
-} from "../data/codingAgentBenchmarks";
+import { ALL_CODING_AGENT_MODELS, type CodingAgentModelItem } from "../data/codingAgentBenchmarks";
 
 export interface CodingAgentsViewProps {
   onSelectModel?: (modelId: string) => void;

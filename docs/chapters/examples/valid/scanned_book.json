@@ -10,11 +10,7 @@
     "auto_accept": 0.85,
     "review": 0.5
   },
-  "signals_used": [
-    "visual_layout",
-    "regex_pattern",
-    "typography_heading"
-  ],
+  "signals_used": ["visual_layout", "regex_pattern", "typography_heading"],
   "timings": {
     "total_ms": 3100.0,
     "stages": {

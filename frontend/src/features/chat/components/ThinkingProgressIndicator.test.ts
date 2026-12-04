@@ -98,8 +98,22 @@ test("swarm progress forwards live activities into the agent workspace", () => {
     createElement(ThinkingProgressIndicator, {
       progress: {
         mode: "swarm",
-        swarm: { swarmId: "swarm-1", goal: "Review", phase: "deliberating", agents: [], messages: [], toolEvents: [] },
-        activities: [{ id: "tool-activity", kind: "tool", summary: "Checking the repository", status: "active" }],
+        swarm: {
+          swarmId: "swarm-1",
+          goal: "Review",
+          phase: "deliberating",
+          agents: [],
+          messages: [],
+          toolEvents: [],
+        },
+        activities: [
+          {
+            id: "tool-activity",
+            kind: "tool",
+            summary: "Checking the repository",
+            status: "active",
+          },
+        ],
       },
       elapsedSeconds: 1,
     })

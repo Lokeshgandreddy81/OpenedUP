@@ -3,10 +3,7 @@ import test from "node:test";
 import type { Request, Response } from "express";
 import { openChatDatabase } from "../../platform/database/chatDatabase.js";
 import { SkillRepository } from "./repositories/skillRepository.js";
-import {
-  addDirectorySkillToLibrary,
-  setSkillRepository,
-} from "./http/skill.controller.js";
+import { addDirectorySkillToLibrary, setSkillRepository } from "./http/skill.controller.js";
 
 function mockRes() {
   let statusCode = 200;

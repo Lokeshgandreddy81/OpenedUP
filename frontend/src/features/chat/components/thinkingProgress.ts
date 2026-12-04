@@ -30,7 +30,7 @@ export type LiveChatProgress =
 function safeActivitySummary(value: unknown): string {
   if (typeof value !== "string") return "";
   return value
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\p{Cc}/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/(?:[A-Za-z]:\\|\/)(?:[^\s/\\]+[\\/])+[^\s]*/g, "workspace file")
@@ -135,7 +135,9 @@ function normalizeSpecialistEnvelope(value: unknown): SpecialistEnvelope | null 
     )
       return [];
     const evidenceRefs = Array.isArray(point.evidenceRefs)
-      ? point.evidenceRefs.filter((ref): ref is string => typeof ref === "string" && Boolean(ref.trim())).slice(0, 8)
+      ? point.evidenceRefs
+          .filter((ref): ref is string => typeof ref === "string" && Boolean(ref.trim()))
+          .slice(0, 8)
       : undefined;
     return [
       {
@@ -426,37 +428,35 @@ export function normalizeChatSwarmState(value: unknown): ChatSwarmState | null {
           const agentTakeaways: NonNullable<ChatSwarmState["digest"]>["agentTakeaways"] =
             Array.isArray(d.agentTakeaways)
               ? d.agentTakeaways
-                  .flatMap(
-                    (item): NonNullable<ChatSwarmState["digest"]>["agentTakeaways"] => {
-                      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
-                      const rec = item as Record<string, unknown>;
-                      if (typeof rec.title !== "string" || typeof rec.takeaway !== "string")
-                        return [];
-                      const title = rec.title.trim().slice(0, 80);
-                      const takeaway = rec.takeaway.trim().slice(0, 240);
-                      if (!title || !takeaway) return [];
-                      return [
-                        {
-                          title,
-                          takeaway,
-                          ...(rec.archetype === "explorer" ||
-                          rec.archetype === "analyst" ||
-                          rec.archetype === "critic" ||
-                          rec.archetype === "planner"
-                            ? { archetype: rec.archetype }
-                            : {}),
-                          ...(typeof rec.decisionAxis === "string"
-                            ? { decisionAxis: rec.decisionAxis }
-                            : {}),
-                          ...(rec.confidence === "high" ||
-                          rec.confidence === "medium" ||
-                          rec.confidence === "low"
-                            ? { confidence: rec.confidence }
-                            : {}),
-                        },
-                      ];
-                    }
-                  )
+                  .flatMap((item): NonNullable<ChatSwarmState["digest"]>["agentTakeaways"] => {
+                    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+                    const rec = item as Record<string, unknown>;
+                    if (typeof rec.title !== "string" || typeof rec.takeaway !== "string")
+                      return [];
+                    const title = rec.title.trim().slice(0, 80);
+                    const takeaway = rec.takeaway.trim().slice(0, 240);
+                    if (!title || !takeaway) return [];
+                    return [
+                      {
+                        title,
+                        takeaway,
+                        ...(rec.archetype === "explorer" ||
+                        rec.archetype === "analyst" ||
+                        rec.archetype === "critic" ||
+                        rec.archetype === "planner"
+                          ? { archetype: rec.archetype }
+                          : {}),
+                        ...(typeof rec.decisionAxis === "string"
+                          ? { decisionAxis: rec.decisionAxis }
+                          : {}),
+                        ...(rec.confidence === "high" ||
+                        rec.confidence === "medium" ||
+                        rec.confidence === "low"
+                          ? { confidence: rec.confidence }
+                          : {}),
+                      },
+                    ];
+                  })
                   .slice(0, 8)
               : [];
           return agreedDecisions.length || unresolvedCaveats.length || agentTakeaways.length
@@ -638,10 +638,21 @@ export function applyChatProgressEvent(
         : undefined;
     const msg: ChatAgentMessage = {
       id: rawMsg.id.trim().slice(0, 120),
-      from: rawMsg.from.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80) || "Specialist",
-      to: rawMsg.to.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80) || "Sara",
+      from:
+        rawMsg.from
+          .replace(/\p{Cc}/gu, " ")
+          .trim()
+          .slice(0, 80) || "Specialist",
+      to:
+        rawMsg.to
+          .replace(/\p{Cc}/gu, " ")
+          .trim()
+          .slice(0, 80) || "Sara",
       round: Math.max(1, Math.min(20, Math.round(Number(rawMsg.round) || 1))),
-      content: rawMsg.content.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 600),
+      content: rawMsg.content
+        .replace(/\p{Cc}/gu, " ")
+        .trim()
+        .slice(0, 600),
       ...(validKind ? { kind: validKind } : {}),
       ...(validStatus ? { status: validStatus } : {}),
     };
@@ -711,9 +722,7 @@ export function applyChatProgressEvent(
         ? { durationMs: Math.max(0, Math.round(event.durationMs)) }
         : {}),
     };
-    const exists = current.swarm.toolEvents.some(
-      (toolEvent) => toolEvent.id === boundedEvent.id
-    );
+    const exists = current.swarm.toolEvents.some((toolEvent) => toolEvent.id === boundedEvent.id);
     return preserveActivities(current, {
       mode: "swarm",
       swarm: {

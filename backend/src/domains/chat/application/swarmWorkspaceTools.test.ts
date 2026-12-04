@@ -346,7 +346,10 @@ test("agent scratch tools isolate per-agent writes, enforce bounds, and scope ha
     assert.equal(String(ownB.excerpt).includes("Beta draft"), true);
 
     // Authorized handoff read & list succeed; unauthorized agent-c is denied.
-    const handoffRead = await readB.execute({ path: "notes/draft.md", fromAgentId: "agent-a" }, ctx);
+    const handoffRead = await readB.execute(
+      { path: "notes/draft.md", fromAgentId: "agent-a" },
+      ctx
+    );
     assert.equal(String(handoffRead.excerpt).includes("Alpha draft"), true);
     const handoffList = await listB.execute({ fromAgentId: "agent-a" }, ctx);
     assert.equal(String(handoffList.excerpt).includes("notes/draft.md"), true);

@@ -116,12 +116,21 @@ test("conversation checkpoints are owner-scoped and only advance without changin
   const owner = `checkpoint-owner-${Math.random()}`;
   const conversation = await repo.create(owner, "Checkpoint", "gemini-3.8-flash");
   await repo.appendMessage(owner, conversation.id, {
-    role: "user", content: "Keep this transcript", status: "complete", metadata: {},
+    role: "user",
+    content: "Keep this transcript",
+    status: "complete",
+    metadata: {},
   });
-  assert.equal(await repo.saveCheckpoint(owner, conversation.id, "Current goal: preserve context", 0), true);
+  assert.equal(
+    await repo.saveCheckpoint(owner, conversation.id, "Current goal: preserve context", 0),
+    true
+  );
   assert.equal(await repo.saveCheckpoint(owner, conversation.id, "Older checkpoint", -1), false);
   assert.equal(await repo.getCheckpoint("another-user", conversation.id), null);
-  assert.equal((await repo.get(owner, conversation.id))?.messages[0]?.content, "Keep this transcript");
+  assert.equal(
+    (await repo.get(owner, conversation.id))?.messages[0]?.content,
+    "Keep this transcript"
+  );
   assert.deepEqual(await repo.getCheckpoint(owner, conversation.id), {
     summary: "Current goal: preserve context",
     coveredThroughSequence: 0,
@@ -135,12 +144,14 @@ test("deleteMessagesFrom invalidates a checkpoint that covers deleted turns", as
   const conversation = await repo.create(owner, "Checkpoint rewind", "gemini-3.8-flash");
   const messages = [];
   for (let index = 0; index < 4; index += 1) {
-    messages.push(await repo.appendMessage(owner, conversation.id, {
-      role: index % 2 ? "assistant" as const : "user" as const,
-      content: `turn-${index}`,
-      status: "complete",
-      metadata: {},
-    }));
+    messages.push(
+      await repo.appendMessage(owner, conversation.id, {
+        role: index % 2 ? ("assistant" as const) : ("user" as const),
+        content: `turn-${index}`,
+        status: "complete",
+        metadata: {},
+      })
+    );
   }
   await repo.saveCheckpoint(owner, conversation.id, "summarized through turn 2", 2);
   assert.equal(await repo.deleteMessagesFrom(owner, conversation.id, messages[2]!.id), true);
@@ -301,8 +312,14 @@ test("ConversationRepository: same-user concurrent message appends stay conversa
     repo.get(userId, conversationA.id),
     repo.get(userId, conversationB.id),
   ]);
-  assert.deepEqual(savedA?.messages.map((message) => message.content), messagesA);
-  assert.deepEqual(savedB?.messages.map((message) => message.content), messagesB);
+  assert.deepEqual(
+    savedA?.messages.map((message) => message.content),
+    messagesA
+  );
+  assert.deepEqual(
+    savedB?.messages.map((message) => message.content),
+    messagesB
+  );
   assert.ok(savedA?.messages.every((message) => message.role === "user"));
   assert.ok(savedB?.messages.every((message) => message.role === "user"));
 });

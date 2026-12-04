@@ -358,9 +358,7 @@ const ChatSwarmSpecialistResultSchema = z.object({
   unverifiedAssumptionsCount: z.number().int().min(0).max(50),
   ungroundedEvidenceClaimsDowngraded: z.number().int().min(0).max(50).optional(),
   hasBlockingGap: z.boolean(),
-  axisPosition: z
-    .object({ axisId: z.string().max(60), position: z.string().max(60) })
-    .nullable(),
+  axisPosition: z.object({ axisId: z.string().max(60), position: z.string().max(60) }).nullable(),
   headline: z.string().max(400),
   conclusion: z.string().max(1_600),
   keyPoints: z
@@ -410,7 +408,10 @@ const ChatSwarmStateSchema = z.object({
         handoffFrom: z.array(z.string().max(120)).max(4).optional(),
         scratchFiles: z.array(z.string().max(160)).max(8).optional(),
         archetype: z.enum(CHAT_AGENT_ARCHETYPES).optional(),
-        allowedCapabilities: z.array(z.enum(["workspace_files"])).max(4).optional(),
+        allowedCapabilities: z
+          .array(z.enum(["workspace_files"]))
+          .max(4)
+          .optional(),
         decisionAxis: ChatSwarmDecisionAxisSchema.nullable().optional(),
         delegatedInstruction: z.string().max(4_000).optional(),
         status: z.enum([

@@ -11,11 +11,7 @@
     "review": 0.5
   },
   "flags": [],
-  "signals_used": [
-    "outline_bookmark",
-    "printed_toc",
-    "typography_heading"
-  ],
+  "signals_used": ["outline_bookmark", "printed_toc", "typography_heading"],
   "timings": {
     "total_ms": 1120.0,
     "stages": {

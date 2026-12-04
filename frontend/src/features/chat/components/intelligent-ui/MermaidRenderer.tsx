@@ -155,8 +155,6 @@ function makeResponsiveSvg(svg: string, maxHeight: number | null): string {
   return sanitizeSvgMarkup(cleaned);
 }
 
-
-
 function rewriteInitHtmlLabels(source: string): string {
   return source.replace(/%%\{[\s\S]*?\}%%/g, (directive) => {
     if (!/^%%\{\s*init\b/i.test(directive)) return directive;
@@ -389,11 +387,7 @@ export const MermaidRenderer: React.FC<MermaidRendererProps> = ({
 
   if (isStreaming || (chart.trim() && renderedChart !== chart)) {
     return (
-      <DiagramRenderingState
-        title={title}
-        statusText="Rendering diagram..."
-        badgeLabel="Diagram"
-      />
+      <DiagramRenderingState title={title} statusText="Rendering diagram..." badgeLabel="Diagram" />
     );
   }
 

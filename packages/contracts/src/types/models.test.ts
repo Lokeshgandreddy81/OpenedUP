@@ -21,9 +21,15 @@ test("PROVIDER_CATALOG: validates completeness and consistency across all provid
     assert.equal(provider.id, id);
     assert.ok(provider.name.trim().length > 0, `Provider ${id} must have a non-empty name`);
     assert.ok(provider.tagline.trim().length > 0, `Provider ${id} must have a non-empty tagline`);
-    assert.ok(provider.envKeyName.trim().length > 0, `Provider ${id} must have a non-empty envKeyName`);
+    assert.ok(
+      provider.envKeyName.trim().length > 0,
+      `Provider ${id} must have a non-empty envKeyName`
+    );
     assert.ok(provider.docsUrl.startsWith("https://"), `Provider ${id} must have a secure docsUrl`);
-    assert.ok(provider.defaultBaseUrl.startsWith("https://"), `Provider ${id} must have a secure defaultBaseUrl`);
+    assert.ok(
+      provider.defaultBaseUrl.startsWith("https://"),
+      `Provider ${id} must have a secure defaultBaseUrl`
+    );
   }
 });
 

@@ -29,12 +29,16 @@ export const PluginDetailModal: React.FC<PluginDetailModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 flex items-center justify-between border-b border-neutral-100 shrink-0">
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-serif font-medium text-neutral-900 tracking-tight">{plugin.name}</h2>
+            <h2 className="text-base font-serif font-medium text-neutral-900 tracking-tight">
+              {plugin.name}
+            </h2>
             <span className="text-[10px] font-medium text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded-full border border-neutral-200/60">
               {plugin.category}
             </span>
             {plugin.version && (
-              <span className="text-[10px] font-mono text-neutral-400 tabular-nums">v{plugin.version}</span>
+              <span className="text-[10px] font-mono text-neutral-400 tabular-nums">
+                v{plugin.version}
+              </span>
             )}
           </div>
           <button

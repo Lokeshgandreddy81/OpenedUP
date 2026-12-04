@@ -32,9 +32,15 @@ for (const outcome of ["completed", "failed", "cancelled"] as const) {
 
     assert.ok(snapshot);
     assert.equal(snapshot.phase, outcome);
-    assert.equal(snapshot.agents.find((agent) => agent.id === "running-agent")?.status, "cancelled");
+    assert.equal(
+      snapshot.agents.find((agent) => agent.id === "running-agent")?.status,
+      "cancelled"
+    );
     assert.equal(snapshot.agents.find((agent) => agent.id === "queued-agent")?.status, "cancelled");
-    assert.equal(snapshot.agents.find((agent) => agent.id === "finished-agent")?.status, "completed");
+    assert.equal(
+      snapshot.agents.find((agent) => agent.id === "finished-agent")?.status,
+      "completed"
+    );
     assert.ok(
       snapshot.agents
         .filter((agent) => agent.id === "running-agent" || agent.id === "queued-agent")

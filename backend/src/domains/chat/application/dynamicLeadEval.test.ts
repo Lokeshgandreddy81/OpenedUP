@@ -133,11 +133,12 @@ function parsedToolResults(messages: SwarmToolTurnMessage[]): Array<Record<strin
   return messages
     .flatMap((message) => (Array.isArray(message.content) ? message.content : []))
     .filter((block) => block.type === "tool_result")
-    .map((block) =>
-      JSON.parse(typeof block.content === "string" ? block.content : "{}") as Record<
-        string,
-        unknown
-      >
+    .map(
+      (block) =>
+        JSON.parse(typeof block.content === "string" ? block.content : "{}") as Record<
+          string,
+          unknown
+        >
     );
 }
 
@@ -698,38 +699,53 @@ test("eval: end-to-end queued partial DAG, peer board, scratch artifact handoff,
           if (leadTurn === 2) {
             return toolTurn([{ id: "wt-1", name: "wait_agent", input: { mode: "all" } }]);
           }
-          return { text: "Turn 1 DAG complete.", toolCalls: [], stopReason: "end_turn", usage: null };
+          return {
+            text: "Turn 1 DAG complete.",
+            toolCalls: [],
+            stopReason: "end_turn",
+            usage: null,
+          };
         },
       },
       runAgentSession: async ({ agentId, params, extraTools }) => {
-        const ctx = { signal: params.signal ?? new AbortController().signal, runId: "eval", slotIndex: 0 };
+        const ctx = {
+          signal: params.signal ?? new AbortController().signal,
+          runId: "eval",
+          slotIndex: 0,
+        };
         await new Promise((resolve) => setTimeout(resolve, 5));
         if (agentId === "eval-run-dynamic-2") {
           throw new Error("Quota API unavailable");
         }
         if (agentId === "eval-run-dynamic-1") {
-          await extraTools?.find((t) => t.name === "post_note")?.execute(
-            { topic: "Tiers", content: "Uploaded tiers.md", kind: "decision" },
-            ctx
-          );
-          await extraTools?.find((t) => t.name === "write_scratch")?.execute(
-            { path: "tiers.md", content: "| Plan | Price |\n| Pro | $29 |\n" },
-            ctx
-          );
+          await extraTools
+            ?.find((t) => t.name === "post_note")
+            ?.execute({ topic: "Tiers", content: "Uploaded tiers.md", kind: "decision" }, ctx);
+          await extraTools
+            ?.find((t) => t.name === "write_scratch")
+            ?.execute({ path: "tiers.md", content: "| Plan | Price |\n| Pro | $29 |\n" }, ctx);
           return {
-            text: specialistEnvelope({ headline: "Tier Author saved tiers.md.", conclusion: "Pro plan is $29." }),
+            text: specialistEnvelope({
+              headline: "Tier Author saved tiers.md.",
+              conclusion: "Pro plan is $29.",
+            }),
             modelUsed: "gemini-3.8-flash",
             providerUsed: "google",
           };
         }
         analystSawGap = params.systemInstruction.includes("[Partial Handoff Coverage Gap]");
-        const readRes = (await extraTools?.find((t) => t.name === "read_scratch")?.execute(
-          { path: "tiers.md", fromAgentId: "eval-run-dynamic-1" },
-          ctx
-        )) as Record<string, unknown>;
+        const readRes = (await extraTools
+          ?.find((t) => t.name === "read_scratch")
+          ?.execute({ path: "tiers.md", fromAgentId: "eval-run-dynamic-1" }, ctx)) as Record<
+          string,
+          unknown
+        >;
         analystScratchRead = String(readRes["excerpt"] ?? "");
         return {
-          text: specialistEnvelope({ headline: "Critic audited tiers.md with quota caveat.", conclusion: "Verified $29 Pro plan; quota unverified." }),
+          text: specialistEnvelope({
+            headline: "Critic audited tiers.md with quota caveat.",
+            conclusion: "Verified $29 Pro plan; quota unverified.",
+          }),
           modelUsed: "gemini-3.8-flash",
           providerUsed: "google",
         };
@@ -746,7 +762,9 @@ test("eval: end-to-end queued partial DAG, peer board, scratch artifact handoff,
       {
         async get() {
           return {
-            messages: [{ role: "assistant", metadata: { swarmState: firstTurn.result.swarmState } }],
+            messages: [
+              { role: "assistant", metadata: { swarmState: firstTurn.result.swarmState } },
+            ],
           };
         },
       },
@@ -784,13 +802,21 @@ test("eval: end-to-end queued partial DAG, peer board, scratch artifact handoff,
           if (lead2Turn === 2) {
             return toolTurn([{ id: "wt-2", name: "wait_agent", input: { mode: "all" } }]);
           }
-          return { text: "Turn 2 resumed cleanly.", toolCalls: [], stopReason: "end_turn", usage: null };
+          return {
+            text: "Turn 2 resumed cleanly.",
+            toolCalls: [],
+            stopReason: "end_turn",
+            usage: null,
+          };
         },
       },
       runAgentSession: async ({ params }) => {
         resumedSystemPrompt = params.systemInstruction;
         return {
-          text: specialistEnvelope({ headline: "Follow-up complete.", conclusion: "Quota resolved cleanly." }),
+          text: specialistEnvelope({
+            headline: "Follow-up complete.",
+            conclusion: "Quota resolved cleanly.",
+          }),
           modelUsed: "gemini-3.8-flash",
           providerUsed: "google",
         };

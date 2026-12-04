@@ -15,7 +15,7 @@
   "witness_signal_weight": 0.25,
   "require_order_swap_agreement": true,
   "scan_detection": {
-    "min_needs_ocr_ratio": 0.50,
+    "min_needs_ocr_ratio": 0.5,
     "low_ocr_confidence_threshold": 0.65,
     "stamp_dpi": 96
   }

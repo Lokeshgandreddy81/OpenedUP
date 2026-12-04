@@ -129,7 +129,15 @@ export async function renderPdfPagesForOcr(pdfBuffer: Buffer): Promise<RenderedP
       path.join(process.cwd(), "python", "src", "pdf_page_renderer.py"),
       path.join(process.cwd(), "..", "python", "src", "pdf_page_renderer.py"),
       fileURLToPath(new URL("../../../../../python/src/pdf_page_renderer.py", import.meta.url)),
-      path.join(os.homedir(), "Desktop", "PEERS", "journal", "python", "src", "pdf_page_renderer.py"),
+      path.join(
+        os.homedir(),
+        "Desktop",
+        "PEERS",
+        "journal",
+        "python",
+        "src",
+        "pdf_page_renderer.py"
+      ),
       path.join(os.homedir(), "Desktop", "journal", "python", "src", "pdf_page_renderer.py"),
     ];
     const rendererPath = scriptCandidates.find((candidate) => fs.existsSync(candidate));
@@ -240,21 +248,19 @@ async function runShadowComparison(params: {
   try {
     await fs.promises.writeFile(tempFilePath, params.pdfBuffer);
     const isOcrEnabled = process.env["CHAPTER_ENGINE_OCR_ENABLED"] === "true";
-    const v2Args = [params.v2CliPath, tempFilePath, params.accurateTitle || params.fileName || "Document"];
+    const v2Args = [
+      params.v2CliPath,
+      tempFilePath,
+      params.accurateTitle || params.fileName || "Document",
+    ];
     if (isOcrEnabled) {
       v2Args.push("--ocr");
     }
-    const { stdout } = await execFileAsync(
-      params.pythonBinary,
-      v2Args,
-      {
-        maxBuffer: 64 * 1024 * 1024,
-        timeout: 60_000,
-        env: isOcrEnabled
-          ? { ...process.env, CHAPTER_ENGINE_OCR_ENABLED: "true" }
-          : process.env,
-      }
-    );
+    const { stdout } = await execFileAsync(params.pythonBinary, v2Args, {
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 60_000,
+      env: isOcrEnabled ? { ...process.env, CHAPTER_ENGINE_OCR_ENABLED: "true" } : process.env,
+    });
     const v2Ms = Date.now() - v2Start;
     if (!stdout || !stdout.trim()) return;
     const v2Output = JSON.parse(stdout.trim());
@@ -355,7 +361,12 @@ async function runShadowComparison(params: {
 }
 
 export async function parsePdfChapters(
-  params: { mimeType?: string; base64Data?: string; pdfBuffer?: Buffer; fileName?: string } & ParsePdfModelOptions
+  params: {
+    mimeType?: string;
+    base64Data?: string;
+    pdfBuffer?: Buffer;
+    fileName?: string;
+  } & ParsePdfModelOptions
 ): Promise<ParsedPdfResult> {
   const startTime = Date.now();
   const { mimeType, base64Data, fileName } = params;
@@ -365,9 +376,7 @@ export async function parsePdfChapters(
     pdfBuffer = params.pdfBuffer;
   } else {
     const raw = base64Data || "";
-    const cleanBase64 = raw.includes(",")
-      ? raw.slice(raw.indexOf(",") + 1).trim()
-      : raw.trim();
+    const cleanBase64 = raw.includes(",") ? raw.slice(raw.indexOf(",") + 1).trim() : raw.trim();
 
     if (!cleanBase64) {
       throw new AppError("No PDF data provided.", 400);
@@ -446,17 +455,11 @@ export async function parsePdfChapters(
         if (isOcrEnabled) {
           v2Args.push("--ocr");
         }
-        const { stdout } = await execFileAsync(
-          pythonBinary,
-          v2Args,
-          {
-            maxBuffer: 64 * 1024 * 1024,
-            timeout: 60_000,
-            env: isOcrEnabled
-              ? { ...process.env, CHAPTER_ENGINE_OCR_ENABLED: "true" }
-              : process.env,
-          }
-        );
+        const { stdout } = await execFileAsync(pythonBinary, v2Args, {
+          maxBuffer: 64 * 1024 * 1024,
+          timeout: 60_000,
+          env: isOcrEnabled ? { ...process.env, CHAPTER_ENGINE_OCR_ENABLED: "true" } : process.env,
+        });
         if (stdout && stdout.trim()) {
           v2Output = JSON.parse(stdout.trim());
         }
@@ -521,10 +524,13 @@ export async function parsePdfChapters(
             rawChapters.length === 0;
 
           if (v2ScannedNeedsOcr && params.apiKey) {
-            logEvent("INFO chapter_engine_v2 scanned PDF without local OCR, falling through to vision OCR", {
-              documentHash,
-              totalPages: Math.max(accuratePageCount, Number(v2Output["total_pages"]) || 1),
-            });
+            logEvent(
+              "INFO chapter_engine_v2 scanned PDF without local OCR, falling through to vision OCR",
+              {
+                documentHash,
+                totalPages: Math.max(accuratePageCount, Number(v2Output["total_pages"]) || 1),
+              }
+            );
           } else {
             const reportedPages = Math.max(accuratePageCount, Number(v2Output["total_pages"]) || 1);
             const { chapters: normalizedChapters, totalPages: calculatedTotal } =
@@ -553,8 +559,9 @@ export async function parsePdfChapters(
               status: v2Output["status"] as ParsedPdfResult["status"],
               confidence:
                 typeof v2Output["confidence"] === "number" ? v2Output["confidence"] : undefined,
-              uncertain_boundaries:
-                v2Output["uncertain_boundaries"] as ParsedPdfResult["uncertain_boundaries"],
+              uncertain_boundaries: v2Output[
+                "uncertain_boundaries"
+              ] as ParsedPdfResult["uncertain_boundaries"],
               flags: Array.isArray(v2Output["flags"]) ? (v2Output["flags"] as string[]) : undefined,
               extraction_result: validatedExtraction,
             };
@@ -594,7 +601,9 @@ export async function parsePdfChapters(
                   JSON.stringify(v2Result.flags || []),
                   JSON.stringify(validatedExtraction?.signals_used || []),
                   JSON.stringify(validatedExtraction?.timings || {}),
-                  validatedExtraction?.llm_usage ? JSON.stringify(validatedExtraction.llm_usage) : null,
+                  validatedExtraction?.llm_usage
+                    ? JSON.stringify(validatedExtraction.llm_usage)
+                    : null,
                   Date.now()
                 );
             } catch {
@@ -613,7 +622,15 @@ export async function parsePdfChapters(
     path.join(process.cwd(), "python", "src", "pdf_chapter_extractor.py"),
     path.join(process.cwd(), "..", "python", "src", "pdf_chapter_extractor.py"),
     fileURLToPath(new URL("../../../../../python/src/pdf_chapter_extractor.py", import.meta.url)),
-    path.join(os.homedir(), "Desktop", "PEERS", "journal", "python", "src", "pdf_chapter_extractor.py"),
+    path.join(
+      os.homedir(),
+      "Desktop",
+      "PEERS",
+      "journal",
+      "python",
+      "src",
+      "pdf_chapter_extractor.py"
+    ),
     path.join(os.homedir(), "Desktop", "journal", "python", "src", "pdf_chapter_extractor.py"),
   ];
   let scriptPath = scriptCandidates[0]!;

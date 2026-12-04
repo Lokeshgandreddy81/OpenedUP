@@ -28,7 +28,10 @@ test("adaptive UI prompting is enabled by default and honors kill-switch or expl
   assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userId: null }), false);
   assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userId: "account-b" }), false);
   assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, providers: "openai" }), false);
-  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, models: "google:gemini-3.5-flash" }), false);
+  assert.equal(
+    isIntelligentUiAdaptiveEnabled({ ...eligible, models: "google:gemini-3.5-flash" }),
+    false
+  );
   assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, modelId: "unknown-model" }), false);
   assert.equal(
     isIntelligentUiAdaptiveEnabled({
@@ -43,7 +46,10 @@ test("adaptive UI prompting is enabled by default and honors kill-switch or expl
 
 test("adaptive UI prompting allows an explicitly listed user and exact provider:model", () => {
   assert.equal(isIntelligentUiAdaptiveEnabled(eligible), true);
-  assert.equal(isIntelligentUiAdaptiveEnabled({ ...eligible, userIds: "*", userId: "account-b" }), true);
+  assert.equal(
+    isIntelligentUiAdaptiveEnabled({ ...eligible, userIds: "*", userId: "account-b" }),
+    true
+  );
 });
 
 test("custom model routing requires an explicit known provider and its exact model key", () => {

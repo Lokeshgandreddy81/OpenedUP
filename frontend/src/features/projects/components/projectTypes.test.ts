@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  MAX_PROJECT_TOKENS,
-  estimateProjectTokens,
-  formatTokens,
-} from "./projectTypes.js";
+import { MAX_PROJECT_TOKENS, estimateProjectTokens, formatTokens } from "./projectTypes.js";
 
 test("estimateProjectTokens: returns 0 when no instructions or files provided", () => {
   assert.equal(estimateProjectTokens(), 0);

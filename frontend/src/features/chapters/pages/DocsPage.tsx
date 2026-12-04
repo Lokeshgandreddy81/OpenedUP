@@ -68,7 +68,7 @@ export const DocsPage: React.FC = () => {
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible[0]) setActiveSection(visible[0].target.id);
       },
-      { root, rootMargin: "-18% 0px -68% 0px", threshold: 0 },
+      { root, rootMargin: "-18% 0px -68% 0px", threshold: 0 }
     );
     targets.forEach((target) => observer.observe(target));
     return () => observer.disconnect();
@@ -105,13 +105,23 @@ export const DocsPage: React.FC = () => {
 
       <div className="mx-auto flex w-full max-w-[1120px] items-start gap-12 px-5 pt-24 pb-24 sm:px-8 sm:pt-28 lg:px-10">
         <aside className="hidden w-[184px] shrink-0 pt-1 lg:sticky lg:top-28 lg:block">
-          <p className="mb-4 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-neutral-400">In this guide</p>
-          <SectionNavigation layout="vertical" onSelect={scrollToSection} activeId={activeSection} />
+          <p className="mb-4 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-neutral-400">
+            In this guide
+          </p>
+          <SectionNavigation
+            layout="vertical"
+            onSelect={scrollToSection}
+            activeId={activeSection}
+          />
         </aside>
 
         <main className="min-w-0 w-full max-w-[740px] flex-1">
           <DocsHero />
-          <SectionNavigation layout="horizontal" onSelect={scrollToSection} activeId={activeSection} />
+          <SectionNavigation
+            layout="horizontal"
+            onSelect={scrollToSection}
+            activeId={activeSection}
+          />
           <DocsGettingStarted />
           <DocsConcepts />
           <DocsByok />

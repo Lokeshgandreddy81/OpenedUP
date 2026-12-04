@@ -15,7 +15,10 @@ test("automated secrets leak detection: repository and bundles contain zero expo
     auditResult.clean,
     true,
     `Secrets audit failed with violations:\n${auditResult.findings
-      .map((f: { type: string; file: string; detail: string }) => `  - [${f.type}] ${f.file}: ${f.detail}`)
+      .map(
+        (f: { type: string; file: string; detail: string }) =>
+          `  - [${f.type}] ${f.file}: ${f.detail}`
+      )
       .join("\n")}`
   );
   assert.equal(auditResult.findings.length, 0);

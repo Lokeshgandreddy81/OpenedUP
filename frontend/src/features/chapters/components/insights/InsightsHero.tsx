@@ -52,8 +52,8 @@ export const InsightsHero: React.FC = () => (
     >
       <div className="grid grid-cols-2 rounded-[24px] bg-white/75 backdrop-blur-sm sm:grid-cols-4">
         {heroMetrics.map((metric) => (
-            <div key={metric.id} className="px-5 py-6 max-md:px-3 sm:px-7 sm:py-8">
-              <p className="text-[28px] font-medium tracking-[-0.035em] text-neutral-950 max-md:!text-[24px] sm:text-[34px]">
+          <div key={metric.id} className="px-5 py-6 max-md:px-3 sm:px-7 sm:py-8">
+            <p className="text-[28px] font-medium tracking-[-0.035em] text-neutral-950 max-md:!text-[24px] sm:text-[34px]">
               {metric.value}
             </p>
             <p className="mt-1 text-[12.5px] font-medium text-neutral-700">{metric.label}</p>

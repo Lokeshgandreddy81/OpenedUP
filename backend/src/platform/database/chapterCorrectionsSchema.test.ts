@@ -34,8 +34,7 @@ test("SQLite initializes the chapter corrections store used by chapter review", 
          LIMIT 1`
       )
       .get("user-1", "document-hash", "pipeline-1") as
-      | { version: number; user_output: string }
-      | undefined;
+      { version: number; user_output: string } | undefined;
 
     assert.equal(saved?.version, 1);
     assert.deepEqual(JSON.parse(saved?.user_output ?? "{}"), {

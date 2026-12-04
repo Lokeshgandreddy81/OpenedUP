@@ -174,7 +174,10 @@ export const ActiveRunsTray: React.FC<{
                   {statusLabel}
                 </span>
                 {run.isUnread && (
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-900" aria-label="Unread completion" />
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-900"
+                    aria-label="Unread completion"
+                  />
                 )}
               </button>
               {isStreaming && onStopRun && (
@@ -360,7 +363,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     const renderAccountMenu = (placement: "rail" | "mobile") => (
       <div
         data-account-menu-root
-        data-testid={placement === "rail" ? "primary-navigation-rail-account" : "mobile-account-menu"}
+        data-testid={
+          placement === "rail" ? "primary-navigation-rail-account" : "mobile-account-menu"
+        }
         onMouseEnter={keepAccountMenuOpen}
         onMouseLeave={closeAccountMenuSoon}
         className={placement === "rail" ? "relative mt-auto" : "relative md:hidden"}
@@ -405,7 +410,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                 {accountInitial}
               </span>
               <div className="min-w-0 flex-1 leading-tight">
-                <p className="truncate text-[13px] font-semibold text-neutral-900">{accountLabel}</p>
+                <p className="truncate text-[13px] font-semibold text-neutral-900">
+                  {accountLabel}
+                </p>
                 <p className="mt-0.5 text-[11px] text-neutral-500">Free</p>
               </div>
             </div>
@@ -436,7 +443,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
               }}
               className="flex h-8 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left font-medium text-neutral-700 transition-colors hover:bg-neutral-100/80 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
-              <MessageSquareQuote size={15} strokeWidth={1.7} className="shrink-0 text-neutral-500" />
+              <MessageSquareQuote
+                size={15}
+                strokeWidth={1.7}
+                className="shrink-0 text-neutral-500"
+              />
               <span className="flex-1">Feedback</span>
             </button>
             {user && (
@@ -632,9 +643,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                       size={14.5}
                       strokeWidth={1.6}
                       className={`transition-colors shrink-0 ${
-                        isNavActive
-                          ? "text-[#171717]"
-                          : "text-[#737373] group-hover:text-[#171717]"
+                        isNavActive ? "text-[#171717]" : "text-[#737373] group-hover:text-[#171717]"
                       }`}
                     />
                     <span>{item.label}</span>
@@ -971,7 +980,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                       }}
                       className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
                     >
-                      <Download size={13.5} strokeWidth={1.7} className="text-neutral-500 shrink-0" />
+                      <Download
+                        size={13.5}
+                        strokeWidth={1.7}
+                        className="text-neutral-500 shrink-0"
+                      />
                       <span>Export Markdown</span>
                     </button>
 
@@ -984,7 +997,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                       }}
                       className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
                     >
-                      <Download size={13.5} strokeWidth={1.7} className="text-neutral-500 shrink-0" />
+                      <Download
+                        size={13.5}
+                        strokeWidth={1.7}
+                        className="text-neutral-500 shrink-0"
+                      />
                       <span>Export JSON</span>
                     </button>
 

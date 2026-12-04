@@ -1040,7 +1040,12 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
   // Study mode lands inside the document: the reader opens on the first chapter by default.
   useEffect(() => {
-    if (!isPdfDocument || proofPhase !== "hidden" || computedRows.length === 0 || suppressAutoProof) {
+    if (
+      !isPdfDocument ||
+      proofPhase !== "hidden" ||
+      computedRows.length === 0 ||
+      suppressAutoProof
+    ) {
       return;
     }
     handleSelectReceiptRow(computedRows[0].row);
@@ -2081,10 +2086,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                             (p) => (p.docIndex ?? p.globalIndex) === docSec.docIndex
                           );
                           return (
-                            <div
-                              key={`doc-group-${docSec.docIndex}`}
-                              className="flex flex-col"
-                            >
+                            <div key={`doc-group-${docSec.docIndex}`} className="flex flex-col">
                               {/* Document Section Header - Flat, borderless */}
                               <div className="w-full flex items-center gap-0.5 rounded-xl hover:bg-neutral-100/70 transition-colors group">
                                 <button
@@ -2235,22 +2237,22 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               activeProofRowObj &&
               (proofPhase === "entering" || proofPhase === "active" || proofPhase === "exiting")
             ) && (
-            <div className="absolute top-3.5 left-3.5 z-40 animate-fade-in flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setIsSidebarOpen(true)}
-                title="Open sidebar"
-                aria-label="Open sidebar"
-                className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-0 shadow-none ${
-                  isPdfDocument
-                    ? "bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900"
-                    : "bg-transparent hover:bg-white/20 text-white"
-                }`}
-              >
-                <Menu size={18} strokeWidth={1.8} aria-hidden={true} />
-              </button>
-            </div>
-          )}
+              <div className="absolute top-3.5 left-3.5 z-40 animate-fade-in flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarOpen(true)}
+                  title="Open sidebar"
+                  aria-label="Open sidebar"
+                  className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-0 shadow-none ${
+                    isPdfDocument
+                      ? "bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-neutral-900"
+                      : "bg-transparent hover:bg-white/20 text-white"
+                  }`}
+                >
+                  <Menu size={18} strokeWidth={1.8} aria-hidden={true} />
+                </button>
+              </div>
+            )}
           {isPdfDocument && activeNavTab === "roadmap" ? (
             <Suspense fallback={null}>
               <LazyRoadmapCanvas
@@ -2281,11 +2283,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 navigableRows={navigableRows}
                 allRows={computedRows}
                 photo={activeProofPhoto}
-                extractionStatus={activeProofRowObj.extraction_status || activeProofPhoto?.extractionStatus}
-                uncertainBoundaries={activeProofRowObj.uncertain_boundaries || activeProofPhoto?.uncertainBoundaries}
-                pipelineVersion={activeProofRowObj.pipeline_version || activeProofPhoto?.pipelineVersion}
+                extractionStatus={
+                  activeProofRowObj.extraction_status || activeProofPhoto?.extractionStatus
+                }
+                uncertainBoundaries={
+                  activeProofRowObj.uncertain_boundaries || activeProofPhoto?.uncertainBoundaries
+                }
+                pipelineVersion={
+                  activeProofRowObj.pipeline_version || activeProofPhoto?.pipelineVersion
+                }
                 documentHash={activeProofRowObj.document_hash || activeProofPhoto?.documentHash}
-                confidence={activeProofRowObj.extraction_confidence ?? activeProofPhoto?.extractionConfidence}
+                confidence={
+                  activeProofRowObj.extraction_confidence ?? activeProofPhoto?.extractionConfidence
+                }
                 mainCurrency={reconciliation.mainCurrency}
                 isSidebarOpen={isChaptersDrawerOpen}
                 onOpenSidebar={() => {
@@ -2364,7 +2374,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         value={
                           DUPLICATE_REVIEW_MODELS.some((m) => m.id === receiptModel)
                             ? receiptModel
-                            : DUPLICATE_REVIEW_MODELS[0]?.id ?? receiptModel
+                            : (DUPLICATE_REVIEW_MODELS[0]?.id ?? receiptModel)
                         }
                         onChange={(e) => onReceiptModelChange(e.target.value)}
                         className="h-9 w-full rounded-xl border border-neutral-200 bg-white px-3 text-[12px] text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"

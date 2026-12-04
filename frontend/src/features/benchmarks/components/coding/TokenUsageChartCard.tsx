@@ -57,7 +57,11 @@ export const TokenUsageChartCard: React.FC = () => {
 
   return (
     <div className="w-full max-w-[1560px] mx-auto font-sans">
-      <div ref={containerRef} className="w-full bg-white relative select-none overflow-x-auto" data-mobile-horizontal-scroll="intentional">
+      <div
+        ref={containerRef}
+        className="w-full bg-white relative select-none overflow-x-auto"
+        data-mobile-horizontal-scroll="intentional"
+      >
         <div className="p-6 sm:p-10 lg:p-12">
           {/* ── Title, Subtitle & Action Controls Row ── */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 mb-8">

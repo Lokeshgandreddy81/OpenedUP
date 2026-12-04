@@ -11,7 +11,10 @@ import type {
   BestPracticeStage,
   BestPracticeStatus,
 } from "../pages/catalog/bestPractices/awsBestPracticeData";
-import { flattenTreeSectionsToTopics, type RoadmapTopicStatus } from "../services/roadmapProgressStore";
+import {
+  flattenTreeSectionsToTopics,
+  type RoadmapTopicStatus,
+} from "../services/roadmapProgressStore";
 import { useRoadmapProgressController } from "./RoadmapIdContext";
 import { RoadmapPathLensBar, useRoadmapPathLens } from "./RoadmapPathLensBar";
 import { RoadmapSplitLayout } from "./RoadmapSplitLayout";
@@ -360,12 +363,7 @@ export const BestPracticeRoadmapPage: React.FC<BestPracticeRoadmapPageProps> = (
   const pathLens = useRoadmapPathLens(sections, getStatus);
   const outline = useRoadmapOutline(sections, controller.progress);
 
-  const inspectorProps = buildInspectorProps(
-    controller,
-    title,
-    topics.length,
-    handleSelectRoadmap
-  );
+  const inspectorProps = buildInspectorProps(controller, title, topics.length, handleSelectRoadmap);
 
   return (
     <RoadmapSplitLayout inspector={inspectorProps} className="text-neutral-900">
@@ -445,7 +443,9 @@ export const BestPracticeRoadmapPage: React.FC<BestPracticeRoadmapPageProps> = (
                       onInspectNode={controller.openTopic}
                       onSelectRoadmap={handleSelectRoadmap}
                     />
-                    {stage.noteAfter ? <RoadmapNoteBanner>{stage.noteAfter}</RoadmapNoteBanner> : null}
+                    {stage.noteAfter ? (
+                      <RoadmapNoteBanner>{stage.noteAfter}</RoadmapNoteBanner>
+                    ) : null}
                     {stage.projectIdea ? (
                       <RoadmapCheckpointButton
                         stageId={stage.id}

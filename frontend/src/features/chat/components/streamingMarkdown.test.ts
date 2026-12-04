@@ -18,10 +18,7 @@ test("does not rewrite multiplication, word separators, escaped markers, or inco
 });
 
 test("does not interpret emphasis markers inside an incomplete inline code span", () => {
-  assert.equal(
-    completeStreamingInlineMarkdown("Code `**literal**"),
-    "Code `**literal**`"
-  );
+  assert.equal(completeStreamingInlineMarkdown("Code `**literal**"), "Code `**literal**`");
   assert.equal(completeStreamingInlineMarkdown("Code `literal\\`"), "Code `literal\\`");
 });
 

@@ -154,9 +154,7 @@ export const LearningPlanCapsule: React.FC<LearningPlanCapsuleProps> = ({
               strokeLinecap="round"
             />
           </svg>
-          <span className="truncate">
-            {primaryTrack ? primaryTrack.title : "My plan"}
-          </span>
+          <span className="truncate">{primaryTrack ? primaryTrack.title : "My plan"}</span>
           <span className="shrink-0 text-[12px] font-[440] text-[#5c5c5c] tabular-nums">
             {overview.completedTopics}/{effectiveTopics} ·{" "}
             {formatRoadmapPercent(overview.completedTopics, overview.percent)}

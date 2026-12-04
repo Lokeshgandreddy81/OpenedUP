@@ -24,7 +24,11 @@ import { useChatAuth } from "../../../app/auth/useChatAuth";
 import { ArtifactContentView } from "../components/ArtifactContentView";
 import { ArtifactCodeEditor } from "../components/ArtifactCodeEditor";
 import { prepareArtifactExportContent } from "@charan-interiors/contracts";
-import { getArtifactExtension, getArtifactFileInfo, formatArtifactSize } from "../utils/artifactFormats";
+import {
+  getArtifactExtension,
+  getArtifactFileInfo,
+  formatArtifactSize,
+} from "../utils/artifactFormats";
 import { diffArtifactContent } from "../utils/artifactDiff";
 import { extractPdfText } from "../services/pdfTextImport";
 import { ArtifactsIntroModal } from "../components/ArtifactsIntroModal";
@@ -780,7 +784,9 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
             </h1>
             {!loading && filteredArtifacts.length > 0 && (
               <p aria-live="polite" className="mt-1 text-sm text-neutral-500">
-                <span className="tabular-nums font-medium text-neutral-700">{filteredArtifacts.length}</span>{" "}
+                <span className="tabular-nums font-medium text-neutral-700">
+                  {filteredArtifacts.length}
+                </span>{" "}
                 {filteredArtifacts.length === 1 ? "artifact" : "artifacts"}
               </p>
             )}
@@ -1358,7 +1364,11 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                 </button>
                 <button
                   type="button"
-                  aria-label={copiedId === selectedArtifact.id ? "Content copied to clipboard" : "Copy content"}
+                  aria-label={
+                    copiedId === selectedArtifact.id
+                      ? "Content copied to clipboard"
+                      : "Copy content"
+                  }
                   onClick={() => handleCopy(selectedArtifact.id, selectedArtifact.content)}
                   className="inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200/60 bg-white px-3 text-[11px] font-medium text-neutral-700 shadow-2xs transition-colors hover:bg-neutral-50 hover:text-neutral-950 active:scale-95"
                 >
@@ -1446,7 +1456,8 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                       Comparing versions
                     </span>
                     <span className="text-[11px] text-neutral-500">
-                      ({new Date(compareVersion.updatedAt).toLocaleDateString(undefined, {
+                      (
+                      {new Date(compareVersion.updatedAt).toLocaleDateString(undefined, {
                         month: "short",
                         day: "numeric",
                         hour: "2-digit",
@@ -1558,9 +1569,7 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                         <div className="border-r border-neutral-200/60 px-3 py-1.5">
                           Earlier Version
                         </div>
-                        <div className="px-3 py-1.5">
-                          Current Version
-                        </div>
+                        <div className="px-3 py-1.5">Current Version</div>
                       </div>
                       <div className="divide-y divide-neutral-200/60 font-mono text-[11px] leading-5">
                         {diff.splitRows.map((row, index) => (
@@ -1619,7 +1628,9 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                   </span>
                 </div>
                 {artifactVersions.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-neutral-500">No earlier versions yet.</p>
+                  <p className="py-4 text-center text-xs text-neutral-500">
+                    No earlier versions yet.
+                  </p>
                 ) : (
                   <div className="max-h-52 divide-y divide-neutral-200/60 overflow-y-auto pr-1">
                     {artifactVersions.map((version, vIndex) => (
@@ -1644,7 +1655,9 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                                   minute: "2-digit",
                                 })}
                               </span>
-                              <span aria-hidden="true" className="text-neutral-300">·</span>
+                              <span aria-hidden="true" className="text-neutral-300">
+                                ·
+                              </span>
                               <span className="font-mono text-[10px] text-neutral-400">
                                 {formatArtifactSize(version.content.length)}
                               </span>
@@ -1951,7 +1964,10 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
         >
           <div className="w-full max-w-sm rounded-2xl border border-neutral-200/60 bg-white p-5 shadow-2xl">
-            <h2 id="delete-artifact-title" className="text-base font-serif font-semibold tracking-tight text-neutral-950">
+            <h2
+              id="delete-artifact-title"
+              className="text-base font-serif font-semibold tracking-tight text-neutral-950"
+            >
               Delete this artifact?
             </h2>
             <p className="mt-2 break-words text-sm text-neutral-600">
@@ -2181,7 +2197,9 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
                     className="mb-2 flex items-center justify-between text-xs font-medium uppercase tracking-wide text-neutral-500"
                   >
                     <span>Content</span>
-                    <span className="tabular-nums font-mono text-[11px]">{newContent.length.toLocaleString()} / 200,000</span>
+                    <span className="tabular-nums font-mono text-[11px]">
+                      {newContent.length.toLocaleString()} / 200,000
+                    </span>
                   </label>
                   <textarea
                     id="artifact-content"
@@ -2258,7 +2276,10 @@ export const ArtifactsScreen: React.FC<ArtifactsScreenProps> = ({ onNavigateToCh
           className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
         >
           <div className="w-full max-w-sm rounded-2xl border border-neutral-200/60 bg-white p-5 shadow-2xl">
-            <h2 id="discard-artifact-title" className="text-base font-serif font-semibold tracking-tight text-neutral-950">
+            <h2
+              id="discard-artifact-title"
+              className="text-base font-serif font-semibold tracking-tight text-neutral-950"
+            >
               Discard unsaved changes?
             </h2>
             <p className="mt-2 text-sm text-neutral-600">

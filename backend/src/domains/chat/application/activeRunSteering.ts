@@ -18,10 +18,7 @@ export interface RegisteredActiveChatRun {
 }
 
 export type InjectSteeringResult =
-  | "injected"
-  | "already_streaming_final"
-  | "not_found"
-  | "unauthorized";
+  "injected" | "already_streaming_final" | "not_found" | "unauthorized";
 
 const activeRuns = new Map<string, ActiveRunEntry>();
 
@@ -35,7 +32,7 @@ export function normalizeActiveRunId(raw: unknown): string | null {
 export function sanitizeSteeringNote(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const cleaned = raw
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ")
+    .replace(/(?:(?![\t\n\r])\p{Cc})/gu, " ")
     .replace(/\r\n/g, "\n")
     .trim()
     .slice(0, MAX_STEERING_NOTE_CHARS);

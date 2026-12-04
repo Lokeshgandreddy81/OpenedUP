@@ -14,7 +14,11 @@ export interface RoadmapSplitLayoutProps {
   children: React.ReactNode;
   inspector: Omit<
     RoadmapTopicInspectorProps,
-    "onResizeStart" | "onResizeByKeyboard" | "inspectorWidth" | "inspectorMinWidth" | "inspectorMaxWidth"
+    | "onResizeStart"
+    | "onResizeByKeyboard"
+    | "inspectorWidth"
+    | "inspectorMinWidth"
+    | "inspectorMaxWidth"
   > | null;
   positioning?: "fixed" | "relative";
   mainClassName?: string;
@@ -68,9 +72,7 @@ export const RoadmapSplitLayout: React.FC<RoadmapSplitLayoutProps> = ({
   }, []);
 
   const rootPositionClass =
-    resolvedPositioning === "relative"
-      ? "relative w-full h-full"
-      : "fixed inset-0 z-[60]";
+    resolvedPositioning === "relative" ? "relative w-full h-full" : "fixed inset-0 z-[60]";
 
   return (
     <div
@@ -80,7 +82,9 @@ export const RoadmapSplitLayout: React.FC<RoadmapSplitLayoutProps> = ({
         inspector ? "has-roadmap-inspector" : ""
       } ${className}`}
     >
-      <div className={`roadmap-preview-main relative flex min-h-0 min-w-0 flex-1 flex-col ${mainClassName}`}>
+      <div
+        className={`roadmap-preview-main relative flex min-h-0 min-w-0 flex-1 flex-col ${mainClassName}`}
+      >
         {children}
       </div>
       {inspector && (

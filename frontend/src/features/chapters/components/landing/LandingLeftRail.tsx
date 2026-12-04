@@ -29,7 +29,11 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
   ];
   const sections = sectionLinks ?? defaultSections;
   const primaryLinks = [
-    { label: "Home", current: activePage === "home", onClick: () => (activePage === "home" ? onSectionClick("top") : navigate("/")) },
+    {
+      label: "Home",
+      current: activePage === "home",
+      onClick: () => (activePage === "home" ? onSectionClick("top") : navigate("/")),
+    },
     { label: "Product", current: activePage === "product", onClick: () => navigate("/features") },
     { label: "Pricing", current: activePage === "pricing", onClick: () => navigate("/pricing") },
   ];
@@ -37,7 +41,9 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
   const [indicatorIndex, setIndicatorIndex] = useState(() => {
     try {
       const previousIndex = Number(window.sessionStorage.getItem("sara:landing-nav-origin-v2"));
-      return Number.isInteger(previousIndex) && previousIndex >= 0 && previousIndex < primaryLinks.length
+      return Number.isInteger(previousIndex) &&
+        previousIndex >= 0 &&
+        previousIndex < primaryLinks.length
         ? previousIndex
         : activeLinkIndex;
     } catch {
@@ -74,20 +80,16 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
         className="group inline-flex w-fit items-center gap-2 text-[#0b1015] no-underline transition select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0562ef]"
         aria-label="Sara Home"
       >
-        <img
-          src="/logos/brand-logo.png"
-          alt="Sara"
-          className="h-6 w-6 object-contain shrink-0"
-        />
-        <img
-          src="/logos/sara-wordmark.svg"
-          alt="SARA"
-          className="h-4 w-auto object-contain"
-        />
+        <img src="/logos/brand-logo.png" alt="Sara" className="h-6 w-6 object-contain shrink-0" />
+        <img src="/logos/sara-wordmark.svg" alt="SARA" className="h-4 w-auto object-contain" />
       </a>
 
       {/* Human / Agent format switcher */}
-      <div role="group" aria-label="Choose Sara experience" className="mt-7 inline-flex w-fit items-center border border-[#d8dadd] bg-[#f3f4f5] p-[3px] gap-[2px] text-[12px] font-medium leading-[16px]">
+      <div
+        role="group"
+        aria-label="Choose Sara experience"
+        className="mt-7 inline-flex w-fit items-center border border-[#d8dadd] bg-[#f3f4f5] p-[3px] gap-[2px] text-[12px] font-medium leading-[16px]"
+      >
         <button
           type="button"
           onClick={() => onViewModeChange?.("human")}
@@ -108,7 +110,10 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
       </div>
 
       {/* Primary site navigation */}
-      <nav aria-label="Main navigation" className="relative mt-10 flex flex-col items-stretch gap-1 text-[15px] leading-5 tracking-[-0.01em] font-normal">
+      <nav
+        aria-label="Main navigation"
+        className="relative mt-10 flex flex-col items-stretch gap-1 text-[15px] leading-5 tracking-[-0.01em] font-normal"
+      >
         {activeLinkIndex >= 0 && (
           <span
             aria-hidden="true"
@@ -123,7 +128,10 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
             onClick={() => {
               if (!item.current) {
                 try {
-                  window.sessionStorage.setItem("sara:landing-nav-origin-v2", String(activeLinkIndex));
+                  window.sessionStorage.setItem(
+                    "sara:landing-nav-origin-v2",
+                    String(activeLinkIndex)
+                  );
                 } catch {
                   // Navigation remains available when storage is unavailable.
                 }
@@ -141,7 +149,12 @@ export const LandingLeftRail: React.FC<LandingLeftRailProps> = ({
           className="group flex min-h-10 w-full items-center gap-2 px-3 text-[15px] text-[#555b62] no-underline transition-colors hover:bg-[#0b101505] hover:text-[#0b1015] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0562ef]"
         >
           <span>Docs</span>
-          <span aria-hidden="true" className="text-[13px] text-[#858b92] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+          <span
+            aria-hidden="true"
+            className="text-[13px] text-[#858b92] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          >
+            ↗
+          </span>
         </a>
       </nav>
 

@@ -5,7 +5,8 @@ import path from "node:path";
 
 const screenshots = path.resolve("audit-screenshots/artifacts");
 const portraitWidths = [320, 375, 414, 768, 1024, 1440];
-const longDocumentTitle = "A very long mobile document title that should wrap without breaking the preview dialog";
+const longDocumentTitle =
+  "A very long mobile document title that should wrap without breaking the preview dialog";
 const artifact = {
   id: "mobile-doc-1",
   title: longDocumentTitle,
@@ -25,56 +26,101 @@ const artifact = {
 async function installArtifactFixtures(page: Page, mode: "empty" | "populated" = "populated") {
   await page.addInitScript(() => {
     const signedOutPaths = new Set([
-      "/", "/welcome", "/sign-in", "/auth/callback", "/create-account",
-      "/verify-email", "/auth/confirm", "/reset-password", "/login", "/signup",
+      "/",
+      "/welcome",
+      "/sign-in",
+      "/auth/callback",
+      "/create-account",
+      "/verify-email",
+      "/auth/confirm",
+      "/reset-password",
+      "/login",
+      "/signup",
     ]);
     localStorage.setItem("sara-e2e-signed-out", String(signedOutPaths.has(location.pathname)));
     localStorage.setItem("sara_artifacts_intro_v7_e2e-sara-mobile-user", "true");
     localStorage.setItem("sara_artifacts_intro_v7", "true");
   });
-  await page.route((url) => new URL(url).pathname.startsWith("/api/"), async (route) => {
-    const url = new URL(route.request().url());
-    if (url.pathname === "/api/artifacts" && route.request().method() === "GET") {
+  await page.route(
+    (url) => new URL(url).pathname.startsWith("/api/"),
+    async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/artifacts" && route.request().method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ artifacts: mode === "populated" ? [artifact] : [] }),
+        });
+        return;
+      }
+      if (url.pathname === "/api/artifacts" && route.request().method() === "POST") {
+        const item = route.request().postDataJSON();
+        await route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({
+            artifact: {
+              ...item,
+              id: "imported-mobile-note",
+              createdAt: 1_700_000_000_000,
+              updatedAt: 1_700_000_000_000,
+              isOwner: true,
+            },
+          }),
+        });
+        return;
+      }
+      if (url.pathname === "/api/artifacts/import") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ imported: 0 }),
+        });
+        return;
+      }
+      if (url.pathname.endsWith("/share")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ shared: true }),
+        });
+        return;
+      }
+      if (url.pathname.endsWith("/versions")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ versions: [] }),
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ artifacts: mode === "populated" ? [artifact] : [] }),
+        body: JSON.stringify({}),
       });
-      return;
     }
-    if (url.pathname === "/api/artifacts" && route.request().method() === "POST") {
-      const item = route.request().postDataJSON();
-      await route.fulfill({
-        status: 201,
-        contentType: "application/json",
-        body: JSON.stringify({ artifact: { ...item, id: "imported-mobile-note", createdAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000, isOwner: true } }),
-      });
-      return;
-    }
-    if (url.pathname === "/api/artifacts/import") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ imported: 0 }) });
-      return;
-    }
-    if (url.pathname.endsWith("/share")) {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ shared: true }) });
-      return;
-    }
-    if (url.pathname.endsWith("/versions")) {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ versions: [] }) });
-      return;
-    }
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({}) });
-  });
+  );
 }
 
-async function openArtifacts(page: Page, width: number, height = 900, mode: "empty" | "populated" = "populated") {
+async function openArtifacts(
+  page: Page,
+  width: number,
+  height = 900,
+  mode: "empty" | "populated" = "populated"
+) {
   await page.setViewportSize({ width, height });
   await installArtifactFixtures(page, mode);
   await page.goto("/chat?view=artifacts", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Artifacts" })).toBeVisible({ timeout: 15_000 });
 }
 
-async function assertDialogFits(page: Page, dialog: ReturnType<Page["getByRole"]>, width: number, height: number) {
+async function assertDialogFits(
+  page: Page,
+  dialog: ReturnType<Page["getByRole"]>,
+  width: number,
+  height: number
+) {
   await expect(dialog).toBeVisible();
   const geometry = await dialog.evaluate((element) => {
     const rect = element.getBoundingClientRect();
@@ -86,14 +132,24 @@ async function assertDialogFits(page: Page, dialog: ReturnType<Page["getByRole"]
       pageWidth: document.documentElement.scrollWidth,
       bodyWidth: document.body.scrollWidth,
       viewportWidth: innerWidth,
-      smallTargets: Array.from(element.querySelectorAll("button, a[href], input, select, textarea, [role=button]"))
+      smallTargets: Array.from(
+        element.querySelectorAll("button, a[href], input, select, textarea, [role=button]")
+      )
         .filter((control) => {
           const style = getComputedStyle(control);
           const box = control.getBoundingClientRect();
-          return style.display !== "none" && style.visibility !== "hidden" && box.width > 0 && box.height > 0 && (box.width < 44 || box.height < 44);
+          return (
+            style.display !== "none" &&
+            style.visibility !== "hidden" &&
+            box.width > 0 &&
+            box.height > 0 &&
+            (box.width < 44 || box.height < 44)
+          );
         })
         .map((control) => ({
-          name: (control.getAttribute("aria-label") || control.textContent || control.tagName).trim().slice(0, 60),
+          name: (control.getAttribute("aria-label") || control.textContent || control.tagName)
+            .trim()
+            .slice(0, 60),
           width: Math.round(control.getBoundingClientRect().width),
           height: Math.round(control.getBoundingClientRect().height),
         })),
@@ -105,14 +161,17 @@ async function assertDialogFits(page: Page, dialog: ReturnType<Page["getByRole"]
   expect(geometry.right).toBeLessThanOrEqual(width + 1);
   expect(geometry.top).toBeGreaterThanOrEqual(-1);
   expect(geometry.bottom).toBeLessThanOrEqual(height + 1);
-  if (width < 1024) expect(geometry.smallTargets, "visible dialog controls need 44px touch targets").toEqual([]);
+  if (width < 1024)
+    expect(geometry.smallTargets, "visible dialog controls need 44px touch targets").toEqual([]);
   return geometry;
 }
 
 test.describe("artifact and document mobile states", () => {
   test.setTimeout(120_000);
 
-  test("empty library opens a usable document editor at every required viewport", async ({ page }) => {
+  test("empty library opens a usable document editor at every required viewport", async ({
+    page,
+  }) => {
     await mkdir(screenshots, { recursive: true });
     for (const width of portraitWidths) {
       await openArtifacts(page, width, 900, "empty");
@@ -129,13 +188,18 @@ test.describe("artifact and document mobile states", () => {
         expect(await content.evaluate((el) => getComputedStyle(el).fontSize)).toBe("16px");
       }
       await assertDialogFits(page, dialog, width, 900);
-      await page.screenshot({ path: path.join(screenshots, `editor-${width}.png`), animations: "disabled" });
+      await page.screenshot({
+        path: path.join(screenshots, `editor-${width}.png`),
+        animations: "disabled",
+      });
       await dialog.getByRole("button", { name: "Close artifact editor" }).click();
       await expect(dialog).toHaveCount(0);
     }
   });
 
-  test("Markdown import opens the imported artifact preview at every viewport", async ({ page }) => {
+  test("Markdown import opens the imported artifact preview at every viewport", async ({
+    page,
+  }) => {
     await mkdir(screenshots, { recursive: true });
     for (const width of [...portraitWidths, 667]) {
       const height = width === 667 ? 375 : 900;
@@ -150,12 +214,20 @@ test.describe("artifact and document mobile states", () => {
       const geometry = await assertDialogFits(page, dialog, width, height);
       await expect(dialog.getByText("Imported text stays readable on a phone.")).toBeVisible();
       expect(geometry.pageWidth).toBeLessThanOrEqual(width);
-      await page.screenshot({ path: path.join(screenshots, `import-preview-${width}${width === 667 ? "-landscape" : ""}.png`), animations: "disabled" });
+      await page.screenshot({
+        path: path.join(
+          screenshots,
+          `import-preview-${width}${width === 667 ? "-landscape" : ""}.png`
+        ),
+        animations: "disabled",
+      });
       await dialog.getByRole("button", { name: "Close artifact preview" }).click();
     }
   });
 
-  test("populated artifact preview, actions, sharing, and export fit across viewport sizes", async ({ page }) => {
+  test("populated artifact preview, actions, sharing, and export fit across viewport sizes", async ({
+    page,
+  }) => {
     await mkdir(screenshots, { recursive: true });
     for (const width of [...portraitWidths, 667]) {
       const height = width === 667 ? 375 : 900;
@@ -174,11 +246,18 @@ test.describe("artifact and document mobile states", () => {
         }));
         expect(scrollMetrics.overflowY).toMatch(/auto|scroll/);
         expect(scrollMetrics.scrollHeight).toBeGreaterThan(scrollMetrics.clientHeight);
-        await content.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+        await content.evaluate((element) => {
+          element.scrollTop = element.scrollHeight;
+        });
         await expect(dialog.getByText("Second section")).toBeVisible();
-        await content.evaluate((element) => { element.scrollTop = 0; });
+        await content.evaluate((element) => {
+          element.scrollTop = 0;
+        });
       }
-      await page.screenshot({ path: path.join(screenshots, `preview-${width}.png`), animations: "disabled" });
+      await page.screenshot({
+        path: path.join(screenshots, `preview-${width}.png`),
+        animations: "disabled",
+      });
 
       await dialog.getByRole("button", { name: "More" }).click();
       const actions = dialog.getByRole("group", { name: "More artifact actions" });
@@ -187,16 +266,28 @@ test.describe("artifact and document mobile states", () => {
       expect(actionBox?.x).toBeGreaterThanOrEqual(-1);
       expect((actionBox?.x ?? 0) + (actionBox?.width ?? 0)).toBeLessThanOrEqual(width + 1);
       if (width < 1024) {
-        const actionTargets = await actions.locator("button").evaluateAll((buttons) => buttons.map((button) => {
-          const rect = button.getBoundingClientRect();
-          return { text: button.textContent?.trim(), width: Math.round(rect.width), height: Math.round(rect.height) };
-        }).filter((box) => box.width < 44 || box.height < 44));
+        const actionTargets = await actions.locator("button").evaluateAll((buttons) =>
+          buttons
+            .map((button) => {
+              const rect = button.getBoundingClientRect();
+              return {
+                text: button.textContent?.trim(),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+              };
+            })
+            .filter((box) => box.width < 44 || box.height < 44)
+        );
         expect(actionTargets).toEqual([]);
       }
       if ([320, 375].includes(width)) {
         await actions.getByRole("button", { name: /Share with signed-in users/i }).click();
         await dialog.getByRole("button", { name: "More" }).click();
-        await expect(dialog.getByRole("group", { name: "More artifact actions" }).getByRole("button", { name: /Stop sharing/i })).toBeVisible();
+        await expect(
+          dialog
+            .getByRole("group", { name: "More artifact actions" })
+            .getByRole("button", { name: /Stop sharing/i })
+        ).toBeVisible();
       }
       if (width === 320) {
         const download = page.waitForEvent("download");
@@ -209,7 +300,9 @@ test.describe("artifact and document mobile states", () => {
     }
   });
 
-  test("editor save controls stay reachable when the mobile viewport height shrinks", async ({ page }) => {
+  test("editor save controls stay reachable when the mobile viewport height shrinks", async ({
+    page,
+  }) => {
     await openArtifacts(page, 375, 812, "empty");
     await page.getByRole("button", { name: /New document/i }).click();
     const dialog = page.getByRole("dialog", { name: "Create artifact" });
@@ -217,7 +310,9 @@ test.describe("artifact and document mobile states", () => {
     await dialog.getByLabel("Content").fill("First line\n".repeat(100));
     await page.setViewportSize({ width: 375, height: 360 });
     const form = dialog.locator("form");
-    await form.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    await form.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
     const save = dialog.getByRole("button", { name: "Save artifact" });
     await expect(save).toBeVisible();
     const box = await save.boundingBox();
@@ -226,7 +321,9 @@ test.describe("artifact and document mobile states", () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(360);
   });
 
-  test("chapter PDF preview renders and its controls stay inside every viewport", async ({ page }) => {
+  test("chapter PDF preview renders and its controls stay inside every viewport", async ({
+    page,
+  }) => {
     await mkdir(screenshots, { recursive: true });
     const pdf = await PDFDocument.create();
     const pdfPage = pdf.addPage([612, 792]);
@@ -258,36 +355,47 @@ test.describe("artifact and document mobile states", () => {
         receiptsCount: 1,
       };
       context.setPhotos([photo]);
-      context.setRows([{
-        id: "mobile-pdf-chapter-row",
-        row: 1,
-        photo_index: 1,
-        box_2d: [0, 0, 1000, 1000],
-        merchant: "Mobile Chapter One",
-        date: null,
-        time: null,
-        item_count: null,
-        printed_total: null,
-        handwritten_tip: null,
-        final_total: null,
-        currency: "USD",
-        tax: null,
-        tax_label: null,
-        category: "Other",
-        card_last4: null,
-        confidence: { merchant: 1, date: 1, printed_total: 1, handwritten_tip: 1, currency: 1, tax: 1 },
-        flags: [],
-        doc_index: 1,
-        doc_name: "Mobile fixture.pdf",
-        chapter_number: 1,
-        chapter_title: "Mobile Chapter One",
-        start_page: 1,
-        end_page: 1,
-        doc_total_pages: 1,
-        content: "A readable chapter for the mobile PDF preview test.",
-      }]);
+      context.setRows([
+        {
+          id: "mobile-pdf-chapter-row",
+          row: 1,
+          photo_index: 1,
+          box_2d: [0, 0, 1000, 1000],
+          merchant: "Mobile Chapter One",
+          date: null,
+          time: null,
+          item_count: null,
+          printed_total: null,
+          handwritten_tip: null,
+          final_total: null,
+          currency: "USD",
+          tax: null,
+          tax_label: null,
+          category: "Other",
+          card_last4: null,
+          confidence: {
+            merchant: 1,
+            date: 1,
+            printed_total: 1,
+            handwritten_tip: 1,
+            currency: 1,
+            tax: 1,
+          },
+          flags: [],
+          doc_index: 1,
+          doc_name: "Mobile fixture.pdf",
+          chapter_number: 1,
+          chapter_title: "Mobile Chapter One",
+          start_page: 1,
+          end_page: 1,
+          doc_total_pages: 1,
+          content: "A readable chapter for the mobile PDF preview test.",
+        },
+      ]);
     }, pdfBase64);
-    await page.waitForFunction(() => (window as any).__SHOBOX_APP_CONTEXT_VALUE__?.photos?.length === 1);
+    await page.waitForFunction(
+      () => (window as any).__SHOBOX_APP_CONTEXT_VALUE__?.photos?.length === 1
+    );
     await page.evaluate(() => {
       window.history.pushState({}, "", "/chat?view=chapters");
       window.dispatchEvent(new PopStateEvent("popstate"));
@@ -304,18 +412,38 @@ test.describe("artifact and document mobile states", () => {
         width: innerWidth,
         pageWidth: document.documentElement.scrollWidth,
         bodyWidth: document.body.scrollWidth,
-        smallTargets: Array.from(document.querySelectorAll("button, a[href], input, select, textarea"))
+        smallTargets: Array.from(
+          document.querySelectorAll("button, a[href], input, select, textarea")
+        )
           .filter((element) => {
             const style = getComputedStyle(element);
             const rect = element.getBoundingClientRect();
-            return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0 && (rect.width < 44 || rect.height < 44);
+            return (
+              style.display !== "none" &&
+              style.visibility !== "hidden" &&
+              rect.width > 0 &&
+              rect.height > 0 &&
+              (rect.width < 44 || rect.height < 44)
+            );
           })
-          .map((element) => ({ label: (element.getAttribute("aria-label") || element.textContent || "").trim().slice(0, 50), width: Math.round(element.getBoundingClientRect().width), height: Math.round(element.getBoundingClientRect().height) })),
+          .map((element) => ({
+            label: (element.getAttribute("aria-label") || element.textContent || "")
+              .trim()
+              .slice(0, 50),
+            width: Math.round(element.getBoundingClientRect().width),
+            height: Math.round(element.getBoundingClientRect().height),
+          })),
       }));
       expect(metrics.pageWidth).toBeLessThanOrEqual(width);
       expect(metrics.bodyWidth).toBeLessThanOrEqual(width);
       if (width < 1024) expect(metrics.smallTargets).toEqual([]);
-      await page.screenshot({ path: path.join(screenshots, `chapter-pdf-${width}${width === 667 ? "-landscape" : ""}.png`), animations: "disabled" });
+      await page.screenshot({
+        path: path.join(
+          screenshots,
+          `chapter-pdf-${width}${width === 667 ? "-landscape" : ""}.png`
+        ),
+        animations: "disabled",
+      });
     }
   });
 });

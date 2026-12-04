@@ -12,10 +12,7 @@ export interface PromptHistoryStepResult {
   text: string;
 }
 
-export function prependPromptHistory(
-  entries: readonly string[],
-  prompt: string
-): string[] {
+export function prependPromptHistory(entries: readonly string[], prompt: string): string[] {
   const normalized = prompt.trim();
   if (!normalized) return [...entries];
   if (entries[0] === normalized) return [...entries];

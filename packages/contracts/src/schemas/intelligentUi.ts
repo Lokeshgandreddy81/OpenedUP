@@ -985,12 +985,15 @@ const PresentationIntelligenceActivityBlockSchema = z
             category: z.enum(["analysis", "assumption_change", "recommendation", "plan_change"]),
             summary: z.string().trim().min(1).max(400),
             dateText: z.string().trim().min(1).max(64).optional(),
-            change: z.object({
-              label: z.string().trim().min(1).max(120),
-              before: z.string().trim().min(1).max(240),
-              after: z.string().trim().min(1).max(240),
-              reason: z.string().trim().min(1).max(240).optional(),
-            }).strict().optional(),
+            change: z
+              .object({
+                label: z.string().trim().min(1).max(120),
+                before: z.string().trim().min(1).max(240),
+                after: z.string().trim().min(1).max(240),
+                reason: z.string().trim().min(1).max(240).optional(),
+              })
+              .strict()
+              .optional(),
           })
           .strict()
       )
@@ -1002,10 +1005,18 @@ const PresentationIntelligenceActivityBlockSchema = z
     const ids = new Set<string>();
     block.entries.forEach((entry, index) => {
       if (entry.category === "plan_change" && !entry.change) {
-        context.addIssue({ code: "custom", path: ["entries", index, "change"], message: "Plan changes must include explicit before and after values." });
+        context.addIssue({
+          code: "custom",
+          path: ["entries", index, "change"],
+          message: "Plan changes must include explicit before and after values.",
+        });
       }
       if (entry.category !== "plan_change" && entry.change) {
-        context.addIssue({ code: "custom", path: ["entries", index, "change"], message: "Only plan change entries may include before and after values." });
+        context.addIssue({
+          code: "custom",
+          path: ["entries", index, "change"],
+          message: "Only plan change entries may include before and after values.",
+        });
       }
       if (ids.has(entry.id)) {
         context.addIssue({
@@ -1129,39 +1140,54 @@ const PresentationConstraintTrackerBlockSchema = z
   .object({
     kind: z.literal("constraint_tracker"),
     title: z.string().trim().min(1).max(160),
-    constraints: z.array(z.discriminatedUnion("type", [
-      z.object({
-        id: z.string().trim().min(1).max(64),
-        title: z.string().trim().min(1).max(160),
-        type: z.literal("budget"),
-        plannedAmount: finiteNumber.min(0).max(1_000_000_000_000),
-        maximumAmount: finiteNumber.min(0).max(1_000_000_000_000),
-        currency: z.string().trim().min(1).max(12),
-        basis: z.string().trim().min(1).max(300).optional(),
-      }).strict(),
-      z.object({
-        id: z.string().trim().min(1).max(64),
-        title: z.string().trim().min(1).max(160),
-        type: z.literal("deadline"),
-        plannedFinish: isoCalendarDate,
-        deadline: isoCalendarDate,
-        basis: z.string().trim().min(1).max(300).optional(),
-      }).strict(),
-      z.object({
-        id: z.string().trim().min(1).max(64),
-        title: z.string().trim().min(1).max(160),
-        type: z.literal("qualitative"),
-        status: z.enum(["met", "at_risk", "unmet", "unknown"]),
-        basis: z.string().trim().min(1).max(300),
-      }).strict(),
-    ])).min(1).max(12),
+    constraints: z
+      .array(
+        z.discriminatedUnion("type", [
+          z
+            .object({
+              id: z.string().trim().min(1).max(64),
+              title: z.string().trim().min(1).max(160),
+              type: z.literal("budget"),
+              plannedAmount: finiteNumber.min(0).max(1_000_000_000_000),
+              maximumAmount: finiteNumber.min(0).max(1_000_000_000_000),
+              currency: z.string().trim().min(1).max(12),
+              basis: z.string().trim().min(1).max(300).optional(),
+            })
+            .strict(),
+          z
+            .object({
+              id: z.string().trim().min(1).max(64),
+              title: z.string().trim().min(1).max(160),
+              type: z.literal("deadline"),
+              plannedFinish: isoCalendarDate,
+              deadline: isoCalendarDate,
+              basis: z.string().trim().min(1).max(300).optional(),
+            })
+            .strict(),
+          z
+            .object({
+              id: z.string().trim().min(1).max(64),
+              title: z.string().trim().min(1).max(160),
+              type: z.literal("qualitative"),
+              status: z.enum(["met", "at_risk", "unmet", "unknown"]),
+              basis: z.string().trim().min(1).max(300),
+            })
+            .strict(),
+        ])
+      )
+      .min(1)
+      .max(12),
   })
   .strict()
   .superRefine((block, context) => {
     const ids = new Set<string>();
     block.constraints.forEach((constraint, index) => {
       if (ids.has(constraint.id)) {
-        context.addIssue({ code: "custom", path: ["constraints", index, "id"], message: "Constraint IDs must be unique." });
+        context.addIssue({
+          code: "custom",
+          path: ["constraints", index, "id"],
+          message: "Constraint IDs must be unique.",
+        });
       }
       ids.add(constraint.id);
     });
@@ -1171,37 +1197,63 @@ const PresentationStakeholderImpactBlockSchema = z
   .object({
     kind: z.literal("stakeholder_impact"),
     title: z.string().trim().min(1).max(160),
-    stakeholders: z.array(z.object({
-      id: z.string().trim().min(1).max(64),
-      name: z.string().trim().min(1).max(120),
-      team: z.string().trim().min(1).max(120).optional(),
-      role: z.string().trim().min(1).max(120).optional(),
-    }).strict()).min(1).max(16),
-    impacts: z.array(z.object({
-      id: z.string().trim().min(1).max(64),
-      stakeholderId: z.string().trim().min(1).max(64),
-      decision: z.string().trim().min(1).max(200),
-      impact: z.string().trim().min(1).max(400),
-      basis: z.string().trim().min(1).max(300).optional(),
-    }).strict()).min(1).max(32),
+    stakeholders: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            name: z.string().trim().min(1).max(120),
+            team: z.string().trim().min(1).max(120).optional(),
+            role: z.string().trim().min(1).max(120).optional(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(16),
+    impacts: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            stakeholderId: z.string().trim().min(1).max(64),
+            decision: z.string().trim().min(1).max(200),
+            impact: z.string().trim().min(1).max(400),
+            basis: z.string().trim().min(1).max(300).optional(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(32),
   })
   .strict()
   .superRefine((block, context) => {
     const stakeholderIds = new Set<string>();
     block.stakeholders.forEach((stakeholder, index) => {
       if (stakeholderIds.has(stakeholder.id)) {
-        context.addIssue({ code: "custom", path: ["stakeholders", index, "id"], message: "Stakeholder IDs must be unique." });
+        context.addIssue({
+          code: "custom",
+          path: ["stakeholders", index, "id"],
+          message: "Stakeholder IDs must be unique.",
+        });
       }
       stakeholderIds.add(stakeholder.id);
     });
     const impactIds = new Set<string>();
     block.impacts.forEach((impact, index) => {
       if (impactIds.has(impact.id)) {
-        context.addIssue({ code: "custom", path: ["impacts", index, "id"], message: "Impact IDs must be unique." });
+        context.addIssue({
+          code: "custom",
+          path: ["impacts", index, "id"],
+          message: "Impact IDs must be unique.",
+        });
       }
       impactIds.add(impact.id);
       if (!stakeholderIds.has(impact.stakeholderId)) {
-        context.addIssue({ code: "custom", path: ["impacts", index, "stakeholderId"], message: "Impact must reference a declared stakeholder." });
+        context.addIssue({
+          code: "custom",
+          path: ["impacts", index, "stakeholderId"],
+          message: "Impact must reference a declared stakeholder.",
+        });
       }
     });
   });
@@ -1210,28 +1262,55 @@ const PresentationPlanConsistencyBlockSchema = z
   .object({
     kind: z.literal("plan_consistency"),
     title: z.string().trim().min(1).max(160),
-    checks: z.array(z.object({
-      id: z.string().trim().min(1).max(64),
-      dimension: z.enum(["recommendation", "budget", "timeline", "constraints", "dependencies"]),
-      result: z.enum(["aligned", "conflict", "not_assessed"]),
-      facts: z.array(z.object({
-        label: z.string().trim().min(1).max(120),
-        value: z.string().trim().min(1).max(200),
-        basis: z.string().trim().min(1).max(240).optional(),
-      }).strict()).max(5),
-      explanation: z.string().trim().min(1).max(400),
-    }).strict()).min(1).max(12),
+    checks: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            dimension: z.enum([
+              "recommendation",
+              "budget",
+              "timeline",
+              "constraints",
+              "dependencies",
+            ]),
+            result: z.enum(["aligned", "conflict", "not_assessed"]),
+            facts: z
+              .array(
+                z
+                  .object({
+                    label: z.string().trim().min(1).max(120),
+                    value: z.string().trim().min(1).max(200),
+                    basis: z.string().trim().min(1).max(240).optional(),
+                  })
+                  .strict()
+              )
+              .max(5),
+            explanation: z.string().trim().min(1).max(400),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(12),
   })
   .strict()
   .superRefine((block, context) => {
     const ids = new Set<string>();
     block.checks.forEach((check, index) => {
       if (ids.has(check.id)) {
-        context.addIssue({ code: "custom", path: ["checks", index, "id"], message: "Consistency check IDs must be unique." });
+        context.addIssue({
+          code: "custom",
+          path: ["checks", index, "id"],
+          message: "Consistency check IDs must be unique.",
+        });
       }
       ids.add(check.id);
       if (check.result !== "not_assessed" && check.facts.length < 2) {
-        context.addIssue({ code: "custom", path: ["checks", index, "facts"], message: "Compared checks need at least two explicit facts." });
+        context.addIssue({
+          code: "custom",
+          path: ["checks", index, "facts"],
+          message: "Compared checks need at least two explicit facts.",
+        });
       }
     });
   });
@@ -1241,18 +1320,31 @@ const PresentationDecisionBriefBlockSchema = z
     kind: z.literal("decision_brief"),
     title: z.string().trim().min(1).max(160),
     recommendation: z.string().trim().min(1).max(500),
-    options: z.array(z.object({
-      id: z.string().trim().min(1).max(64),
-      title: z.string().trim().min(1).max(120),
-      summary: z.string().trim().min(1).max(300),
-      tradeoffs: z.array(z.string().trim().min(1).max(200)).min(1).max(4),
-    }).strict()).min(2).max(4),
+    options: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(64),
+            title: z.string().trim().min(1).max(120),
+            summary: z.string().trim().min(1).max(300),
+            tradeoffs: z.array(z.string().trim().min(1).max(200)).min(1).max(4),
+          })
+          .strict()
+      )
+      .min(2)
+      .max(4),
     evidenceStatus: z.enum(["provided", "none_supplied"]),
-    evidence: z.array(z.object({
-      statement: z.string().trim().min(1).max(300),
-      source: z.string().trim().min(1).max(200),
-      support: z.enum(["strong", "moderate", "limited"]),
-    }).strict()).max(8),
+    evidence: z
+      .array(
+        z
+          .object({
+            statement: z.string().trim().min(1).max(300),
+            source: z.string().trim().min(1).max(200),
+            support: z.enum(["strong", "moderate", "limited"]),
+          })
+          .strict()
+      )
+      .max(8),
     questionsStatus: z.enum(["provided", "none_supplied"]),
     openQuestions: z.array(z.string().trim().min(1).max(240)).max(6),
     nextStep: z.string().trim().min(1).max(300),
@@ -1262,15 +1354,27 @@ const PresentationDecisionBriefBlockSchema = z
     const ids = new Set<string>();
     block.options.forEach((option, index) => {
       if (ids.has(option.id)) {
-        context.addIssue({ code: "custom", path: ["options", index, "id"], message: "Decision brief option IDs must be unique." });
+        context.addIssue({
+          code: "custom",
+          path: ["options", index, "id"],
+          message: "Decision brief option IDs must be unique.",
+        });
       }
       ids.add(option.id);
     });
-    if ((block.evidenceStatus === "provided") !== (block.evidence.length > 0)) {
-      context.addIssue({ code: "custom", path: ["evidenceStatus"], message: "Evidence status must match the supplied evidence list." });
+    if ((block.evidenceStatus === "provided") !== block.evidence.length > 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["evidenceStatus"],
+        message: "Evidence status must match the supplied evidence list.",
+      });
     }
-    if ((block.questionsStatus === "provided") !== (block.openQuestions.length > 0)) {
-      context.addIssue({ code: "custom", path: ["questionsStatus"], message: "Question status must match the open question list." });
+    if ((block.questionsStatus === "provided") !== block.openQuestions.length > 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["questionsStatus"],
+        message: "Question status must match the open question list.",
+      });
     }
   });
 

@@ -104,7 +104,10 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
               <tbody className="text-[13px] text-neutral-700 tabular-nums">
                 {rows.map((row: ComparisonTableRow, idx: number) => (
                   <tr key={idx} className="align-top">
-                    <th scope="row" className="py-2.5 pr-4 text-left font-semibold text-neutral-900">
+                    <th
+                      scope="row"
+                      className="py-2.5 pr-4 text-left font-semibold text-neutral-900"
+                    >
                       {row.criterion}
                     </th>
                     {columns.map((col: ComparisonTableColumn) => {
@@ -132,11 +135,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
                   {columns.map((col: ComparisonTableColumn) => (
                     <div key={col.key}>
-                      <dt
-                        className="text-[11px] font-semibold text-neutral-700"
-                      >
-                        {col.header}
-                      </dt>
+                      <dt className="text-[11px] font-semibold text-neutral-700">{col.header}</dt>
                       <dd className="mt-0.5 text-[13px] leading-relaxed text-neutral-700">
                         {renderTableCell(String(row[col.key] ?? row[col.header] ?? ""))}
                       </dd>
@@ -151,9 +150,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
         <div className="grid grid-cols-1 gap-x-8 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
           {columns.map((col: ComparisonTableColumn) => (
             <section key={col.key} className="min-w-0">
-              <h4 className="mb-3 text-sm font-semibold text-neutral-700">
-                {col.header}
-              </h4>
+              <h4 className="mb-3 text-sm font-semibold text-neutral-700">{col.header}</h4>
               <dl className="space-y-4">
                 {rows.map((row: ComparisonTableRow, idx: number) => (
                   <div key={idx}>

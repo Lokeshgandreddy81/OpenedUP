@@ -130,10 +130,7 @@ export function adaptOpenUiSaraSurface(input: unknown): OpenUiSurfaceResult {
       return invalid("Each OpenUI line must be a component assignment.", `line.${lineIndex + 1}`);
     const name = line.slice(0, equalsIndex).trim();
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || statements.has(name)) {
-      return invalid(
-        "Statement names must be unique identifiers.",
-        `line.${lineIndex + 1}`
-      );
+      return invalid("Statement names must be unique identifiers.", `line.${lineIndex + 1}`);
     }
     const call = parseCall(line.slice(equalsIndex + 1).trim());
     if (!call) {

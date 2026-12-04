@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { CalendarClock, Check, X } from "lucide-react";
-import { createScheduledTask } from "../../scheduled/services/scheduledTasksApi";
-import type { TaskFrequency } from "../../scheduled/components/scheduledTypes";
+import { createScheduledTask, type TaskFrequency } from "../../scheduled";
 
 interface QuickScheduleModalProps {
   isOpen: boolean;
@@ -104,7 +103,10 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <CalendarClock size={18} className="text-neutral-700" />
-            <h2 id="quick-schedule-title" className="font-serif text-xl font-medium text-neutral-950">
+            <h2
+              id="quick-schedule-title"
+              className="font-serif text-xl font-medium text-neutral-950"
+            >
               Schedule prompt
             </h2>
           </div>
@@ -169,7 +171,10 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
             </p>
           )}
           {saved && (
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700" role="status">
+            <p
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700"
+              role="status"
+            >
               <Check size={13} />
               <span>Scheduled run created.</span>
             </p>

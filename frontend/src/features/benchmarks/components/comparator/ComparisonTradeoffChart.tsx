@@ -209,8 +209,7 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                       onFocus={() => setHoveredModelId(point.model.id)}
                       onBlur={() => setHoveredModelId(null)}
                       aria-label={`${point.slot}: ${point.model.name}; Intelligence Index ${point.intelligence}; ${metric === "cost" ? "cost" : "time per task"} ${numberLabel(point.value, metric)}`}
-                    >
-                    </circle>
+                    ></circle>
                     <text
                       x={pointX + 10}
                       y={pointY - 8}
@@ -269,7 +268,8 @@ export const ComparisonTradeoffChart: React.FC<ComparisonTradeoffChartProps> = (
                       {point.slot} · {modelName}
                     </text>
                     <text x={tooltipX + 10} y={tooltipY + 39} fill="#e5e5e5" fontSize="10">
-                      Index {point.intelligence} · {metric === "cost" ? "Cost" : "Time"} {numberLabel(point.value, metric)}
+                      Index {point.intelligence} · {metric === "cost" ? "Cost" : "Time"}{" "}
+                      {numberLabel(point.value, metric)}
                     </text>
                   </g>
                 );

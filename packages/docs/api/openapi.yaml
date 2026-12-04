@@ -843,10 +843,29 @@ components:
         createdAt: { type: integer }
     FeedbackItem:
       type: object
-      required: [id, userId, category, visibility, title, message, tags, metadata, status, likesCount, comments, createdAt, updatedAt]
+      required:
+        [
+          id,
+          userId,
+          category,
+          visibility,
+          title,
+          message,
+          tags,
+          metadata,
+          status,
+          likesCount,
+          comments,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string }
-        userId: { type: string, description: Owner identifier or server-generated anonymous guest identifier. }
+        userId:
+          {
+            type: string,
+            description: Owner identifier or server-generated anonymous guest identifier.,
+          }
         userEmail: { type: string }
         userName: { type: string }
         category: { $ref: "#/components/schemas/FeedbackCategory" }

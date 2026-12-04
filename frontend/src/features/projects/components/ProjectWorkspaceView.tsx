@@ -106,7 +106,10 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
   }, [project.sessions, sessionSearch]);
 
   const estimatedTokens = estimateProjectTokens(project.customInstructions, project.files);
-  const capacityPercentage = Math.min(100, Math.round((estimatedTokens / MAX_PROJECT_TOKENS) * 100));
+  const capacityPercentage = Math.min(
+    100,
+    Math.round((estimatedTokens / MAX_PROJECT_TOKENS) * 100)
+  );
 
   const handleModelChange = (model: AiModelId) => {
     setSelectedModelId(model);
@@ -443,9 +446,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
             <div className="p-3.5 rounded-2xl bg-white border border-neutral-200/60 shadow-2xs">
               <div className="flex items-center justify-between text-xs mb-1.5">
                 <span className="font-medium text-neutral-800">Project knowledge capacity</span>
-                <span className="text-neutral-500 tabular-nums">
-                  {capacityPercentage}% used
-                </span>
+                <span className="text-neutral-500 tabular-nums">{capacityPercentage}% used</span>
               </div>
               <div className="h-1.5 w-full bg-neutral-100 rounded-full overflow-hidden">
                 <div
@@ -453,8 +454,8 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
                     capacityPercentage > 95
                       ? "bg-rose-500"
                       : capacityPercentage > 80
-                      ? "bg-amber-500"
-                      : "bg-neutral-900"
+                        ? "bg-amber-500"
+                        : "bg-neutral-900"
                   }`}
                   style={{ width: `${Math.max(capacityPercentage, estimatedTokens > 0 ? 3 : 0)}%` }}
                 />
@@ -502,9 +503,7 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
               onDragLeave={() => setIsDraggingFiles(false)}
               onDrop={handleDropFiles}
               className={`flex flex-col gap-2 border-t border-neutral-200/60 pt-4 rounded-2xl transition-all ${
-                isDraggingFiles
-                  ? "bg-neutral-100/80 ring-2 ring-neutral-900/20 p-2 -mx-2"
-                  : ""
+                isDraggingFiles ? "bg-neutral-100/80 ring-2 ring-neutral-900/20 p-2 -mx-2" : ""
               }`}
             >
               <div className="flex items-center justify-between">
@@ -573,7 +572,10 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
                   onClick={() => fileInputRef.current?.click()}
                   className="mt-1 flex flex-col items-center justify-center p-4 rounded-2xl border border-dashed border-neutral-300 hover:border-neutral-400 hover:bg-white/80 transition-colors text-center cursor-pointer group"
                 >
-                  <Files size={18} className="text-neutral-400 group-hover:text-neutral-600 transition-colors mb-1.5" />
+                  <Files
+                    size={18}
+                    className="text-neutral-400 group-hover:text-neutral-600 transition-colors mb-1.5"
+                  />
                   <span className="text-[12.5px] font-medium text-neutral-700 group-hover:text-neutral-900">
                     Upload knowledge files
                   </span>
@@ -664,7 +666,9 @@ export const ProjectWorkspaceView: React.FC<ProjectWorkspaceViewProps> = ({
               </div>
               <div className="mb-2">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[13px] font-medium text-neutral-900">Custom instructions</span>
+                  <span className="text-[13px] font-medium text-neutral-900">
+                    Custom instructions
+                  </span>
                   <span className="text-[11px] text-neutral-400 font-normal tabular-nums">
                     {instructionsText.length} / 4,000
                   </span>

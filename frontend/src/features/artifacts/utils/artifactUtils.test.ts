@@ -34,7 +34,10 @@ test("isRenderableMarkup detects HTML and SVG content and languages", () => {
   assert.equal(isRenderableMarkup("Code", "markup"), true);
   assert.equal(isRenderableMarkup("Code", "python", "<svg viewBox='0 0 10 10'></svg>"), true);
   assert.equal(isRenderableMarkup("Code", "text", "<!doctype html><html></html>"), true);
-  assert.equal(isRenderableMarkup("Code", "text", "   <!DOCTYPE HTML> \n <html><body>Hello</body></html>"), true);
+  assert.equal(
+    isRenderableMarkup("Code", "text", "   <!DOCTYPE HTML> \n <html><body>Hello</body></html>"),
+    true
+  );
   assert.equal(isRenderableMarkup("Code", "text", "  <SVG width='100' height='100'></SVG>"), true);
   assert.equal(isRenderableMarkup("Documents", "markdown"), false);
   assert.equal(isRenderableMarkup("Documents", "html", "<html></html>"), false);
@@ -86,7 +89,10 @@ test("getArtifactFileInfo handles edge cases, hidden files, and wide language ma
   assert.deepEqual(getArtifactFileInfo("script.sh"), { category: "Code", language: "bash" });
   assert.deepEqual(getArtifactFileInfo("config.yaml"), { category: "Code", language: "yaml" });
   assert.deepEqual(getArtifactFileInfo("notes.txt"), { category: "Documents", language: "text" });
-  assert.deepEqual(getArtifactFileInfo("doc.markdown"), { category: "Documents", language: "markdown" });
+  assert.deepEqual(getArtifactFileInfo("doc.markdown"), {
+    category: "Documents",
+    language: "markdown",
+  });
   assert.equal(getArtifactFileInfo("binary.wasm"), null);
 });
 

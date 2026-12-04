@@ -20,7 +20,8 @@ function makeConversation(
 }
 
 function makeRemoteHit(
-  overrides: Partial<ConversationSearchHit> & Pick<ConversationSearchHit, "conversationId" | "title">
+  overrides: Partial<ConversationSearchHit> &
+    Pick<ConversationSearchHit, "conversationId" | "title">
 ): ConversationSearchHit {
   return {
     isPinned: false,

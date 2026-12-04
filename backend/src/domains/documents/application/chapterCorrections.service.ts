@@ -211,7 +211,11 @@ export async function saveChapterCorrection(params: {
   try {
     const db = getDatabaseClient();
     const autoAcceptedDbVal =
-      getDatabaseDriverName() === "postgres" ? record.was_auto_accepted : record.was_auto_accepted ? 1 : 0;
+      getDatabaseDriverName() === "postgres"
+        ? record.was_auto_accepted
+        : record.was_auto_accepted
+          ? 1
+          : 0;
     await db
       .prepare(
         `INSERT INTO chapter_corrections (

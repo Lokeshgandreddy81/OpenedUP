@@ -36,7 +36,11 @@ export const DiagramRenderingState: React.FC<DiagramRenderingStateProps> = ({
               {title}
             </span>
           ) : null}
-          {title ? <span className="text-[12px] text-[#808080]" aria-hidden="true">·</span> : null}
+          {title ? (
+            <span className="text-[12px] text-[#808080]" aria-hidden="true">
+              ·
+            </span>
+          ) : null}
           <span className="chat-diagram-rendering opencode-shimmer-text truncate text-[13px] font-[530] tracking-[-0.04px]">
             {statusText}
           </span>
@@ -63,8 +67,22 @@ export const DiagramRenderingState: React.FC<DiagramRenderingStateProps> = ({
           </div>
 
           <svg className="h-4 w-[10%] shrink-0 text-[#d4d4d8]" viewBox="0 0 40 16" fill="none">
-            <line x1="0" y1="8" x2="32" y2="8" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 3" />
-            <path d="M31 4.5L36 8L31 11.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <line
+              x1="0"
+              y1="8"
+              x2="32"
+              y2="8"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeDasharray="3 3"
+            />
+            <path
+              d="M31 4.5L36 8L31 11.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
 
           <div className="flex h-11 w-[28%] flex-col justify-center gap-1.5 rounded-lg bg-[#ededed] px-2.5 animate-pulse [animation-delay:150ms] motion-reduce:animate-none">
@@ -73,8 +91,22 @@ export const DiagramRenderingState: React.FC<DiagramRenderingStateProps> = ({
           </div>
 
           <svg className="h-4 w-[10%] shrink-0 text-[#d4d4d8]" viewBox="0 0 40 16" fill="none">
-            <line x1="0" y1="8" x2="32" y2="8" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 3" />
-            <path d="M31 4.5L36 8L31 11.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <line
+              x1="0"
+              y1="8"
+              x2="32"
+              y2="8"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeDasharray="3 3"
+            />
+            <path
+              d="M31 4.5L36 8L31 11.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
 
           <div className="flex h-10 w-[27%] flex-col justify-center gap-1.5 rounded-lg bg-[#f2f2f2] px-2.5 animate-pulse [animation-delay:300ms] motion-reduce:animate-none">

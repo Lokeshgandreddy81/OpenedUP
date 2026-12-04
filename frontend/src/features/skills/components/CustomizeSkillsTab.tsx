@@ -25,7 +25,7 @@ import {
   createSkillFromJson,
   type SkillItem,
 } from "../services/skillsApi";
-import { extractPdfText } from "../../artifacts/services/pdfTextImport";
+import { extractPdfText } from "../../artifacts";
 import { SkillDetailModal } from "./SkillDetailModal";
 import { SkillCreatorModal } from "./SkillCreatorModal";
 import {

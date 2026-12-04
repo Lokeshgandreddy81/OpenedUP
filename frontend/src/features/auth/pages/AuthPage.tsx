@@ -11,7 +11,10 @@ const authCarouselImages = [
   { src: "/img/agent-carousel/mountain-valley.jpg", alt: "A misty mountain valley at blue hour" },
   { src: "/img/agent-carousel/blossom-branch.jpg", alt: "Blue blossoms against a midnight sky" },
   { src: "/img/agent-carousel/blue-petals.jpg", alt: "Vivid blue flower petals" },
-  { src: "/img/agent-carousel/cobalt-flower.jpg", alt: "A cobalt flower against a soft blue background" },
+  {
+    src: "/img/agent-carousel/cobalt-flower.jpg",
+    alt: "A cobalt flower against a soft blue background",
+  },
 ];
 
 const AuthImageCarousel: React.FC = () => {
@@ -20,17 +23,45 @@ const AuthImageCarousel: React.FC = () => {
 
   useEffect(() => {
     if (reducedMotion) return;
-    const timer = window.setInterval(() => setActive((current) => (current + 1) % authCarouselImages.length), 6000);
+    const timer = window.setInterval(
+      () => setActive((current) => (current + 1) % authCarouselImages.length),
+      6000
+    );
     return () => window.clearInterval(timer);
   }, [reducedMotion]);
 
   return (
-    <div className="absolute inset-0 -z-20 overflow-hidden bg-[#071b3f]" role="region" aria-label="Sara visual preview" aria-roledescription="carousel">
+    <div
+      className="absolute inset-0 -z-20 overflow-hidden bg-[#071b3f]"
+      role="region"
+      aria-label="Sara visual preview"
+      aria-roledescription="carousel"
+    >
       {authCarouselImages.map((image, index) => (
-        <img key={image.src} src={image.src} alt={index === active ? image.alt : ""} aria-hidden={index !== active} loading={index === 0 ? "eager" : "lazy"} decoding="async" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out motion-reduce:transition-none ${index === active ? `agent-slide-motion agent-slide-motion-${index + 1} opacity-100` : "opacity-0"}`} />
+        <img
+          key={image.src}
+          src={image.src}
+          alt={index === active ? image.alt : ""}
+          aria-hidden={index !== active}
+          loading={index === 0 ? "eager" : "lazy"}
+          decoding="async"
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out motion-reduce:transition-none ${index === active ? `agent-slide-motion agent-slide-motion-${index + 1} opacity-100` : "opacity-0"}`}
+        />
       ))}
-      <div className="absolute inset-x-0 bottom-0 flex justify-center gap-1.5 pb-4 lg:justify-start lg:pl-14 xl:pl-20" aria-label="Carousel position">
-        {authCarouselImages.map((image, index) => <button key={image.src} type="button" aria-label={`Show image ${index + 1}: ${image.alt}`} aria-current={index === active ? "true" : undefined} onClick={() => setActive(index)} className={`h-1 border-0 p-0 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${index === active ? "w-7 bg-white" : "w-3 bg-white/45 hover:bg-white/75"}`} />)}
+      <div
+        className="absolute inset-x-0 bottom-0 flex justify-center gap-1.5 pb-4 lg:justify-start lg:pl-14 xl:pl-20"
+        aria-label="Carousel position"
+      >
+        {authCarouselImages.map((image, index) => (
+          <button
+            key={image.src}
+            type="button"
+            aria-label={`Show image ${index + 1}: ${image.alt}`}
+            aria-current={index === active ? "true" : undefined}
+            onClick={() => setActive(index)}
+            className={`h-1 border-0 p-0 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${index === active ? "w-7 bg-white" : "w-3 bg-white/45 hover:bg-white/75"}`}
+          />
+        ))}
       </div>
     </div>
   );
@@ -117,7 +148,15 @@ export const AuthPage: React.FC = () => {
         aria-label="Discover Sara"
         className="group relative isolate flex min-h-[230px] flex-col justify-end overflow-hidden bg-neutral-950 px-7 py-8 sm:min-h-[280px] sm:px-10 sm:py-10 lg:min-h-dvh lg:px-14 lg:py-14 xl:px-20 xl:py-16"
       >
-        <video aria-hidden="true" autoPlay loop muted playsInline poster="/videos/hero-poster.jpg" className="absolute inset-0 -z-20 h-full w-full object-cover">
+        <video
+          aria-hidden="true"
+          autoPlay
+          loop
+          muted
+          playsInline
+          poster="/videos/hero-poster.jpg"
+          className="absolute inset-0 -z-20 h-full w-full object-cover"
+        >
           <source src="/videos/hero-bg.mp4" type="video/mp4" />
         </video>
         <div
@@ -173,11 +212,17 @@ export const AuthPage: React.FC = () => {
 
           <p className="mt-5 max-w-[390px] text-[12px] leading-[1.6] text-neutral-500">
             By continuing, you agree to our{" "}
-            <Link to="/terms" className="text-neutral-700 underline transition-colors hover:text-neutral-950">
+            <Link
+              to="/terms"
+              className="text-neutral-700 underline transition-colors hover:text-neutral-950"
+            >
               Terms of Service
             </Link>{" "}
             and{" "}
-            <Link to="/privacy" className="text-neutral-700 underline transition-colors hover:text-neutral-950">
+            <Link
+              to="/privacy"
+              className="text-neutral-700 underline transition-colors hover:text-neutral-950"
+            >
               Privacy Policy
             </Link>
             .

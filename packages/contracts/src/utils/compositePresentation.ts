@@ -136,16 +136,19 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
     return source.slice(0, 12).map((value) => {
       const block = record(value);
       if (!block) return value;
-      const kind = typeof block.kind === "string" ? block.kind : typeof block.type === "string" ? block.type : undefined;
+      const kind =
+        typeof block.kind === "string"
+          ? block.kind
+          : typeof block.type === "string"
+            ? block.type
+            : undefined;
       if (kind) {
         if (kind === "text" || kind === "callout") {
           const body = text(
             block.body ?? block.content ?? block.text ?? block.description ?? block.summary
           );
           const title = text(block.title ?? block.heading);
-          return body
-            ? { ...block, kind, ...(title ? { title } : {}), body }
-            : { ...block, kind };
+          return body ? { ...block, kind, ...(title ? { title } : {}), body } : { ...block, kind };
         }
         // Normalize common minor variations on explicit kinds
         if (kind === "diagram") {
@@ -187,7 +190,11 @@ function normalizeBlocks(raw: RecordValue): unknown[] {
       const body = text(
         block.body ?? block.content ?? block.text ?? block.description ?? block.summary
       );
-      if (typeof block.tone === "string" && ["insight", "example", "caution"].includes(block.tone) && body) {
+      if (
+        typeof block.tone === "string" &&
+        ["insight", "example", "caution"].includes(block.tone) &&
+        body
+      ) {
         return {
           kind: "callout",
           tone: block.tone,
@@ -226,7 +233,8 @@ export function normalizeCompositePresentationInput(
   const hasExplicitBlocks = [raw.blocks, raw.slides, raw.sections, raw.panels, raw.cards].some(
     Array.isArray
   );
-  const isTopLevelSpecializedBlock = !hasExplicitBlocks && Boolean(rawKind && COMPOSITE_BLOCK_KINDS.has(rawKind));
+  const isTopLevelSpecializedBlock =
+    !hasExplicitBlocks && Boolean(rawKind && COMPOSITE_BLOCK_KINDS.has(rawKind));
   const hasNonCompositeVisualShape =
     Array.isArray(raw.series) ||
     Array.isArray(raw.processes) ||
@@ -280,7 +288,13 @@ export function canonicalizeCompositePresentationFences(content: string): {
   let presentationCount = 0;
   const normalizedContent = content.replace(
     fencePattern,
-    (fence: string, _ticks: string, language: string, multilineBody: string | undefined, inlineBody: string | undefined) => {
+    (
+      fence: string,
+      _ticks: string,
+      language: string,
+      multilineBody: string | undefined,
+      inlineBody: string | undefined
+    ) => {
       const hint = language.trim();
       if (
         !/^(?:sara-ui(?::[\w-]+)?|json(?::[\w-]+)?|presentation|slides?|infographic)$/i.test(hint)

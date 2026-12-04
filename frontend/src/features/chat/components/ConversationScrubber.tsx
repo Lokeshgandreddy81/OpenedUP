@@ -181,7 +181,9 @@ export const ConversationScrubber: React.FC<ConversationScrubberProps> = ({
               data-message-role={turn.speaker === "You" ? "user" : "assistant"}
               aria-label={`Turn ${turn.turnNumber}: ${turn.promptPreview.slice(0, 120)}`}
               aria-current={isCurrent ? "location" : undefined}
-              aria-describedby={hoveredTurnId === turn.id ? `message-preview-${turn.id}` : undefined}
+              aria-describedby={
+                hoveredTurnId === turn.id ? `message-preview-${turn.id}` : undefined
+              }
               onMouseEnter={() => {
                 setHoveredTurnId(turn.id);
                 updatePopoverPosition(index);
@@ -190,9 +192,7 @@ export const ConversationScrubber: React.FC<ConversationScrubberProps> = ({
                 setHoveredTurnId(turn.id);
                 updatePopoverPosition(index);
               }}
-              onBlur={() =>
-                setHoveredTurnId((current) => (current === turn.id ? null : current))
-              }
+              onBlur={() => setHoveredTurnId((current) => (current === turn.id ? null : current))}
               onKeyDown={(event) => handleDashKeyDown(event, index)}
               onClick={() => onJumpToMessage(turn.id)}
               className="flex h-4 w-7 shrink-0 cursor-pointer items-center justify-start rounded-sm border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"

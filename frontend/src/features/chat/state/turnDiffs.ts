@@ -77,9 +77,7 @@ export function extractTurnDiffs(message: ChatMessage): TurnDiffItem[] {
   return items;
 }
 
-export function collectConversationTurnDiffs(
-  messages: readonly ChatMessage[]
-): TurnDiffItem[] {
+export function collectConversationTurnDiffs(messages: readonly ChatMessage[]): TurnDiffItem[] {
   const all: TurnDiffItem[] = [];
   for (const message of messages) {
     all.push(...extractTurnDiffs(message));

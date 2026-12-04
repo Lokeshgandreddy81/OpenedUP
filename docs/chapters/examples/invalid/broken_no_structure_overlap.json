@@ -11,12 +11,8 @@
     "auto_accept": 0.85,
     "review": 0.5
   },
-  "flags": [
-    "UNSTRUCTURED_DOCUMENT"
-  ],
-  "signals_used": [
-    "typography_heading"
-  ],
+  "flags": ["UNSTRUCTURED_DOCUMENT"],
+  "signals_used": ["typography_heading"],
   "timings": {
     "total_ms": 120.0
   },

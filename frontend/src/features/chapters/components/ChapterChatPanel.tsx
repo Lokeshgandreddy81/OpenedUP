@@ -82,7 +82,9 @@ const CHAPTER_MODEL_STORAGE_PREFIX = "sara:chapter-chat-model:v1:";
 function readSavedChapterModel(userId: string | null): AiModelId {
   if (typeof window === "undefined") return DEFAULT_MODEL;
   try {
-    const stored = window.localStorage.getItem(`${CHAPTER_MODEL_STORAGE_PREFIX}${userId ?? "guest"}`);
+    const stored = window.localStorage.getItem(
+      `${CHAPTER_MODEL_STORAGE_PREFIX}${userId ?? "guest"}`
+    );
     if (stored && getModelMeta(stored as AiModelId)?.id) {
       return stored as AiModelId;
     }
@@ -347,7 +349,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         const callbacks = historyCallbacksRef.current;
         const updateHistory =
           target.scope === "document"
-            ? callbacks.onDocumentHistoryChange ?? callbacks.onHistoryChange
+            ? (callbacks.onDocumentHistoryChange ?? callbacks.onHistoryChange)
             : callbacks.onHistoryChange;
         updateHistory(nextHistory);
       }
@@ -356,9 +358,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
 
   const collectionForSlot = (slot: string) =>
     threadCollections[slot] ??
-    createChapterChatThreadCollection(
-      slot === "all-chapters" ? documentHistory ?? [] : history
-    );
+    createChapterChatThreadCollection(slot === "all-chapters" ? (documentHistory ?? []) : history);
 
   const setThreadCollection = (
     slot: string,
@@ -396,10 +396,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
   };
 
   const handleSelectThread = (threadId: string) => {
-    const nextCollection = selectChapterChatThread(
-      collectionForSlot(activeThreadSlot),
-      threadId
-    );
+    const nextCollection = selectChapterChatThread(collectionForSlot(activeThreadSlot), threadId);
     setThreadCollection(activeThreadSlot, () => nextCollection);
     publishSelectedThread(scope, nextCollection);
   };
@@ -415,10 +412,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
 
   const handleDeleteThread = (threadId: string) => {
     const currentCollection = collectionForSlot(activeThreadSlot);
-    const nextCollection = deleteChapterChatThread(
-      currentCollection,
-      threadId
-    );
+    const nextCollection = deleteChapterChatThread(currentCollection, threadId);
     setThreadCollection(activeThreadSlot, () => nextCollection);
     if (currentCollection.activeThreadId === threadId) {
       publishSelectedThread(scope, nextCollection);
@@ -462,7 +456,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       );
       const documentCollection = restoreChapterChatThreadCollection(
         saved["all-chapters"],
-        historyUserId === userId ? historiesRef.current.documentHistory ?? [] : []
+        historyUserId === userId ? (historiesRef.current.documentHistory ?? []) : []
       );
       setThreadCollections((current) => {
         const base = storageKeyChanged ? {} : current;
@@ -498,10 +492,7 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
           chapterChatThreadsForStorage(collection),
         ])
       );
-      window.localStorage.setItem(
-        historyStorageKey,
-        JSON.stringify({ ...saved, ...serialized })
-      );
+      window.localStorage.setItem(historyStorageKey, JSON.stringify({ ...saved, ...serialized }));
     } catch {
       // A full or disabled storage quota must not interrupt chapter chat.
     }
@@ -1058,7 +1049,8 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
         )}
         {chapterMessage?.attachmentsUnavailable && (
           <p className="mt-2 text-[11px] text-neutral-500">
-            Reattach these files if you retry this question; file contents are not saved with chat history.
+            Reattach these files if you retry this question; file contents are not saved with chat
+            history.
           </p>
         )}
         {chapterMessage?.abstained && (
@@ -1138,27 +1130,35 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       .reverse()
       .find((entry) => entry.role === "user")?.content;
     const sourceName = documentTitle || title;
-    const pages = [...new Set(
-      (chapterMessage.citations ?? [])
-        .map((citation) => citation.pageNumber)
-        .filter((pageNumber): pageNumber is number => pageNumber !== undefined)
-    )].sort((left, right) => left - right);
-    const citedChapterNames = [...new Set(
-      pages.map((pageNumber) => {
-        const chapter = sourceChapters.find(
-          (item) => pageNumber >= item.startPage && pageNumber <= item.endPage
-        );
-        return chapter?.title || (isDocumentScope ? "Chapter unavailable" : title);
-      })
-    )];
-    const attachmentNames = [...new Set(
-      (chapterMessage.citations ?? [])
-        .map((citation) => citation.sourceName)
-        .filter((name): name is string => Boolean(name))
-    )];
+    const pages = [
+      ...new Set(
+        (chapterMessage.citations ?? [])
+          .map((citation) => citation.pageNumber)
+          .filter((pageNumber): pageNumber is number => pageNumber !== undefined)
+      ),
+    ].sort((left, right) => left - right);
+    const citedChapterNames = [
+      ...new Set(
+        pages.map((pageNumber) => {
+          const chapter = sourceChapters.find(
+            (item) => pageNumber >= item.startPage && pageNumber <= item.endPage
+          );
+          return chapter?.title || (isDocumentScope ? "Chapter unavailable" : title);
+        })
+      ),
+    ];
+    const attachmentNames = [
+      ...new Set(
+        (chapterMessage.citations ?? [])
+          .map((citation) => citation.sourceName)
+          .filter((name): name is string => Boolean(name))
+      ),
+    ];
     const titleFromAnswer = chapterMessage.content.match(/^#{1,2}\s+(.+)$/m)?.[1]?.trim();
     const artifactTitle = (
-      titleFromAnswer || question?.replace(/\s+/g, " ").trim() || `${title} answer`
+      titleFromAnswer ||
+      question?.replace(/\s+/g, " ").trim() ||
+      `${title} answer`
     ).slice(0, 100);
     const citationLines = pages.map((pageNumber) => {
       const chapter = sourceChapters.find(
@@ -1200,11 +1200,13 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
       aria-label="Chapter chat"
       data-chat-ambient-state={chatAmbientState}
       data-chat-ambient-theme="chapters"
-      style={{
-        "--chat-content-max-width": "100%",
-        "--chat-composer-max-width": "100%",
-        "--chat-layout-gutter": "0.75rem",
-      } as React.CSSProperties}
+      style={
+        {
+          "--chat-content-max-width": "100%",
+          "--chat-composer-max-width": "100%",
+          "--chat-layout-gutter": "0.75rem",
+        } as React.CSSProperties
+      }
     >
       <div className="chat-canvas-ambient" aria-hidden="true">
         <div className="chat-canvas-ambient-wash" />
@@ -1264,7 +1266,8 @@ export const ChapterChatPanel: React.FC<ChapterChatPanelProps> = ({
                   {isDocumentScope ? "Ask about the entire document" : "Ask about this chapter"}
                 </h2>
                 <p className="mt-1 text-[12px] leading-relaxed text-neutral-500">
-                  Answers use <span className="tabular-nums">{pageRange}</span> and link directly to supporting citations.
+                  Answers use <span className="tabular-nums">{pageRange}</span> and link directly to
+                  supporting citations.
                 </p>
               </div>
               {source &&

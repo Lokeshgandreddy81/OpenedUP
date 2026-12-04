@@ -31,16 +31,20 @@ $ node -e "const p=require('./node_modules/pdf-lib/package.json'); console.log(p
 ## 2. Inventory Commands & Verification
 
 ### Finding All Matching Files (89 Files Total)
+
 ```bash
 $ find /Users/lokeshgandreddy/Desktop/PEERS/journal -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.py" \) | grep -iE "(chapter|pdf|proof|canvas)" | grep -v node_modules | grep -v '\.git/' | grep -v dist | wc -l
       89
 ```
 
 ### Full Line Count Across All 89 Files (22,670 Lines Total)
+
 ```bash
 $ find /Users/lokeshgandreddy/Desktop/PEERS/journal -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.py" \) | grep -iE "(chapter|pdf|proof|canvas)" | grep -v node_modules | grep -v '\.git/' | grep -v dist | sort | xargs wc -l
 ```
+
 Full Output (All 89 Files + Total):
+
 ```
      270 /Users/lokeshgandreddy/Desktop/PEERS/journal/backend/src/domains/chat/application/chapterChat.service.ts
      207 /Users/lokeshgandreddy/Desktop/PEERS/journal/backend/src/domains/documents/application/pdf.service.test.ts
@@ -139,36 +143,45 @@ Full Output (All 89 Files + Total):
 ## 3. Pipeline Runs on 3 PDFs
 
 ### Run 1: Task Decomposition Bible (69 pages)
+
 ```bash
 $ python3 python/src/pdf_chapter_extractor.py \
   "loki/PDF Library/09_AI_Reference_Library/02_The_Task_Decomposition_Bible/02_The_Task_Decomposition_Bible.pdf" \
   "Task Decomposition Bible" > reports/phase-0/task_decomposition_bible.json
 ```
+
 Exit code: `0`
 
 ### Run 2: The RAG Masterclass (100 pages)
+
 ```bash
 $ python3 python/src/pdf_chapter_extractor.py \
   "loki/PDF Library/04_Context_Engineering/01_The_RAG_Masterclass/01_The_RAG_Masterclass.pdf" \
   "The RAG Masterclass" > reports/phase-0/rag_masterclass.json
 ```
+
 Exit code: `0`
 
 ### Run 3: Lokesh Resume (1 page)
+
 ```bash
 $ python3 python/src/pdf_chapter_extractor.py \
   "loki/PDF Library/00_Individual_References/Lokesh_resume/Lokesh_resume.pdf" \
   "Lokesh Resume" > reports/phase-0/lokesh_resume.json
 ```
+
 Exit code: `0`
 
 ### Diagnostic Standalone Function Benchmarks (reports/phase-0/measure_stages.py)
-*Note: These timing figures represent standalone benchmark invocations of individual functions from outside the process, not instrumentation within a single continuous run. The stage columns therefore do not sum to the total wall time.*
+
+_Note: These timing figures represent standalone benchmark invocations of individual functions from outside the process, not instrumentation within a single continuous run. The stage columns therefore do not sum to the total wall time._
 
 ```bash
 $ python3 reports/phase-0/measure_stages.py
 ```
+
 Output:
+
 ```
 =======================================================
 Profiling: Task Decomposition Bible (loki/PDF Library/09_AI_Reference_Library/02_The_Task_Decomposition_Bible/02_The_Task_Decomposition_Bible.pdf)
@@ -340,10 +353,13 @@ Chapter 39: Cost and Latency Optimization Playbook
 ## 4. Test Suite Execution
 
 ### Backend PDF Service Tests (`pdf.service.test.ts`)
+
 ```bash
 $ npx tsx backend/src/domains/documents/application/pdf.service.test.ts
 ```
+
 Output:
+
 ```
 {"level":30,"time":"2026-11-21T20:47:24.714Z","pid":33005,"hostname":"Lokeshs-MacBook-Air.local","meta":{"method":"local-text-extraction","pdfSizeKB":1},"msg":"START /api/parse-pdf-chapters"}
 ✔ PDF parse API requires a selected model for local and OCR paths (1.398375ms)
@@ -377,10 +393,13 @@ Output:
 ```
 
 ### Backend Chapter Repair Tests (`chapterRepair.test.ts`)
+
 ```bash
 $ npx tsx backend/src/domains/receipts/application/chapterRepair.test.ts
 ```
+
 Output:
+
 ```
 ✔ validateAndRepairChapters: handles empty raw chapters by generating a complete document fallback (0.411833ms)
 ✔ validateAndRepairChapters: generates Front Matter section when first chapter starts after page 1 (1.249125ms)
@@ -402,6 +421,7 @@ Output:
 ## 5. Monorepo Quality Gates & Linting
 
 ### Scoped ESLint on Chapter-Related Code
+
 ```bash
 $ npx eslint \
   backend/src/domains/documents/ \
@@ -419,7 +439,9 @@ $ npx eslint \
   frontend/src/features/chapters/state/appContextState.ts \
   frontend/src/features/chapters/services/
 ```
+
 Output:
+
 ```
 /Users/lokeshgandreddy/Desktop/PEERS/journal/frontend/src/features/chapters/components/ProofPanel.tsx
   158:6  warning  React Hook useEffect has a missing dependency: 'photo'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
@@ -428,10 +450,13 @@ Output:
 ```
 
 ### Full Repository Linter (`npm run lint`)
+
 ```bash
 $ npm run lint
 ```
+
 Output Tail:
+
 ```
 /Users/lokeshgandreddy/Desktop/PEERS/journal/scripts/autonomous-sync.mjs
   245:5   error  'console' is not defined     no-undef
@@ -449,10 +474,13 @@ Output Tail:
 ```
 
 ### TypeScript Typecheck (`npm run typecheck`)
+
 ```bash
 $ npm run typecheck
 ```
+
 Output:
+
 ```
 > charan-interiors-monorepo@0.1.0 typecheck
 > npm run --workspace=@charan-interiors/contracts build && npm run --workspaces --if-present typecheck
@@ -473,13 +501,17 @@ Output:
 > @charan-interiors/frontend@0.1.0 typecheck
 > tsc --noEmit
 ```
+
 Exit code: `0`
 
 ### Full Build (`npm run build`)
+
 ```bash
 $ npm run build
 ```
+
 Output Tail:
+
 ```
   dist/server.js  598.3kb
 
@@ -500,6 +532,7 @@ vite v8.3.5 building client environment for production...
 ✓ 4107 modules transformed.
 ✓ built in 1.62s
 ```
+
 Exit code: `0`
 
 ---
@@ -507,6 +540,7 @@ Exit code: `0`
 ## 6. Persistence & Git Inspection Commands (Appendices D & E)
 
 ### Supabase Migrations Grep
+
 ```bash
 $ grep -rn "chapter" supabase/
 supabase/migrations/20261110213000_enforce_strict_multi_tenant_rls_and_revoke.sql:8:--    user's projects, sessions, artifacts, or chapters.
@@ -514,6 +548,7 @@ supabase/migrations/20261110213000_enforce_strict_multi_tenant_rls_and_revoke.sq
 ```
 
 ### `project_snapshots` Schema & References Grep
+
 ```bash
 $ grep -rn "project_snapshots" supabase/migrations/
 supabase/migrations/20261029111100_widen_timestamp_columns.sql:12:ALTER TABLE project_snapshots ALTER COLUMN updated_at TYPE BIGINT;
@@ -655,6 +690,7 @@ $ grep -riE "(chapter|receipt)" backend/src/domains/projects/
 ```
 
 ### Client-Side LocalStorage Grep
+
 ```bash
 $ grep -rn "localStorage\|sessionStorage\|indexedDB" frontend/src/features/chapters/
 frontend/src/features/chapters/components/WorkspaceSyncModal.tsx:71:  // Step 1: OAuth & Source Selection (hydrated from sessionStorage if active)
@@ -667,6 +703,7 @@ frontend/src/features/chapters/components/ChapterChatPanel.tsx:422:      window.
 ```
 
 ### Git Log Search for TOC Parser History
+
 ```bash
 $ git log -S "select_optimal_toc_markers" --oneline
 be4c925 chore(cleanup): remove redundant backend scripts, dead metadata, and coverage artifacts
@@ -704,6 +741,7 @@ index c138e9c..0000000
 ```
 
 ### Python Version Target Verification
+
 ```bash
 $ cat .github/workflows/ci.yml | grep -i "python"
 .github/workflows/ci.yml:      - name: Set up Python
@@ -756,6 +794,7 @@ COPY python/ /app/python/
 ## 7. Working Tree Verification
 
 ### Exact Git Status
+
 ```bash
 $ git status --porcelain
 ?? reports/commands.md
@@ -764,6 +803,7 @@ $ git status --porcelain
 ```
 
 ### Exact Git Diff Stat on Chapter Source Paths
+
 ```bash
 $ git diff --stat backend/src/domains/documents/ python/ packages/contracts/src/types/ packages/contracts/src/utils/chapterSorting.ts frontend/src/features/chapters/
 (No output — 0 files modified)

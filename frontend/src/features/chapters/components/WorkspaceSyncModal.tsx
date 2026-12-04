@@ -552,9 +552,7 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                 Pull receipt photos from a shared Drive folder or billing emails from Gmail directly
                 into the Sara audit engine.
               </span>
-              <span className="hidden max-sm:inline">
-                Import receipts from both.
-              </span>
+              <span className="hidden max-sm:inline">Import receipts from both.</span>
             </p>
           </div>
 
@@ -619,7 +617,9 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                     <span className="text-[15.5px]">Google Drive Folder</span>
                   </div>
                   <p className="m-0 mt-1 text-[12.5px] text-[#006EFF]/75 leading-snug max-sm:text-[14px]">
-                    <span className="max-sm:hidden">Scan receipt images &amp; PDFs inside any Drive folder.</span>
+                    <span className="max-sm:hidden">
+                      Scan receipt images &amp; PDFs inside any Drive folder.
+                    </span>
                     <span className="hidden max-sm:inline">Scan receipt photos and PDFs.</span>
                   </p>
                 </div>
@@ -654,12 +654,18 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                     <span className="font-mono-badge px-1.5 py-0.5 bg-[#BEDBFF] text-[#006EFF]">
                       GMAIL
                     </span>
-                    <span className="text-[15.5px] max-sm:hidden">Gmail Receipts &amp; Invoices</span>
+                    <span className="text-[15.5px] max-sm:hidden">
+                      Gmail Receipts &amp; Invoices
+                    </span>
                     <span className="hidden text-[15.5px] max-sm:inline">Gmail receipts</span>
                   </div>
                   <p className="m-0 mt-1 text-[12.5px] text-[#006EFF]/75 leading-snug max-sm:text-[14px]">
-                    <span className="max-sm:hidden">Optional — pull receipt attachments &amp; HTML billing emails.</span>
-                    <span className="hidden max-sm:inline">Find receipt attachments in billing emails.</span>
+                    <span className="max-sm:hidden">
+                      Optional — pull receipt attachments &amp; HTML billing emails.
+                    </span>
+                    <span className="hidden max-sm:inline">
+                      Find receipt attachments in billing emails.
+                    </span>
                   </p>
                 </div>
               </div>
@@ -856,8 +862,8 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                     {!accessToken ? (
                       <div className="px-3 py-3 text-[13px] text-[#006EFF]/70">
                         <span className="max-sm:hidden">
-                          Connect your Google account in Step 01 to browse your Drive folders live, or
-                          paste a folder link above.
+                          Connect your Google account in Step 01 to browse your Drive folders live,
+                          or paste a folder link above.
                         </span>
                         <span className="hidden max-sm:inline">
                           Connect Google in Step 01 or paste a folder link above.
@@ -1227,7 +1233,9 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                 </span>
               </div>
               <span className="text-[11.5px] leading-4 text-[#006EFF]/80">
-                <span className="sm:hidden">Selected receipts are sent to Gemini for extraction.</span>
+                <span className="sm:hidden">
+                  Selected receipts are sent to Gemini for extraction.
+                </span>
                 <span className="hidden sm:inline">
                   By ingesting, you consent to sending selected receipts to Gemini for extraction.
                 </span>
@@ -1248,8 +1256,8 @@ export const WorkspaceSyncModal: React.FC<WorkspaceSyncModalProps> = ({
                 <span>
                   <span className="sm:hidden">Ingest {selectedItems.length} files →</span>
                   <span className="hidden sm:inline">
-                  ingest &amp; audit <RollingNumber value={selectedItems.length} />{" "}
-                  {selectedItems.length === 1 ? "file" : "files"} →
+                    ingest &amp; audit <RollingNumber value={selectedItems.length} />{" "}
+                    {selectedItems.length === 1 ? "file" : "files"} →
                   </span>
                 </span>
               )}

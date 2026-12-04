@@ -60,9 +60,9 @@ export const catalogIdsForArtificialAnalysisRow = (
       normalizedModelName(CATALOG_NAME_ALIASES[normalizedModelName(name)] ?? name)
     )
   );
-  return BENCHMARK_MODELS.filter((model) => normalizedNames.has(normalizedModelName(model.name))).map(
-    (model) => model.id
-  );
+  return BENCHMARK_MODELS.filter((model) =>
+    normalizedNames.has(normalizedModelName(model.name))
+  ).map((model) => model.id);
 };
 
 const modelLinesFor = (configuration: string, modelBase: string) => {

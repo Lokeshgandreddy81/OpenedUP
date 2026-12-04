@@ -281,7 +281,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       }));
     }
 
-    let isNewConversation = startsNewConversation;
+    const isNewConversation = startsNewConversation;
     if (isTemporaryChat) {
       chatConversationStore.setTemporaryMessages((prev) => [
         ...(priorMessagesOverride ?? prev),
@@ -845,7 +845,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       let streamUsage: TokenUsage | undefined;
       let streamExecutionTrace: ChatExecutionTrace | undefined;
       let streamSources: ChatSource[] = [];
-      let streamReasoning = "";
+      const streamReasoning = "";
       const finalResponseContent = await consumeChatStream(
         response,
         (delta) => {

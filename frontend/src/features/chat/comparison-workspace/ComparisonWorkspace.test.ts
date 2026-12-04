@@ -232,7 +232,10 @@ test("recommendation evidence panel shows linked confidence and makes missing su
       children: createElement(ComparisonWorkspace),
     })
   );
-  assert.deepEqual(getRecommendationEvidence(supported).map(({ id }) => id), ["source"]);
+  assert.deepEqual(
+    getRecommendationEvidence(supported).map(({ id }) => id),
+    ["source"]
+  );
   assert.match(markup, /Recommendation evidence and confidence/);
   assert.match(markup, /It meets the stated requirement/);
   assert.match(markup, /<h4[^>]*>Preferred option<\/h4>/);
@@ -257,12 +260,15 @@ test("recommendation evidence panel shows linked confidence and makes missing su
 });
 
 test("evidence map groups high, lower-confidence, and unsourced evidence with criterion gaps", () => {
-  const summary = summarizeRecommendationEvidence([
-    { id: "high", claim: "Supported", source: "Source A", confidence: "high" },
-    { id: "medium", claim: "Partial", source: "Source B", confidence: "medium" },
-    { id: "low", claim: "Weak", source: "Source C", confidence: "low" },
-    { id: "none", claim: "Estimate", source: "Estimate", confidence: "unsourced" },
-  ], ["Quality", "Delivery"]);
+  const summary = summarizeRecommendationEvidence(
+    [
+      { id: "high", claim: "Supported", source: "Source A", confidence: "high" },
+      { id: "medium", claim: "Partial", source: "Source B", confidence: "medium" },
+      { id: "low", claim: "Weak", source: "Source C", confidence: "low" },
+      { id: "none", claim: "Estimate", source: "Estimate", confidence: "unsourced" },
+    ],
+    ["Quality", "Delivery"]
+  );
 
   assert.deepEqual(summary, { supported: 1, uncertain: 2, missing: 3 });
 });

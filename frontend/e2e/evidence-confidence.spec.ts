@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-test("comparison recommendation shows linked confidence and unsupported criteria", async ({ page }) => {
+test("comparison recommendation shows linked confidence and unsupported criteria", async ({
+  page,
+}) => {
   await page.addInitScript(() => localStorage.setItem("intelligent_ui_v1", "true"));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/comparison-workspace-preview.html");
@@ -15,7 +17,7 @@ test("comparison recommendation shows linked confidence and unsupported criteria
   await expect(panel).toContainText("Supplied course sheet");
   await expect(panel).toContainText("Information gaps");
   await expect(panel).toContainText("Quality");
-  const confidenceMap = panel.locator("[aria-label=\"Evidence confidence map\"]");
+  const confidenceMap = panel.locator('[aria-label="Evidence confidence map"]');
   await expect(confidenceMap).toContainText("Well-supported");
   await expect(confidenceMap).toContainText("1 source");
   await expect(confidenceMap).toContainText("Uncertain");
@@ -39,12 +41,28 @@ test("comparison recommendation shows linked confidence and unsupported criteria
 
   const screenshots = path.join(process.cwd(), "specs/intelligent-ui-workbench/assets");
   mkdirSync(screenshots, { recursive: true });
-  await page.screenshot({ path: path.join(screenshots, "evidence-confidence-desktop.png"), fullPage: true, animations: "disabled" });
-  await panel.screenshot({ path: path.join(screenshots, "evidence-confidence-desktop-crop.png"), animations: "disabled" });
+  await page.screenshot({
+    path: path.join(screenshots, "evidence-confidence-desktop.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  await panel.screenshot({
+    path: path.join(screenshots, "evidence-confidence-desktop-crop.png"),
+    animations: "disabled",
+  });
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    .toBe(true);
   await panel.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: path.join(screenshots, "evidence-confidence-mobile.png"), fullPage: true, animations: "disabled" });
-  await panel.screenshot({ path: path.join(screenshots, "evidence-confidence-mobile-crop.png"), animations: "disabled" });
+  await page.screenshot({
+    path: path.join(screenshots, "evidence-confidence-mobile.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  await panel.screenshot({
+    path: path.join(screenshots, "evidence-confidence-mobile-crop.png"),
+    animations: "disabled",
+  });
 });

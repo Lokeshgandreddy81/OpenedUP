@@ -34,38 +34,43 @@ export function readSavedDecisionHistory(
   if (!state || typeof state !== "object" || Array.isArray(state)) return [];
   const records = (state as Record<string, unknown>).decisionHistory;
   if (!Array.isArray(records)) return [];
-  return records.flatMap((candidate): SavedDecisionRecord[] => {
-    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return [];
-    const record = candidate as Record<string, unknown>;
-    if (
-      typeof record.id !== "string" ||
-      typeof record.guideTitle !== "string" ||
-      typeof record.optionId !== "string" ||
-      typeof record.optionTitle !== "string" ||
-      typeof record.reason !== "string" ||
-      !Array.isArray(record.assumptions) ||
-      typeof record.createdAt !== "number" ||
-      !Number.isFinite(record.createdAt) ||
-      Math.abs(record.createdAt) > 8.64e15
-    ) return [];
-    const assumptions = record.assumptions
-      .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
-      .slice(0, 5)
-      .map((item) => item.trim().slice(0, MAX_DECISION_ASSUMPTION_LENGTH));
-    return [{
-      id: record.id.slice(0, 80),
-      guideTitle: record.guideTitle.trim().slice(0, 160),
-      optionId: record.optionId.slice(0, 64),
-      optionTitle: record.optionTitle.trim().slice(0, 160),
-      madeBy:
-        typeof record.madeBy === "string"
-          ? record.madeBy.trim().slice(0, MAX_DECISION_MAKER_LENGTH)
-          : "",
-      reason: record.reason.trim().slice(0, MAX_DECISION_REASON_LENGTH),
-      assumptions,
-      createdAt: record.createdAt,
-    }];
-  }).slice(-MAX_SAVED_DECISIONS);
+  return records
+    .flatMap((candidate): SavedDecisionRecord[] => {
+      if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return [];
+      const record = candidate as Record<string, unknown>;
+      if (
+        typeof record.id !== "string" ||
+        typeof record.guideTitle !== "string" ||
+        typeof record.optionId !== "string" ||
+        typeof record.optionTitle !== "string" ||
+        typeof record.reason !== "string" ||
+        !Array.isArray(record.assumptions) ||
+        typeof record.createdAt !== "number" ||
+        !Number.isFinite(record.createdAt) ||
+        Math.abs(record.createdAt) > 8.64e15
+      )
+        return [];
+      const assumptions = record.assumptions
+        .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+        .slice(0, 5)
+        .map((item) => item.trim().slice(0, MAX_DECISION_ASSUMPTION_LENGTH));
+      return [
+        {
+          id: record.id.slice(0, 80),
+          guideTitle: record.guideTitle.trim().slice(0, 160),
+          optionId: record.optionId.slice(0, 64),
+          optionTitle: record.optionTitle.trim().slice(0, 160),
+          madeBy:
+            typeof record.madeBy === "string"
+              ? record.madeBy.trim().slice(0, MAX_DECISION_MAKER_LENGTH)
+              : "",
+          reason: record.reason.trim().slice(0, MAX_DECISION_REASON_LENGTH),
+          assumptions,
+          createdAt: record.createdAt,
+        },
+      ];
+    })
+    .slice(-MAX_SAVED_DECISIONS);
 }
 
 export function writeSavedDecisionHistory(
@@ -74,10 +79,15 @@ export function writeSavedDecisionHistory(
   storage?: Pick<Storage, "getItem" | "setItem">
 ): void {
   const existing = readInteractiveUiState(stateKey, storage);
-  const state = existing && typeof existing === "object" && !Array.isArray(existing)
-    ? existing as Record<string, unknown>
-    : {};
-  writeInteractiveUiState(stateKey, { ...state, decisionHistory: records.slice(-MAX_SAVED_DECISIONS) }, storage);
+  const state =
+    existing && typeof existing === "object" && !Array.isArray(existing)
+      ? (existing as Record<string, unknown>)
+      : {};
+  writeInteractiveUiState(
+    stateKey,
+    { ...state, decisionHistory: records.slice(-MAX_SAVED_DECISIONS) },
+    storage
+  );
 }
 
 interface DecisionGuideBlockViewProps {
@@ -120,7 +130,9 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
     }
     return valid;
   });
-  const [history, setHistory] = React.useState<SavedDecisionRecord[]>(() => readSavedDecisionHistory(stateKey));
+  const [history, setHistory] = React.useState<SavedDecisionRecord[]>(() =>
+    readSavedDecisionHistory(stateKey)
+  );
   React.useEffect(() => {
     if (!stateKey) return;
     const existing = readInteractiveUiState(stateKey);
@@ -167,7 +179,9 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
       .slice(0, 5)
       .map((item) => item.slice(0, MAX_DECISION_ASSUMPTION_LENGTH));
     const record: SavedDecisionRecord = {
-      id: globalThis.crypto?.randomUUID?.() ?? `decision-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      id:
+        globalThis.crypto?.randomUUID?.() ??
+        `decision-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       guideTitle: block.title.slice(0, 160),
       optionId: option.id.slice(0, 64),
       optionTitle: option.title.slice(0, 160),
@@ -219,7 +233,9 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
               <button
                 type="button"
                 disabled={!selectedChoice}
-                onClick={() => setStepIndex((current) => Math.min(block.questions.length, current + 1))}
+                onClick={() =>
+                  setStepIndex((current) => Math.min(block.questions.length, current + 1))
+                }
                 className={
                   stepIndex === block.questions.length - 1
                     ? OPENCODE_QUESTION_CONTRAST_BTN
@@ -259,9 +275,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                 label={choice.label}
                 picked={answers[question.id] === choice.id}
                 shortcutNumber={index + 1}
-                onClick={() =>
-                  setAnswers((current) => ({ ...current, [question.id]: choice.id }))
-                }
+                onClick={() => setAnswers((current) => ({ ...current, [question.id]: choice.id }))}
               />
             ))}
           </div>
@@ -289,10 +303,16 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
       ) : (
         <>
           <div className="space-y-3" aria-live="polite">
-            <h4 className="font-serif text-[18px] text-neutral-950">Trade-offs from your answers</h4>
+            <h4 className="font-serif text-[18px] text-neutral-950">
+              Trade-offs from your answers
+            </h4>
             <div className="grid gap-3 sm:grid-cols-2">
               {block.options.map((option) => (
-                <section key={option.id} aria-label={option.title} className="space-y-2 border-t border-neutral-200 pt-2">
+                <section
+                  key={option.id}
+                  aria-label={option.title}
+                  className="space-y-2 border-t border-neutral-200 pt-2"
+                >
                   <div>
                     <h5 className="font-serif text-[16px] text-neutral-950">{option.title}</h5>
                     <p className="mt-1 text-[13px] leading-5 text-neutral-600">{option.summary}</p>
@@ -305,23 +325,46 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                 </section>
               ))}
             </div>
-            <section aria-label="How your answers affect each option" className="space-y-2 border-t border-neutral-200 pt-3">
-              <h5 className="font-serif text-[16px] text-neutral-950">How your answers affect each option</h5>
+            <section
+              aria-label="How your answers affect each option"
+              className="space-y-2 border-t border-neutral-200 pt-3"
+            >
+              <h5 className="font-serif text-[16px] text-neutral-950">
+                How your answers affect each option
+              </h5>
               <div className="grid gap-3 sm:grid-cols-2">
                 {block.options.map((option) => (
-                  <section key={option.id} aria-label={`Answer trade-offs for ${option.title}`} className="min-w-0">
+                  <section
+                    key={option.id}
+                    aria-label={`Answer trade-offs for ${option.title}`}
+                    className="min-w-0"
+                  >
                     <h6 className="text-[12px] font-semibold text-neutral-800">{option.title}</h6>
                     <ul className="mt-1 space-y-1.5">
                       {block.questions.flatMap((item) => {
-                        const choice = item.choices.find((candidate) => candidate.id === answers[item.id]);
+                        const choice = item.choices.find(
+                          (candidate) => candidate.id === answers[item.id]
+                        );
                         if (!choice) return [];
-                        const effect = choice.effects.find((candidate) => candidate.optionId === option.id);
-                        return effect ? [
-                          <li key={`${item.id}-${choice.id}-${option.id}`} className="text-[12px] leading-5 text-neutral-700">
-                            <span className="font-medium">{item.question} — {choice.label}: </span>
-                            <span>{effect.impact === "supports" ? "Supports — " : "Trade-off — "}{effect.text}</span>
-                          </li>,
-                        ] : [];
+                        const effect = choice.effects.find(
+                          (candidate) => candidate.optionId === option.id
+                        );
+                        return effect
+                          ? [
+                              <li
+                                key={`${item.id}-${choice.id}-${option.id}`}
+                                className="text-[12px] leading-5 text-neutral-700"
+                              >
+                                <span className="font-medium">
+                                  {item.question} — {choice.label}:{" "}
+                                </span>
+                                <span>
+                                  {effect.impact === "supports" ? "Supports — " : "Trade-off — "}
+                                  {effect.text}
+                                </span>
+                              </li>,
+                            ]
+                          : [];
                       })}
                     </ul>
                   </section>
@@ -365,7 +408,10 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
               Record a decision
             </button>
           ) : (
-            <form onSubmit={saveDecision} className="space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50/60 p-3.5">
+            <form
+              onSubmit={saveDecision}
+              className="space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50/60 p-3.5"
+            >
               <h4 className="font-serif text-[17px] text-neutral-950">Record this decision</h4>
               <label className="grid gap-1 text-[12px] font-medium text-neutral-700">
                 Selected option
@@ -375,7 +421,11 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                   value={selectedOptionId}
                   onChange={(event) => setSelectedOptionId(event.target.value)}
                 >
-                  {block.options.map((option) => <option key={option.id} value={option.id}>{option.title}</option>)}
+                  {block.options.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.title}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="grid gap-1 text-[12px] font-medium text-neutral-700">
@@ -404,7 +454,10 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                 />
               </label>
               <label className="grid gap-1 text-[12px] font-medium text-neutral-700">
-                Assumptions <span className="font-normal text-neutral-500">Optional · one per line, up to 5</span>
+                Assumptions{" "}
+                <span className="font-normal text-neutral-500">
+                  Optional · one per line, up to 5
+                </span>
                 <textarea
                   aria-label="Decision assumptions"
                   maxLength={1_500}
@@ -416,7 +469,13 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                 />
               </label>
               <div className="flex flex-wrap justify-end gap-2">
-                <button type="button" onClick={() => setIsRecordingDecision(false)} className="min-h-11 rounded-full px-3.5 py-2 text-[13px] text-neutral-700 hover:bg-neutral-200">Cancel</button>
+                <button
+                  type="button"
+                  onClick={() => setIsRecordingDecision(false)}
+                  className="min-h-11 rounded-full px-3.5 py-2 text-[13px] text-neutral-700 hover:bg-neutral-200"
+                >
+                  Cancel
+                </button>
                 <button
                   type="submit"
                   disabled={!decisionMaker.trim() || !decisionReason.trim()}
@@ -431,31 +490,54 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
       )}
       {history.length > 0 && (
         <section aria-label="Decision log" className="space-y-2 border-t border-neutral-200 pt-3">
-          <h4 className="font-serif text-[20px] font-medium leading-tight text-neutral-950">Decision log</h4>
+          <h4 className="font-serif text-[20px] font-medium leading-tight text-neutral-950">
+            Decision log
+          </h4>
           <ol className="!list-none !p-0 divide-y divide-neutral-200">
             {[...history].reverse().map((record) => (
               <li key={record.id} className="py-2.5 first:pt-1">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
-                  <span className="min-w-0 flex-1 break-words text-[13px] font-medium text-neutral-900">{record.optionTitle}</span>
-                  <button type="button" aria-expanded={openDecisionId === record.id} onClick={() => setOpenDecisionId((current) => current === record.id ? null : record.id)} className="shrink-0 self-end rounded-full border-0 bg-transparent px-3 py-1.5 sm:self-auto text-[12px] font-medium text-[#5c5c5c] hover:bg-[#f2f2f2] hover:text-[#161616]">
+                  <span className="min-w-0 flex-1 break-words text-[13px] font-medium text-neutral-900">
+                    {record.optionTitle}
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={openDecisionId === record.id}
+                    onClick={() =>
+                      setOpenDecisionId((current) => (current === record.id ? null : record.id))
+                    }
+                    className="shrink-0 self-end rounded-full border-0 bg-transparent px-3 py-1.5 sm:self-auto text-[12px] font-medium text-[#5c5c5c] hover:bg-[#f2f2f2] hover:text-[#161616]"
+                  >
                     {openDecisionId === record.id ? "Close" : "Open"}
                   </button>
                 </div>
                 <p className="mt-0.5 flex flex-wrap gap-x-1 text-[11px] text-neutral-600">
                   <span>Made by: {record.madeBy || "Not recorded"}</span>
                   <span aria-hidden="true">·</span>
-                  <time className="whitespace-nowrap tabular-nums text-neutral-500" dateTime={new Date(record.createdAt).toISOString()}>
+                  <time
+                    className="whitespace-nowrap tabular-nums text-neutral-500"
+                    dateTime={new Date(record.createdAt).toISOString()}
+                  >
                     {new Date(record.createdAt).toLocaleString()}
                   </time>
                 </p>
                 {openDecisionId === record.id && (
                   <div className="mt-2 space-y-2 rounded-xl bg-neutral-50 p-3 text-[13px] leading-5 text-neutral-700">
-                    <p><span className="font-medium text-neutral-900">Reason: </span>{record.reason}</p>
+                    <p>
+                      <span className="font-medium text-neutral-900">Reason: </span>
+                      {record.reason}
+                    </p>
                     <div>
                       <p className="font-medium text-neutral-900">Assumptions</p>
                       {record.assumptions.length ? (
-                        <ul className="mt-1 list-disc space-y-0.5 pl-5">{record.assumptions.map((assumption, index) => <li key={`${record.id}-${index}`}>{assumption}</li>)}</ul>
-                      ) : <p className="text-neutral-500">None recorded.</p>}
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                          {record.assumptions.map((assumption, index) => (
+                            <li key={`${record.id}-${index}`}>{assumption}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-neutral-500">None recorded.</p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -468,14 +550,21 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
   );
 };
 
-
 const TradeoffList: React.FC<{ title: string; items?: string[] }> = ({ title, items }) => (
   <section aria-label={title} className="min-w-0">
-    <h6 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-700">{title}</h6>
+    <h6 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-700">
+      {title}
+    </h6>
     {items?.length ? (
       <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] leading-5 text-neutral-700">
-        {items.map((item, index) => <li key={`${title}-${index}`} className="break-words">{item}</li>)}
+        {items.map((item, index) => (
+          <li key={`${title}-${index}`} className="break-words">
+            {item}
+          </li>
+        ))}
       </ul>
-    ) : <p className="mt-1 text-[12px] text-neutral-500">Not provided</p>}
+    ) : (
+      <p className="mt-1 text-[12px] text-neutral-500">Not provided</p>
+    )}
   </section>
 );

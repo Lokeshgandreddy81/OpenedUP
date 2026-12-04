@@ -33,18 +33,9 @@ test("interactive state is stored under a user, conversation, message, and block
   writeInteractiveUiState(key, { completedSteps: [1] }, storage);
 
   assert.deepEqual(readInteractiveUiState(key, storage), { completedSteps: [1] });
-  assert.notEqual(
-    key,
-    createInteractiveUiStateKey({ ...scope, userId: "user-b" })
-  );
-  assert.notEqual(
-    key,
-    createInteractiveUiStateKey({ ...scope, conversationId: "conversation-b" })
-  );
-  assert.notEqual(
-    key,
-    createInteractiveUiStateKey({ ...scope, messageId: "message-b" })
-  );
+  assert.notEqual(key, createInteractiveUiStateKey({ ...scope, userId: "user-b" }));
+  assert.notEqual(key, createInteractiveUiStateKey({ ...scope, conversationId: "conversation-b" }));
+  assert.notEqual(key, createInteractiveUiStateKey({ ...scope, messageId: "message-b" }));
 });
 
 test("invalid or unavailable browser storage safely returns no saved state", () => {
@@ -66,5 +57,7 @@ test("invalid or unavailable browser storage safely returns no saved state", () 
 
   assert.equal(readInteractiveUiState(key, malformedStorage), undefined);
   assert.equal(readInteractiveUiState(key, unavailableStorage), undefined);
-  assert.doesNotThrow(() => writeInteractiveUiState(key, { values: { amount: "25" } }, unavailableStorage));
+  assert.doesNotThrow(() =>
+    writeInteractiveUiState(key, { values: { amount: "25" } }, unavailableStorage)
+  );
 });

@@ -392,7 +392,8 @@ export const ExecutionTimeChartCard: React.FC = () => {
             <div className="flex items-center justify-between gap-4 mt-5 text-[12px] text-neutral-500">
               <span className="tabular-nums">
                 Showing {pageStart + 1}–
-                {Math.min(pageStart + EXECUTION_TIME_PAGE_SIZE, metricRows.length)} of {metricRows.length} measured configurations
+                {Math.min(pageStart + EXECUTION_TIME_PAGE_SIZE, metricRows.length)} of{" "}
+                {metricRows.length} measured configurations
               </span>
               <div className="flex shrink-0 items-center gap-2">
                 <button

@@ -4,7 +4,12 @@ import { parseMixedMarkdownList } from "./markdownList";
 
 test("mixed markdown lists preserve nested bullet children beneath ordered steps", () => {
   const parsed = parseMixedMarkdownList(
-    ["1. Prepare the data", "   - Validate each row", "   - Remove duplicates", "2. Train the model"],
+    [
+      "1. Prepare the data",
+      "   - Validate each row",
+      "   - Remove duplicates",
+      "2. Train the model",
+    ],
     0
   );
 

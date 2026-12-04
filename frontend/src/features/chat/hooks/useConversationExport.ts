@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import {
   buildExportFilename,
   formatConversationAsJson,
@@ -163,9 +172,7 @@ export function useConversationExport(
           ? formatConversationAsMarkdown(target)
           : formatConversationAsJson(target);
       const mimeType =
-        format === "markdown"
-          ? "text/markdown;charset=utf-8"
-          : "application/json;charset=utf-8";
+        format === "markdown" ? "text/markdown;charset=utf-8" : "application/json;charset=utf-8";
       triggerTextDownload(filename, content, mimeType);
     },
     []

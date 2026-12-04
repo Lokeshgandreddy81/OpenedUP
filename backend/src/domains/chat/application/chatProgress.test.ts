@@ -1,10 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { ChatProgressEvent } from "@charan-interiors/contracts";
-import {
-  createChatProgressDeltaHandler,
-  stripChatProgressMetadata,
-} from "./chatProgress.js";
+import { createChatProgressDeltaHandler, stripChatProgressMetadata } from "./chatProgress.js";
 
 test("chatProgress emits validated permission event from <sara_permission> and strips tag", () => {
   const events: ChatProgressEvent[] = [];

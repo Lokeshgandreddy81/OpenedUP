@@ -213,7 +213,10 @@ test("loadPriorSwarmContext scans backward past non-swarm turns and buildSwarmDi
                       archetype: "explorer",
                       status: "completed",
                       objective: "Inspect clients",
-                      specialistResult: { headline: "REST fits clients.", conclusion: "Confirmed." },
+                      specialistResult: {
+                        headline: "REST fits clients.",
+                        conclusion: "Confirmed.",
+                      },
                     },
                   ],
                 },

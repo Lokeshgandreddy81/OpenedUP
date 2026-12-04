@@ -51,10 +51,7 @@ function installMemoryStorage() {
 
 test("deriveRoadmapProgressKey prefers roadmapId and slugifies fallback title", () => {
   assert.equal(deriveRoadmapProgressKey("ai-engineer", "AI Engineer"), "ai-engineer");
-  assert.equal(
-    deriveRoadmapProgressKey(undefined, "Full Stack Developer"),
-    "full-stack-developer"
-  );
+  assert.equal(deriveRoadmapProgressKey(undefined, "Full Stack Developer"), "full-stack-developer");
   assert.equal(deriveRoadmapProgressKey("  ", "   "), "roadmap");
 });
 

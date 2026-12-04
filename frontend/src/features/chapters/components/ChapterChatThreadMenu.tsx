@@ -97,10 +97,12 @@ export const ChapterChatThreadMenu: React.FC<ChapterChatThreadMenuProps> = ({
             role="tablist"
             aria-label="Chat scope"
           >
-            {([
-              ["chapter", "Chapter"],
-              ["document", "All Chapters"],
-            ] as const).map(([value, label]) => (
+            {(
+              [
+                ["chapter", "Chapter"],
+                ["document", "All Chapters"],
+              ] as const
+            ).map(([value, label]) => (
               <button
                 key={value}
                 type="button"

@@ -21,7 +21,9 @@ test("swarm cards show live tool status, compact settled summaries, and legacy a
   );
 
   const settled = page.getByRole("region", { name: "Settled tool summary" });
-  await expect(settled.getByTestId("chat-agent-tool-summary")).toHaveText("3 tool results · 2 succeeded");
+  await expect(settled.getByTestId("chat-agent-tool-summary")).toHaveText(
+    "3 tool results · 2 succeeded"
+  );
 
   const legacy = page.getByRole("region", { name: "Legacy tool-less archive" });
   await expect(legacy.getByTestId("chat-agent-tool-summary")).toHaveCount(0);
@@ -67,7 +69,9 @@ test("subagent lifecycle transitions from delegation through individual terminat
     fullPage: true,
   });
   const firstTimer = popover.getByRole("button", { name: "Terminate Cache review" });
-  const firstElapsed = popover.locator('[data-agent-id="explorer-one"] [data-slot="session-activity-elapsed"]');
+  const firstElapsed = popover.locator(
+    '[data-agent-id="explorer-one"] [data-slot="session-activity-elapsed"]'
+  );
   await expect(firstElapsed).toHaveText(/\d+s/);
   await expect(firstElapsed).toHaveClass(/tabular-nums/);
   await expect(firstElapsed).not.toHaveText("0s", { timeout: 2_500 });
@@ -89,7 +93,9 @@ test("subagent lifecycle transitions from delegation through individual terminat
   await popover.getByRole("button", { name: "Terminate Cache review" }).click();
   await expect(dock).toHaveText("1 subagent");
   await expect(popover.getByText("Cache review")).toHaveCount(0);
-  await expect(page.locator('[data-agent-id="explorer-one"] [data-testid="subagent-progress-indicator"]')).toHaveCount(0);
+  await expect(
+    page.locator('[data-agent-id="explorer-one"] [data-testid="subagent-progress-indicator"]')
+  ).toHaveCount(0);
   await page.getByTestId("finish-sibling").click();
   await expect(dock).toHaveCount(0);
   await expect(popover).toHaveCount(0);
@@ -131,8 +137,13 @@ test("subagent inspector opens from an agent row and closes accessibly on deskto
   await expect(page.getByRole("button", { name: "Inspect Cache review" })).toHaveCount(0);
   await expect(agentRow).not.toContainText("Review cache options");
   await expect(drawer).toHaveCSS("width", /390px|38[0-9]px/);
-  await page.screenshot({ path: "/tmp/agent-inspector-mobile-light-candidate.png", fullPage: true });
-  const paneBackground = await drawer.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await page.screenshot({
+    path: "/tmp/agent-inspector-mobile-light-candidate.png",
+    fullPage: true,
+  });
+  const paneBackground = await drawer.evaluate(
+    (element) => getComputedStyle(element).backgroundColor
+  );
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(agentRow).toHaveCSS("color", "oklch(0.205 0 none)");
   await expect(drawer).toHaveCSS("background-color", paneBackground);
@@ -169,29 +180,43 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
   await page.addInitScript(() => {
     localStorage.setItem("sara-e2e-signed-out", "false");
     localStorage.setItem("sara_welcome_screen_intro_v7_e2e-sara-mobile-user", "true");
-    for (const key of ["projects", "artifacts", "customize", "benchmarks", "roadmaps", "chapters", "scheduled_tasks"]) {
+    for (const key of [
+      "projects",
+      "artifacts",
+      "customize",
+      "benchmarks",
+      "roadmaps",
+      "chapters",
+      "scheduled_tasks",
+    ]) {
       localStorage.setItem(`sara_${key}_intro_v7_e2e-sara-mobile-user`, "true");
     }
   });
-  await page.route((url) => new URL(url).pathname.startsWith("/api/"), async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (url.pathname === "/api/conversations" && request.method() === "GET") {
-      await route.fulfill({ json: { conversations: [] } });
-    } else if (url.pathname === "/api/conversations" && request.method() === "POST") {
-      await route.fulfill({ json: { conversation: { id: "split-workspace-e2e" } } });
-    } else if (url.pathname === "/api/conversations/split-workspace-e2e") {
-      await route.fulfill({ json: { conversation: { messages: [] } } });
-    } else if (url.pathname.endsWith("/messages") && request.postDataJSON()?.role === "assistant") {
-      markAssistantSaveStarted();
-      await assistantSaveGate;
-      await route.fulfill({ status: 500, json: { error: "save failed" } });
-    } else if (url.pathname.endsWith("/messages")) {
-      await route.fulfill({ json: { message: { id: `message-${Date.now()}` } } });
-    } else {
-      await route.fulfill({ json: {} });
+  await page.route(
+    (url) => new URL(url).pathname.startsWith("/api/"),
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.pathname === "/api/conversations" && request.method() === "GET") {
+        await route.fulfill({ json: { conversations: [] } });
+      } else if (url.pathname === "/api/conversations" && request.method() === "POST") {
+        await route.fulfill({ json: { conversation: { id: "split-workspace-e2e" } } });
+      } else if (url.pathname === "/api/conversations/split-workspace-e2e") {
+        await route.fulfill({ json: { conversation: { messages: [] } } });
+      } else if (
+        url.pathname.endsWith("/messages") &&
+        request.postDataJSON()?.role === "assistant"
+      ) {
+        markAssistantSaveStarted();
+        await assistantSaveGate;
+        await route.fulfill({ status: 500, json: { error: "save failed" } });
+      } else if (url.pathname.endsWith("/messages")) {
+        await route.fulfill({ json: { message: { id: `message-${Date.now()}` } } });
+      } else {
+        await route.fulfill({ json: {} });
+      }
     }
-  });
+  );
   await page.goto("/chat", { waitUntil: "domcontentloaded" });
 
   const saraWordmark = page.getByTestId("chat-home-wordmark");
@@ -236,7 +261,8 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
   await page.evaluate(() => {
     const originalFetch = window.fetch.bind(window);
     window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const requestUrl = typeof input === "string" || input instanceof URL ? String(input) : input.url;
+      const requestUrl =
+        typeof input === "string" || input instanceof URL ? String(input) : input.url;
       if (!new URL(requestUrl, window.location.href).pathname.endsWith("/api/chat/stream")) {
         return originalFetch(input, init);
       }
@@ -265,15 +291,19 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
           controller.enqueue(encoder.encode(started));
-          window.addEventListener("e2e-finish-chat-stream", () => {
-            controller.enqueue(
-              encoder.encode(
-                `event: token\ndata: ${JSON.stringify({ delta: "Done." })}\n\n` +
-                  `event: done\ndata: ${JSON.stringify({ content: "Done." })}\n\n`
-              )
-            );
-            controller.close();
-          }, { once: true });
+          window.addEventListener(
+            "e2e-finish-chat-stream",
+            () => {
+              controller.enqueue(
+                encoder.encode(
+                  `event: token\ndata: ${JSON.stringify({ delta: "Done." })}\n\n` +
+                    `event: done\ndata: ${JSON.stringify({ content: "Done." })}\n\n`
+                )
+              );
+              controller.close();
+            },
+            { once: true }
+          );
         },
       });
       return new Response(stream, {
@@ -299,7 +329,11 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
     const rect = element.getBoundingClientRect();
     return { left: rect.left, right: rect.right, width: rect.width };
   });
-  const expectedMax = Math.min(900, Math.floor(geometry.width - 420), Math.floor(geometry.width * 0.52));
+  const expectedMax = Math.min(
+    900,
+    Math.floor(geometry.width - 420),
+    Math.floor(geometry.width * 0.52)
+  );
   await expect(resizer).toHaveAttribute("aria-valuemin", "360");
   await expect(resizer).toHaveAttribute("aria-valuemax", String(expectedMax));
   const initialWidth = Math.min(560, expectedMax);
@@ -331,7 +365,10 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
 
   await resizer.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(resizer).toHaveAttribute("aria-valuenow", String(Math.min(initialWidth + 24, expectedMax)));
+  await expect(resizer).toHaveAttribute(
+    "aria-valuenow",
+    String(Math.min(initialWidth + 24, expectedMax))
+  );
   await resizer.focus();
   for (let index = 0; index < 10; index += 1) await page.keyboard.press("ArrowRight");
   await expect(resizer).toHaveAttribute("aria-valuenow", "360");
@@ -384,52 +421,66 @@ test("deterministic multi-specialist swarm proves handoff, partial failure, mobi
   await page.addInitScript(() => {
     localStorage.setItem("sara-e2e-signed-out", "false");
     localStorage.setItem("sara_welcome_screen_intro_v7_e2e-sara-mobile-user", "true");
-    for (const key of ["projects", "artifacts", "customize", "benchmarks", "roadmaps", "chapters", "scheduled_tasks"]) {
+    for (const key of [
+      "projects",
+      "artifacts",
+      "customize",
+      "benchmarks",
+      "roadmaps",
+      "chapters",
+      "scheduled_tasks",
+    ]) {
       localStorage.setItem(`sara_${key}_intro_v7_e2e-sara-mobile-user`, "true");
     }
   });
-  await page.route((url) => new URL(url).pathname.startsWith("/api/"), async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (url.pathname === "/api/conversations" && request.method() === "GET") {
-      await route.fulfill({
-        json: {
-          conversations: savedMessages.length
-            ? [{ id: "slice-05-e2e", title: "Queue cutover audit", updatedAt: Date.now() }]
-            : [],
-        },
-      });
-    } else if (url.pathname === "/api/conversations" && request.method() === "POST") {
-      await route.fulfill({ json: { conversation: { id: "slice-05-e2e" } } });
-    } else if (url.pathname === "/api/conversations/slice-05-e2e") {
-      await route.fulfill({ json: { conversation: { messages: savedMessages, checkpoint: null } } });
-    } else if (url.pathname.endsWith("/messages") && request.method() === "POST") {
-      const body = request.postDataJSON() as {
-        role: "user" | "assistant";
-        content: string;
-        metadata?: Record<string, unknown>;
-      };
-      const entry = {
-        id: `msg-${savedMessages.length + 1}`,
-        role: body.role,
-        content: body.content,
-        createdAt: Date.now(),
-        sequence: savedMessages.length + 1,
-        metadata: body.metadata ?? {},
-      };
-      savedMessages.push(entry);
-      await route.fulfill({ json: { message: { id: entry.id } } });
-    } else {
-      await route.fulfill({ json: {} });
+  await page.route(
+    (url) => new URL(url).pathname.startsWith("/api/"),
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.pathname === "/api/conversations" && request.method() === "GET") {
+        await route.fulfill({
+          json: {
+            conversations: savedMessages.length
+              ? [{ id: "slice-05-e2e", title: "Queue cutover audit", updatedAt: Date.now() }]
+              : [],
+          },
+        });
+      } else if (url.pathname === "/api/conversations" && request.method() === "POST") {
+        await route.fulfill({ json: { conversation: { id: "slice-05-e2e" } } });
+      } else if (url.pathname === "/api/conversations/slice-05-e2e") {
+        await route.fulfill({
+          json: { conversation: { messages: savedMessages, checkpoint: null } },
+        });
+      } else if (url.pathname.endsWith("/messages") && request.method() === "POST") {
+        const body = request.postDataJSON() as {
+          role: "user" | "assistant";
+          content: string;
+          metadata?: Record<string, unknown>;
+        };
+        const entry = {
+          id: `msg-${savedMessages.length + 1}`,
+          role: body.role,
+          content: body.content,
+          createdAt: Date.now(),
+          sequence: savedMessages.length + 1,
+          metadata: body.metadata ?? {},
+        };
+        savedMessages.push(entry);
+        await route.fulfill({ json: { message: { id: entry.id } } });
+      } else {
+        await route.fulfill({ json: {} });
+      }
     }
-  });
+  );
 
   await page.goto("/chat", { waitUntil: "domcontentloaded" });
 
   await page.evaluate(() => {
     const originalFetch = window.fetch.bind(window);
     window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const requestUrl = typeof input === "string" || input instanceof URL ? String(input) : input.url;
+      const requestUrl =
+        typeof input === "string" || input instanceof URL ? String(input) : input.url;
       if (!new URL(requestUrl, window.location.href).pathname.endsWith("/api/chat/stream")) {
         return originalFetch(input, init);
       }
@@ -561,10 +612,12 @@ test("deterministic multi-specialist swarm proves handoff, partial failure, mobi
                       message: swarmStateFinal.messages[0],
                     })}\n\n`,
                     `event: token\ndata: ${JSON.stringify({
-                      delta: "Partial swarm answer: Queue Reliability passed; Latency Audit failed.",
+                      delta:
+                        "Partial swarm answer: Queue Reliability passed; Latency Audit failed.",
                     })}\n\n`,
                     `event: done\ndata: ${JSON.stringify({
-                      content: "Partial swarm answer: Queue Reliability passed; Latency Audit failed.",
+                      content:
+                        "Partial swarm answer: Queue Reliability passed; Latency Audit failed.",
                       swarmState: swarmStateFinal,
                       usage: { inputTokens: 900, outputTokens: 120, totalTokens: 1020 },
                     })}\n\n`,
@@ -620,14 +673,18 @@ test("deterministic multi-specialist swarm proves handoff, partial failure, mobi
   // Verify 375px mobile width does not overflow horizontally.
   await page.setViewportSize({ width: 375, height: 812 });
   expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+    )
   ).toBe(true);
 
   // Verify archived reload retains both failed and completed swarm state.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Show 2 subagents" }).click();
-  const reloadedAlpha = page.locator('[data-testid="chat-agent-row"][data-agent-id="worker-alpha"]');
+  const reloadedAlpha = page.locator(
+    '[data-testid="chat-agent-row"][data-agent-id="worker-alpha"]'
+  );
   const reloadedBeta = page.locator('[data-testid="chat-agent-row"][data-agent-id="worker-beta"]');
   await expect(reloadedAlpha).toBeVisible();
   await expect(reloadedBeta).toHaveAttribute("aria-label", /Failed/i);

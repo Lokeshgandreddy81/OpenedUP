@@ -9,9 +9,17 @@ function makeResponse() {
   const result: { status: number; body?: unknown } = { status: 200 };
   const response = {
     writableEnded: false,
-    status(code: number) { result.status = code; return response; },
-    json(body: unknown) { result.body = body; return response; },
-    on() { return response; },
+    status(code: number) {
+      result.status = code;
+      return response;
+    },
+    json(body: unknown) {
+      result.body = body;
+      return response;
+    },
+    on() {
+      return response;
+    },
   };
   return { response, result };
 }
@@ -25,7 +33,7 @@ test("compact endpoint rejects fewer than ten uncheckpointed messages before pro
     const conversation = await repo.create("compact-owner", "Short chat", "gemini-3.8-flash");
     for (let index = 0; index < 9; index += 1) {
       await repo.appendMessage("compact-owner", conversation.id, {
-        role: index % 2 ? "assistant" as const : "user" as const,
+        role: index % 2 ? ("assistant" as const) : ("user" as const),
         content: `turn-${index}`,
         status: "complete",
         metadata: {},
@@ -35,7 +43,9 @@ test("compact endpoint rejects fewer than ten uncheckpointed messages before pro
       principal: { uid: "compact-owner" },
       params: { id: conversation.id },
       body: { model: "gemini-3.8-flash", messages: [{ role: "user", content: "compact" }] },
-      on() { return req; },
+      on() {
+        return req;
+      },
       aborted: false,
     };
     const { response, result } = makeResponse();

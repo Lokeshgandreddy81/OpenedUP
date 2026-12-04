@@ -22,9 +22,7 @@ export function extractLocalSearchSnippet(text: string, query: string, maxLength
   const normalized = text.replace(/\s+/g, " ").trim();
   if (!normalized) return "";
 
-  const effectiveMaxLength = Number.isFinite(maxLength)
-    ? Math.max(1, Math.trunc(maxLength))
-    : 120;
+  const effectiveMaxLength = Number.isFinite(maxLength) ? Math.max(1, Math.trunc(maxLength)) : 120;
   const needle = query.trim().toLowerCase();
   if (!needle) {
     return normalized.length <= effectiveMaxLength

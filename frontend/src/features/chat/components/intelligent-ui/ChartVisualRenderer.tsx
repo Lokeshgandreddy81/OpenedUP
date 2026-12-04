@@ -140,10 +140,7 @@ export function buildChartDataTable(data: ChartVisualPayload): ChartDataTableMod
       rows: data.series.flatMap((entry) =>
         entry.values.map((value, index) => ({
           header: entry.label,
-          cells: [
-            formatAxisValue(entry.xValues?.[index] ?? index),
-            formatAxisValue(value),
-          ],
+          cells: [formatAxisValue(entry.xValues?.[index] ?? index), formatAxisValue(value)],
         }))
       ),
     };
@@ -1270,9 +1267,7 @@ export const ChartVisualRenderer: React.FC<ChartVisualRendererProps> = ({
   );
   const chartType = canSwitchCartesianType ? cartesianMode : data.chartType;
   const effectiveData =
-    canSwitchCartesianType && chartType !== data.chartType
-      ? { ...data, chartType }
-      : data;
+    canSwitchCartesianType && chartType !== data.chartType ? { ...data, chartType } : data;
   const pointCount = Math.max(0, ...effectiveData.series.map((series) => series.values.length));
   const chartWidth = computeCartesianIntrinsicWidth(effectiveData, compactLabels);
   const chartHeight = compactLabels && pointCount <= 2 ? 300 : HEIGHT;

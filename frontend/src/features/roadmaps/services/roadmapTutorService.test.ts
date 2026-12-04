@@ -64,7 +64,7 @@ test("parseMasteryQuizResponse extracts valid structured quiz questions", () => 
 });
 
 test("parseMasteryQuizResponse falls back to markdown on incomplete or invalid JSON", () => {
-  const partial = "```roadmap-quiz\n{\"questions\": [";
+  const partial = '```roadmap-quiz\n{"questions": [';
   const parsed = parseMasteryQuizResponse(partial);
   assert.equal(parsed.questions.length, 0);
   assert.equal(parsed.markdown, partial);

@@ -96,8 +96,14 @@ export function diffArtifactContent(before: string, after: string): ArtifactDiff
         const leftText = removedBatch[b];
         const rightText = addedBatch[b];
         splitRows.push({
-          left: leftText !== undefined ? { lineNumber: leftLine++, text: leftText, kind: "removed" } : undefined,
-          right: rightText !== undefined ? { lineNumber: rightLine++, text: rightText, kind: "added" } : undefined,
+          left:
+            leftText !== undefined
+              ? { lineNumber: leftLine++, text: leftText, kind: "removed" }
+              : undefined,
+          right:
+            rightText !== undefined
+              ? { lineNumber: rightLine++, text: rightText, kind: "added" }
+              : undefined,
         });
       }
     }

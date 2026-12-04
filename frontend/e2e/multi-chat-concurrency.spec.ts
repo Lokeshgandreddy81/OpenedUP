@@ -123,7 +123,9 @@ test("two chats stream concurrently and keep their messages and thinking state i
   await expect(page.getByText("Answer for run gamma in the background")).toHaveCount(0);
 });
 
-test("message rail previews and targets every user message and assistant reply", async ({ page }) => {
+test("message rail previews and targets every user message and assistant reply", async ({
+  page,
+}) => {
   const prompts = ["First project question", "Second project question", "Third project question"];
   const assistantReplies: string[] = [];
   let conversationCount = 0;
@@ -137,7 +139,9 @@ test("message rail previews and targets every user message and assistant reply",
     }
     if (request.method() === "POST" && url.pathname === "/api/conversations") {
       conversationCount += 1;
-      await fulfillJson(route, { conversation: { id: `message-rail-conversation-${conversationCount}` } });
+      await fulfillJson(route, {
+        conversation: { id: `message-rail-conversation-${conversationCount}` },
+      });
       return;
     }
     if (request.method() === "GET" && /^\/api\/conversations\/[^/]+$/.test(url.pathname)) {
@@ -227,7 +231,10 @@ test("message rail previews and targets every user message and assistant reply",
     await expect(marker).toHaveAttribute("aria-current", "location");
     await expect(messageRoot).toBeInViewport();
     await marker.evaluate((element) => (element as HTMLElement).blur());
-    await page.mouse.move(railBounds!.x + railBounds!.width + 80, railBounds!.y + railBounds!.height / 2);
+    await page.mouse.move(
+      railBounds!.x + railBounds!.width + 80,
+      railBounds!.y + railBounds!.height / 2
+    );
     await expect
       .poll(async () => (await dash.boundingBox())?.width ?? 0)
       .toBeGreaterThanOrEqual(16);
@@ -242,7 +249,9 @@ test("message rail previews and targets every user message and assistant reply",
   expect(mobileMainBounds).not.toBeNull();
   expect(mobileContentBounds).not.toBeNull();
   expect(mobileRailBounds!.x).toBeGreaterThanOrEqual(mobileMainBounds!.x - 1);
-  expect(mobileRailBounds!.x + mobileRailBounds!.width).toBeLessThanOrEqual(mobileContentBounds!.x + 4);
+  expect(mobileRailBounds!.x + mobileRailBounds!.width).toBeLessThanOrEqual(
+    mobileContentBounds!.x + 4
+  );
   await expect(railItems).toHaveCount(prompts.length);
 });
 
@@ -266,14 +275,16 @@ test("an unmounted ChatWindow keeps its stream and auto-dispatches its queued fo
     if (request.method() === "GET" && url.pathname === "/api/conversations") {
       await fulfillJson(route, {
         conversations: savedMessages.length
-          ? [{
-              id: conversationId,
-              title: "Unmount-safe conversation",
-              model: "gemini-3.5-flash-lite",
-              isPinned: false,
-              isArchived: false,
-              updatedAt: Date.now(),
-            }]
+          ? [
+              {
+                id: conversationId,
+                title: "Unmount-safe conversation",
+                model: "gemini-3.5-flash-lite",
+                isPinned: false,
+                isArchived: false,
+                updatedAt: Date.now(),
+              },
+            ]
           : [],
       });
       return;
@@ -335,7 +346,10 @@ test("an unmounted ChatWindow keeps its stream and auto-dispatches its queued fo
   await composer.fill("follow-up after unmount");
   await page.getByRole("button", { name: "Queue follow-up" }).click();
   await expect(page.getByTestId("chat-follow-up-queue")).toContainText("follow-up after unmount");
-  await page.screenshot({ path: "/tmp/follow-up-queue-desktop-light-candidate.png", fullPage: true });
+  await page.screenshot({
+    path: "/tmp/follow-up-queue-desktop-light-candidate.png",
+    fullPage: true,
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   const queuedRow = page.getByTestId("chat-follow-up-queue").locator(":scope > div").first();
@@ -366,7 +380,9 @@ test("an unmounted ChatWindow keeps its stream and auto-dispatches its queued fo
   expect(savedMessages.filter((message) => message.role === "user")).toHaveLength(2);
 });
 
-test("Send now steers only its conversation while another chat keeps streaming", async ({ page }) => {
+test("Send now steers only its conversation while another chat keeps streaming", async ({
+  page,
+}) => {
   let conversationNumber = 0;
   const conversations = new Map<
     string,

@@ -98,9 +98,8 @@ import {
   type SandboxPolicyMode,
 } from "../state/permissionGate";
 import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
-import { getStoredArtifacts, type ArtifactItem } from "../../artifacts/services/artifactStore";
-import { getLocalProjects } from "../../projects/components/projectStore";
-import type { ProjectItem } from "../../projects/components/projectTypes";
+import { getStoredArtifacts, type ArtifactItem } from "../../artifacts";
+import { getLocalProjects, type ProjectItem } from "../../projects";
 import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
 import { CustomInstructionsModal } from "./CustomInstructionsModal";
 import { QuickScheduleModal } from "./QuickScheduleModal";
@@ -1865,14 +1864,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         thinkingProgress?.mode === "swarm" && thinkingProgress.swarm.swarmId === item.swarmId
           ? thinkingProgress.swarm
           : null;
-      const snapshotMessage = [...currentMessages].reverse().find(
-        (message) => message.swarmState?.swarmId === item.swarmId
-      );
+      const snapshotMessage = [...currentMessages]
+        .reverse()
+        .find((message) => message.swarmState?.swarmId === item.swarmId);
       const snapshotUpdatedAt =
         (snapshotMessage as (typeof snapshotMessage & { createdAt?: number }) | undefined)
           ?.createdAt ?? 0;
       const swarm = liveSwarm ?? snapshotMessage?.swarmState ?? null;
-      const snapshotAgent = swarm?.agents.find((candidate) => candidate.id === item.agentId) ?? null;
+      const snapshotAgent =
+        swarm?.agents.find((candidate) => candidate.id === item.agentId) ?? null;
       if (!swarm || !snapshotAgent) return [];
       const persistedRun =
         !isTemporaryChat && activeConversationId && !isDraftConversationId(activeConversationId)
@@ -2387,8 +2387,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         .slice(0, messageIndex)
         .reverse()
         .find((item) => item.role === "user")?.content;
-      const { extractArtifactDraftFromAssistantMessage } =
-        await import("../../artifacts/utils/artifactFormats");
+      const { extractArtifactDraftFromAssistantMessage } = await import("../../artifacts");
       const { category, language, content, title } = extractArtifactDraftFromAssistantMessage(
         message.content,
         previousUserMessage

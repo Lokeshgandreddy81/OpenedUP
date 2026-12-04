@@ -1,9 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, StepBack, StepForward } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  RotateCcw,
+  StepBack,
+  StepForward,
+} from "lucide-react";
 import type { DiagramPreview } from "./DiagramPreviewContext";
 import { useDiagramPreview } from "./DiagramPreviewContext";
 import { DiagramMiniMap } from "./DiagramMiniMap";
-import { calculateWhatIfImpact, compareFlowcharts, findDirectedPath, parseFlowchart, setFlowchartDirection, type DiagramEdge } from "./diagramGraph";
+import {
+  calculateWhatIfImpact,
+  compareFlowcharts,
+  findDirectedPath,
+  parseFlowchart,
+  setFlowchartDirection,
+  type DiagramEdge,
+} from "./diagramGraph";
 
 interface DiagramPreviewToolsProps {
   preview: DiagramPreview;
@@ -45,31 +60,71 @@ function ComparisonColumn({
 }) {
   return (
     <section className="min-w-0" aria-label={`Design ${side}: ${title}`}>
-      <h3 className="truncate text-[12px] font-semibold text-neutral-900" title={title}>{title}</h3>
+      <h3 className="truncate text-[12px] font-semibold text-neutral-900" title={title}>
+        {title}
+      </h3>
       <ComparisonList title="Components" shared={nodes} unique={addedNodes} />
       <ComparisonList title="Connections" shared={connections} unique={addedConnections} />
       <div className="mt-2">
-        <h4 className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">Tradeoff-related labels</h4>
+        <h4 className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
+          Tradeoff-related labels
+        </h4>
         {tradeoffs.length ? (
           <ul className="mt-1 space-y-0.5">
-            {tradeoffs.map((item) => <li key={item} className="break-words text-[11px] leading-4 text-neutral-700">{item}</li>)}
+            {tradeoffs.map((item) => (
+              <li key={item} className="break-words text-[11px] leading-4 text-neutral-700">
+                {item}
+              </li>
+            ))}
           </ul>
-        ) : <p className="mt-1 text-[11px] leading-4 text-neutral-400">None labeled in this diagram.</p>}
+        ) : (
+          <p className="mt-1 text-[11px] leading-4 text-neutral-400">
+            None labeled in this diagram.
+          </p>
+        )}
       </div>
     </section>
   );
 }
 
-function ComparisonList({ title, shared, unique }: { title: string; shared: string[]; unique: string[] }) {
+function ComparisonList({
+  title,
+  shared,
+  unique,
+}: {
+  title: string;
+  shared: string[];
+  unique: string[];
+}) {
   return (
     <div className="mt-2">
-      <h4 className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">{title}</h4>
+      <h4 className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
+        {title}
+      </h4>
       {unique.length || shared.length ? (
         <ul className="mt-1 space-y-0.5">
-          {unique.map((item) => <li key={`unique-${item}`} className="break-words text-[11px] leading-4 font-medium text-[#0047ff]">+ {item}</li>)}
-          {shared.map((item) => <li key={`shared-${item}`} className="break-words text-[11px] leading-4 text-neutral-500">= {item}</li>)}
+          {unique.map((item) => (
+            <li
+              key={`unique-${item}`}
+              className="break-words text-[11px] leading-4 font-medium text-[#0047ff]"
+            >
+              + {item}
+            </li>
+          ))}
+          {shared.map((item) => (
+            <li
+              key={`shared-${item}`}
+              className="break-words text-[11px] leading-4 text-neutral-500"
+            >
+              = {item}
+            </li>
+          ))}
         </ul>
-      ) : <p className="mt-1 text-[11px] leading-4 text-neutral-400">No {title.toLowerCase()} detected.</p>}
+      ) : (
+        <p className="mt-1 text-[11px] leading-4 text-neutral-400">
+          No {title.toLowerCase()} detected.
+        </p>
+      )}
     </div>
   );
 }
@@ -103,22 +158,24 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
   const [whatIfSelection, setWhatIfSelection] = useState<WhatIfChange | null>(null);
   const [whatIfChange, setWhatIfChange] = useState<WhatIfChange | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    () =>
+      typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
   const currentMotionEdge = graph?.edges[motionIndex];
   const comparisonCandidates = useMemo(
-    () => previewController?.availableDiagrams.flatMap((item) => {
-      if (item.id === preview.id) return [];
-      const candidateGraph = parseFlowchart(item.source).graph;
-      return candidateGraph ? [{ preview: item, graph: candidateGraph }] : [];
-    }) ?? [],
+    () =>
+      previewController?.availableDiagrams.flatMap((item) => {
+        if (item.id === preview.id) return [];
+        const candidateGraph = parseFlowchart(item.source).graph;
+        return candidateGraph ? [{ preview: item, graph: candidateGraph }] : [];
+      }) ?? [],
     [preview.id, previewController?.availableDiagrams]
   );
-  const comparisonCandidate = comparisonCandidates.find((item) => item.preview.id === comparisonDiagramId)
-    ?? comparisonCandidates[0];
-  const comparison = graph && comparisonCandidate
-    ? compareFlowcharts(graph, comparisonCandidate.graph)
-    : null;
+  const comparisonCandidate =
+    comparisonCandidates.find((item) => item.preview.id === comparisonDiagramId) ??
+    comparisonCandidates[0];
+  const comparison =
+    graph && comparisonCandidate ? compareFlowcharts(graph, comparisonCandidate.graph) : null;
   const whatIfImpact = graph && whatIfChange ? calculateWhatIfImpact(graph, whatIfChange) : null;
 
   const activeEdgeIds = useMemo(() => {
@@ -164,13 +221,15 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
     if (!root || !graph) return;
     const svgNodes = Array.from(root.querySelectorAll<SVGGElement>("g.node"));
     const svgEdges = Array.from(root.querySelectorAll<SVGGElement>("g.edgePath"));
-    const nodeBySvgId = new Map(
-      graph.nodes.map((node) => [node.id, node] as const)
-    );
+    const nodeBySvgId = new Map(graph.nodes.map((node) => [node.id, node] as const));
 
     svgNodes.forEach((svgNode, index) => {
       const match = /^flowchart-([A-Za-z][A-Za-z0-9_]*)-\d+$/.exec(svgNode.id);
-      const node = match ? nodeBySvgId.get(match[1]) : svgNodes.length === graph.nodes.length ? graph.nodes[index] : undefined;
+      const node = match
+        ? nodeBySvgId.get(match[1])
+        : svgNodes.length === graph.nodes.length
+          ? graph.nodes[index]
+          : undefined;
       if (!node) return;
       svgNode.setAttribute("data-preview-node", "true");
       svgNode.setAttribute("data-diagram-node-id", node.id);
@@ -191,7 +250,10 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
       svgEdge.setAttribute("role", "button");
       const from = nodeBySvgId.get(edge.from)?.label ?? edge.from;
       const to = nodeBySvgId.get(edge.to)?.label ?? edge.to;
-      svgEdge.setAttribute("aria-label", `Trace flow from ${from} to ${to}${edge.label ? `: ${edge.label}` : ""}`);
+      svgEdge.setAttribute(
+        "aria-label",
+        `Trace flow from ${from} to ${to}${edge.label ? `: ${edge.label}` : ""}`
+      );
     });
   }, [contentRef, graph, preview.svg]);
 
@@ -201,56 +263,113 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
     root.querySelectorAll<SVGGElement>("[data-diagram-node-id]").forEach((node) => {
       const id = node.getAttribute("data-diagram-node-id");
       const related = Boolean(
-        graph && selectedNodeId && graph.edges.some((edge) =>
-          (edge.from === selectedNodeId && edge.to === id) ||
-          (edge.to === selectedNodeId && edge.from === id)
+        graph &&
+        selectedNodeId &&
+        graph.edges.some(
+          (edge) =>
+            (edge.from === selectedNodeId && edge.to === id) ||
+            (edge.to === selectedNodeId && edge.from === id)
         )
       );
       node.setAttribute("data-preview-selected", String(id === selectedNodeId));
-      node.setAttribute("aria-pressed", String(Boolean(id && (
-        id === selectedNodeId ||
-        id === traceStartId ||
-        (whatIfSelection?.kind === "node" && whatIfSelection.id === id) ||
-        (whatIfChange?.kind === "node" && whatIfChange.id === id)
-      ))));
+      node.setAttribute(
+        "aria-pressed",
+        String(
+          Boolean(
+            id &&
+            (id === selectedNodeId ||
+              id === traceStartId ||
+              (whatIfSelection?.kind === "node" && whatIfSelection.id === id) ||
+              (whatIfChange?.kind === "node" && whatIfChange.id === id))
+          )
+        )
+      );
       node.setAttribute("data-preview-related", String(related));
-      node.setAttribute("data-preview-active-route", String(
-        Boolean(mode === "trace" && traceEdges?.some((edge) => edge.from === id || edge.to === id))
-      ));
+      node.setAttribute(
+        "data-preview-active-route",
+        String(
+          Boolean(
+            mode === "trace" && traceEdges?.some((edge) => edge.from === id || edge.to === id)
+          )
+        )
+      );
       node.setAttribute("data-preview-trace-start", String(id === traceStartId));
-      node.setAttribute("data-preview-presenting", String(
-        Boolean(mode === "present" && graph?.edges[presentationIndex] &&
-          (graph.edges[presentationIndex].from === id || graph.edges[presentationIndex].to === id))
-      ));
-      node.setAttribute("data-preview-whatif-hidden", String(Boolean(
-        whatIfChange?.kind === "node" && whatIfChange.id === id
-      )));
-      node.setAttribute("data-preview-whatif-affected", String(Boolean(
-        whatIfImpact?.affectedNodeIds.includes(id ?? "")
-      )));
-      if (id) node.setAttribute("aria-label", `${mode === "whatif" ? "Select" : "Inspect"} component ${getNodeLabel(id)}`);
+      node.setAttribute(
+        "data-preview-presenting",
+        String(
+          Boolean(
+            mode === "present" &&
+            graph?.edges[presentationIndex] &&
+            (graph.edges[presentationIndex].from === id || graph.edges[presentationIndex].to === id)
+          )
+        )
+      );
+      node.setAttribute(
+        "data-preview-whatif-hidden",
+        String(Boolean(whatIfChange?.kind === "node" && whatIfChange.id === id))
+      );
+      node.setAttribute(
+        "data-preview-whatif-affected",
+        String(Boolean(whatIfImpact?.affectedNodeIds.includes(id ?? "")))
+      );
+      if (id)
+        node.setAttribute(
+          "aria-label",
+          `${mode === "whatif" ? "Select" : "Inspect"} component ${getNodeLabel(id)}`
+        );
     });
     root.querySelectorAll<SVGGElement>("[data-diagram-edge-id]").forEach((edge) => {
       const id = edge.getAttribute("data-diagram-edge-id");
       const model = graph?.edges.find((item) => item.id === id);
       edge.setAttribute("data-preview-selected-edge", String(id === selectedEdgeId));
-      edge.setAttribute("aria-pressed", String(Boolean(id && (
-        id === selectedEdgeId ||
-        traceEdges?.some((item) => item.id === id) ||
-        (whatIfSelection?.kind === "edge" && whatIfSelection.id === id) ||
-        (whatIfChange?.kind === "edge" && whatIfChange.id === id)
-      ))));
+      edge.setAttribute(
+        "aria-pressed",
+        String(
+          Boolean(
+            id &&
+            (id === selectedEdgeId ||
+              traceEdges?.some((item) => item.id === id) ||
+              (whatIfSelection?.kind === "edge" && whatIfSelection.id === id) ||
+              (whatIfChange?.kind === "edge" && whatIfChange.id === id))
+          )
+        )
+      );
       edge.setAttribute("data-preview-active-route", String(Boolean(id && activeEdgeIds.has(id))));
-      edge.setAttribute("data-preview-whatif-hidden", String(Boolean(
-        whatIfChange?.kind === "node" && model &&
-        (model.from === whatIfChange.id || model.to === whatIfChange.id)
-      )));
-      edge.setAttribute("data-preview-whatif-broken", String(Boolean(
-        whatIfChange?.kind === "edge" && whatIfChange.id === id
-      )));
-      if (model) edge.setAttribute("aria-label", `${mode === "whatif" ? "Select connection to break" : "Inspect connection"}: ${getNodeLabel(model.from)} to ${getNodeLabel(model.to)}${model.label ? `, ${model.label}` : ""}`);
+      edge.setAttribute(
+        "data-preview-whatif-hidden",
+        String(
+          Boolean(
+            whatIfChange?.kind === "node" &&
+            model &&
+            (model.from === whatIfChange.id || model.to === whatIfChange.id)
+          )
+        )
+      );
+      edge.setAttribute(
+        "data-preview-whatif-broken",
+        String(Boolean(whatIfChange?.kind === "edge" && whatIfChange.id === id))
+      );
+      if (model)
+        edge.setAttribute(
+          "aria-label",
+          `${mode === "whatif" ? "Select connection to break" : "Inspect connection"}: ${getNodeLabel(model.from)} to ${getNodeLabel(model.to)}${model.label ? `, ${model.label}` : ""}`
+        );
     });
-  }, [activeEdgeIds, contentRef, getNodeLabel, graph, mode, presentationIndex, selectedEdgeId, selectedNodeId, traceEdges, traceStartId, whatIfChange, whatIfImpact, whatIfSelection]);
+  }, [
+    activeEdgeIds,
+    contentRef,
+    getNodeLabel,
+    graph,
+    mode,
+    presentationIndex,
+    selectedEdgeId,
+    selectedNodeId,
+    traceEdges,
+    traceStartId,
+    whatIfChange,
+    whatIfImpact,
+    whatIfSelection,
+  ]);
 
   // Animate a small marker on the renderer-authored SVG path. The graph parser
   // only supplies edge identity; geometry always comes from Mermaid itself.
@@ -259,8 +378,9 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
     if (!root) return;
     root.querySelectorAll("[data-preview-motion-marker]").forEach((marker) => marker.remove());
     if (mode !== "motion" || !motionPlaying || !currentMotionEdge) return;
-    const edgeGroup = Array.from(root.querySelectorAll<SVGGElement>("g.edgePath[data-diagram-edge-id]"))
-      .find((edge) => edge.getAttribute("data-diagram-edge-id") === currentMotionEdge.id);
+    const edgeGroup = Array.from(
+      root.querySelectorAll<SVGGElement>("g.edgePath[data-diagram-edge-id]")
+    ).find((edge) => edge.getAttribute("data-diagram-edge-id") === currentMotionEdge.id);
     const path = edgeGroup?.querySelector<SVGPathElement>("path.path");
     const svg = path?.ownerSVGElement;
     const pathData = path?.getAttribute("d");
@@ -299,9 +419,11 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
       } else {
         const path = findDirectedPath(graph, traceStartId, nodeId);
         setTraceEdges(path);
-        setTraceMessage(path
-          ? `${path.length} ${path.length === 1 ? "connection" : "connections"} from ${graph.nodes.find((item) => item.id === traceStartId)?.label ?? traceStartId} to ${graph.nodes.find((item) => item.id === nodeId)?.label ?? nodeId}.`
-          : "No directed route connects those components.");
+        setTraceMessage(
+          path
+            ? `${path.length} ${path.length === 1 ? "connection" : "connections"} from ${graph.nodes.find((item) => item.id === traceStartId)?.label ?? traceStartId} to ${graph.nodes.find((item) => item.id === nodeId)?.label ?? nodeId}.`
+            : "No directed route connects those components."
+        );
       }
       return;
     }
@@ -330,7 +452,9 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
         if (selected) {
           setTraceStartId(selected.from);
           setTraceEdges([selected]);
-          setTraceMessage(`Selected flow from ${getNodeLabel(selected.from)} to ${getNodeLabel(selected.to)}.`);
+          setTraceMessage(
+            `Selected flow from ${getNodeLabel(selected.from)} to ${getNodeLabel(selected.to)}.`
+          );
         }
         return;
       }
@@ -363,7 +487,9 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
         if (selected) {
           setTraceStartId(selected.from);
           setTraceEdges([selected]);
-          setTraceMessage(`Selected flow from ${getNodeLabel(selected.from)} to ${getNodeLabel(selected.to)}.`);
+          setTraceMessage(
+            `Selected flow from ${getNodeLabel(selected.from)} to ${getNodeLabel(selected.to)}.`
+          );
         }
         return;
       }
@@ -383,7 +509,9 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
       await onSourceChange(candidate);
       setOriginalSource(base);
     } catch {
-      setLayoutError("The alternate layout could not be rendered. Your original diagram is unchanged.");
+      setLayoutError(
+        "The alternate layout could not be rendered. Your original diagram is unchanged."
+      );
     } finally {
       setLayoutBusy(false);
     }
@@ -405,9 +533,10 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
 
   const selectedNode = graph?.nodes.find((node) => node.id === selectedNodeId);
   const selectedEdge = graph?.edges.find((edge) => edge.id === selectedEdgeId);
-  const connectedFlows = graph && selectedNode
-    ? graph.edges.filter((edge) => edge.from === selectedNode.id || edge.to === selectedNode.id)
-    : [];
+  const connectedFlows =
+    graph && selectedNode
+      ? graph.edges.filter((edge) => edge.from === selectedNode.id || edge.to === selectedNode.id)
+      : [];
   const currentPresentationEdge = graph?.edges[presentationIndex];
 
   const modes: Array<{ id: PreviewMode; label: string }> = [
@@ -438,12 +567,26 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
           style={{ width: `${zoom * 100}%` }}
           dangerouslySetInnerHTML={{ __html: preview.svg }}
         />
-        {graph && <DiagramMiniMap viewportRef={viewportRef} contentRef={contentRef} zoom={zoom} diagramRevision={preview.svg} />}
+        {graph && (
+          <DiagramMiniMap
+            viewportRef={viewportRef}
+            contentRef={contentRef}
+            zoom={zoom}
+            diagramRevision={preview.svg}
+          />
+        )}
       </div>
 
       {graph ? (
-        <section className="chat-diagram-learning shrink-0 px-5 pb-4 pt-2 sm:px-6" aria-label="Diagram learning tools">
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto pb-1" role="group" aria-label="Diagram tools">
+        <section
+          className="chat-diagram-learning shrink-0 px-5 pb-4 pt-2 sm:px-6"
+          aria-label="Diagram learning tools"
+        >
+          <div
+            className="flex min-w-0 items-center gap-1 overflow-x-auto pb-1"
+            role="group"
+            aria-label="Diagram tools"
+          >
             {modes.map((item) => (
               <button
                 key={item.id}
@@ -488,12 +631,19 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
             </span>
           </div>
 
-          <div className="mt-2 max-h-[148px] min-h-[40px] overflow-y-auto text-[12px] leading-5 text-neutral-600" aria-live="polite" aria-atomic="true">
+          <div
+            className="mt-2 max-h-[148px] min-h-[40px] overflow-y-auto text-[12px] leading-5 text-neutral-600"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             {mode === "trace" ? (
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium text-neutral-800">
-                    {traceMessage || (traceStartId ? "Choose a destination component." : "Select a starting component, then its destination.")}
+                    {traceMessage ||
+                      (traceStartId
+                        ? "Choose a destination component."
+                        : "Select a starting component, then its destination.")}
                   </p>
                   {traceEdges && traceEdges.length > 0 && (
                     <p className="mt-1 break-words text-neutral-600">
@@ -509,38 +659,146 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                   )}
                 </div>
                 {(traceStartId || traceEdges) && (
-                  <button type="button" onClick={() => { setTraceStartId(null); setTraceEdges(null); setTraceMessage(""); }} className="shrink-0 text-[11px] font-medium text-neutral-800 hover:text-black hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">Reset trace</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTraceStartId(null);
+                      setTraceEdges(null);
+                      setTraceMessage("");
+                    }}
+                    className="shrink-0 text-[11px] font-medium text-neutral-800 hover:text-black hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    Reset trace
+                  </button>
                 )}
               </div>
             ) : mode === "present" ? (
               currentPresentationEdge ? (
                 <div className="flex items-center gap-2">
-                  <button type="button" aria-label="Previous presentation step" disabled={presentationIndex === 0} onClick={() => setPresentationIndex((index) => Math.max(0, index - 1))} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><ChevronLeft size={16} /></button>
-                  <p className="min-w-0 flex-1"><span className="font-semibold text-neutral-900">Step {presentationIndex + 1} of {graph.edges.length}.</span> {getNodeLabel(currentPresentationEdge.from)} {currentPresentationEdge.label ? `— ${currentPresentationEdge.label} →` : "→"} {getNodeLabel(currentPresentationEdge.to)}</p>
-                  <button type="button" aria-label="Next presentation step" disabled={presentationIndex >= graph.edges.length - 1} onClick={() => setPresentationIndex((index) => Math.min(graph.edges.length - 1, index + 1))} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><ChevronRight size={16} /></button>
+                  <button
+                    type="button"
+                    aria-label="Previous presentation step"
+                    disabled={presentationIndex === 0}
+                    onClick={() => setPresentationIndex((index) => Math.max(0, index - 1))}
+                    className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <p className="min-w-0 flex-1">
+                    <span className="font-semibold text-neutral-900">
+                      Step {presentationIndex + 1} of {graph.edges.length}.
+                    </span>{" "}
+                    {getNodeLabel(currentPresentationEdge.from)}{" "}
+                    {currentPresentationEdge.label ? `— ${currentPresentationEdge.label} →` : "→"}{" "}
+                    {getNodeLabel(currentPresentationEdge.to)}
+                  </p>
+                  <button
+                    type="button"
+                    aria-label="Next presentation step"
+                    disabled={presentationIndex >= graph.edges.length - 1}
+                    onClick={() =>
+                      setPresentationIndex((index) => Math.min(graph.edges.length - 1, index + 1))
+                    }
+                    className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
                 </div>
-              ) : <p>This flowchart has no presentation steps.</p>
+              ) : (
+                <p>This flowchart has no presentation steps.</p>
+              )
             ) : mode === "motion" ? (
               currentMotionEdge ? (
                 <div className="flex items-center gap-2">
-                  <button type="button" aria-label="Previous flow" disabled={motionIndex === 0} onClick={() => { setMotionPlaying(false); setMotionIndex((index) => Math.max(0, index - 1)); }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><StepBack size={15} /></button>
-                  <p className="min-w-0 flex-1"><span className="font-semibold text-neutral-900">Flow {motionIndex + 1} of {graph.edges.length}.</span> {getNodeLabel(currentMotionEdge.from)} <span className="text-neutral-400">{currentMotionEdge.label ? `— ${currentMotionEdge.label} →` : "→"}</span> {getNodeLabel(currentMotionEdge.to)}{!currentMotionEdge.label && <span className="ml-1 text-neutral-400">(no flow label)</span>}</p>
-                  <button type="button" disabled={prefersReducedMotion} aria-describedby={prefersReducedMotion ? "diagram-motion-reduced-note" : undefined} title={prefersReducedMotion ? "Animation is disabled by your reduced-motion preference" : undefined} aria-label={motionPlaying ? "Pause flow animation" : motionIndex >= graph.edges.length - 1 ? "Replay flow animation" : "Play flow animation"} onClick={() => {
-                    if (motionPlaying) setMotionPlaying(false);
-                    else {
-                      if (motionIndex >= graph.edges.length - 1) setMotionIndex(0);
-                      setMotionPlaying(true);
+                  <button
+                    type="button"
+                    aria-label="Previous flow"
+                    disabled={motionIndex === 0}
+                    onClick={() => {
+                      setMotionPlaying(false);
+                      setMotionIndex((index) => Math.max(0, index - 1));
+                    }}
+                    className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    <StepBack size={15} />
+                  </button>
+                  <p className="min-w-0 flex-1">
+                    <span className="font-semibold text-neutral-900">
+                      Flow {motionIndex + 1} of {graph.edges.length}.
+                    </span>{" "}
+                    {getNodeLabel(currentMotionEdge.from)}{" "}
+                    <span className="text-neutral-400">
+                      {currentMotionEdge.label ? `— ${currentMotionEdge.label} →` : "→"}
+                    </span>{" "}
+                    {getNodeLabel(currentMotionEdge.to)}
+                    {!currentMotionEdge.label && (
+                      <span className="ml-1 text-neutral-400">(no flow label)</span>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={prefersReducedMotion}
+                    aria-describedby={
+                      prefersReducedMotion ? "diagram-motion-reduced-note" : undefined
                     }
-                  }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-900 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">{motionPlaying ? <Pause size={15} /> : motionIndex >= graph.edges.length - 1 ? <RotateCcw size={15} /> : <Play size={15} />}</button>
-                  {prefersReducedMotion && <span id="diagram-motion-reduced-note" className="sr-only">Flow animation is disabled by your reduced-motion preference. Use the step controls.</span>}
-                  <button type="button" aria-label="Next flow" disabled={motionIndex >= graph.edges.length - 1} onClick={() => { setMotionPlaying(false); setMotionIndex((index) => Math.min(graph.edges.length - 1, index + 1)); }} className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><StepForward size={15} /></button>
+                    title={
+                      prefersReducedMotion
+                        ? "Animation is disabled by your reduced-motion preference"
+                        : undefined
+                    }
+                    aria-label={
+                      motionPlaying
+                        ? "Pause flow animation"
+                        : motionIndex >= graph.edges.length - 1
+                          ? "Replay flow animation"
+                          : "Play flow animation"
+                    }
+                    onClick={() => {
+                      if (motionPlaying) setMotionPlaying(false);
+                      else {
+                        if (motionIndex >= graph.edges.length - 1) setMotionIndex(0);
+                        setMotionPlaying(true);
+                      }
+                    }}
+                    className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-900 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    {motionPlaying ? (
+                      <Pause size={15} />
+                    ) : motionIndex >= graph.edges.length - 1 ? (
+                      <RotateCcw size={15} />
+                    ) : (
+                      <Play size={15} />
+                    )}
+                  </button>
+                  {prefersReducedMotion && (
+                    <span id="diagram-motion-reduced-note" className="sr-only">
+                      Flow animation is disabled by your reduced-motion preference. Use the step
+                      controls.
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Next flow"
+                    disabled={motionIndex >= graph.edges.length - 1}
+                    onClick={() => {
+                      setMotionPlaying(false);
+                      setMotionIndex((index) => Math.min(graph.edges.length - 1, index + 1));
+                    }}
+                    className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-neutral-100 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    <StepForward size={15} />
+                  </button>
                 </div>
-              ) : <p>This flowchart has no connections to animate.</p>
+              ) : (
+                <p>This flowchart has no connections to animate.</p>
+              )
             ) : mode === "compare" ? (
               comparison && comparisonCandidate ? (
                 <div className="max-h-[30vh] overflow-y-auto">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
-                    <p className="text-neutral-500">Compared by matching component names and directed connections.</p>
+                    <p className="text-neutral-500">
+                      Compared by matching component names and directed connections.
+                    </p>
                     <label className="inline-flex items-center gap-1.5 text-neutral-500">
                       Compare with
                       <select
@@ -549,7 +807,9 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                         className="max-w-[180px] bg-transparent font-medium text-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                       >
                         {comparisonCandidates.map(({ preview: candidate }) => (
-                          <option key={candidate.id} value={candidate.id}>{candidate.title}</option>
+                          <option key={candidate.id} value={candidate.id}>
+                            {candidate.title}
+                          </option>
                         ))}
                       </select>
                     </label>
@@ -574,31 +834,50 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                       side="B"
                     />
                   </div>
-                  <p className="mt-2 text-[10px] text-neutral-400">Tradeoffs are shown only when a diagram explicitly labels them; this comparison does not infer system qualities.</p>
+                  <p className="mt-2 text-[10px] text-neutral-400">
+                    Tradeoffs are shown only when a diagram explicitly labels them; this comparison
+                    does not infer system qualities.
+                  </p>
                 </div>
-              ) : <p>Open another supported flowchart in this conversation to compare the two designs.</p>
+              ) : (
+                <p>
+                  Open another supported flowchart in this conversation to compare the two designs.
+                </p>
+              )
             ) : mode === "whatif" ? (
               <div className="space-y-1.5">
                 {!whatIfSelection && !whatIfChange ? (
-                  <p className="text-neutral-500">Select a component to hide it, or a connection to break it. Sara will highlight components that become unreachable.</p>
+                  <p className="text-neutral-500">
+                    Select a component to hide it, or a connection to break it. Sara will highlight
+                    components that become unreachable.
+                  </p>
                 ) : (
                   <>
                     {whatIfSelection && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <p className="min-w-0 flex-1 text-neutral-700">
-                          {whatIfSelection.kind === "node" ? "Component" : "Connection"}: <span className="font-semibold text-neutral-900">{whatIfSelection.kind === "node"
-                            ? getNodeLabel(whatIfSelection.id)
-                            : `${getNodeLabel(graph.edges.find((edge) => edge.id === whatIfSelection.id)?.from ?? "")} → ${getNodeLabel(graph.edges.find((edge) => edge.id === whatIfSelection.id)?.to ?? "")}`}</span>
+                          {whatIfSelection.kind === "node" ? "Component" : "Connection"}:{" "}
+                          <span className="font-semibold text-neutral-900">
+                            {whatIfSelection.kind === "node"
+                              ? getNodeLabel(whatIfSelection.id)
+                              : `${getNodeLabel(graph.edges.find((edge) => edge.id === whatIfSelection.id)?.from ?? "")} → ${getNodeLabel(graph.edges.find((edge) => edge.id === whatIfSelection.id)?.to ?? "")}`}
+                          </span>
                         </p>
                         <button
                           type="button"
-                          disabled={whatIfChange?.kind === whatIfSelection.kind && whatIfChange.id === whatIfSelection.id}
+                          disabled={
+                            whatIfChange?.kind === whatIfSelection.kind &&
+                            whatIfChange.id === whatIfSelection.id
+                          }
                           onClick={() => setWhatIfChange(whatIfSelection)}
                           className="shrink-0 text-[11px] font-semibold text-neutral-900 hover:underline disabled:text-neutral-400 disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                         >
-                          {whatIfChange?.kind === whatIfSelection.kind && whatIfChange.id === whatIfSelection.id
+                          {whatIfChange?.kind === whatIfSelection.kind &&
+                          whatIfChange.id === whatIfSelection.id
                             ? "Scenario active"
-                            : whatIfSelection.kind === "node" ? "Hide component" : "Break connection"}
+                            : whatIfSelection.kind === "node"
+                              ? "Hide component"
+                              : "Break connection"}
                         </button>
                       </div>
                     )}
@@ -618,11 +897,27 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
                             )}
                           </>
                         ) : (
-                          <p className="text-neutral-600">This diagram has no clear entry point, so downstream impact cannot be determined from its connections alone.</p>
+                          <p className="text-neutral-600">
+                            This diagram has no clear entry point, so downstream impact cannot be
+                            determined from its connections alone.
+                          </p>
                         )}
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <button type="button" onClick={() => { setWhatIfChange(null); setWhatIfSelection(null); setSelectedNodeId(null); setSelectedEdgeId(null); }} className="text-[11px] font-semibold text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">Reset scenario</button>
-                          <span className="text-[10px] text-neutral-400">Preview simulation only; the answer and diagram source are unchanged.</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWhatIfChange(null);
+                              setWhatIfSelection(null);
+                              setSelectedNodeId(null);
+                              setSelectedEdgeId(null);
+                            }}
+                            className="text-[11px] font-semibold text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          >
+                            Reset scenario
+                          </button>
+                          <span className="text-[10px] text-neutral-400">
+                            Preview simulation only; the answer and diagram source are unchanged.
+                          </span>
                         </div>
                       </div>
                     )}
@@ -631,27 +926,75 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
               </div>
             ) : mode === "quality" ? (
               <div className="space-y-1.5">
-                {graph.diagnostics.length ? graph.diagnostics.map((diagnostic) => (
-                  <p key={diagnostic.id} className="flex gap-2"><span aria-hidden="true" className="text-neutral-700">•</span><span>{diagnostic.message}</span></p>
-                )) : <p>The diagram structure looks connected and readable. This check cannot verify whether the design is semantically correct.</p>}
+                {graph.diagnostics.length ? (
+                  graph.diagnostics.map((diagnostic) => (
+                    <p key={diagnostic.id} className="flex gap-2">
+                      <span aria-hidden="true" className="text-neutral-700">
+                        •
+                      </span>
+                      <span>{diagnostic.message}</span>
+                    </p>
+                  ))
+                ) : (
+                  <p>
+                    The diagram structure looks connected and readable. This check cannot verify
+                    whether the design is semantically correct.
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
                   {graph.direction !== "LR" && (
-                    <button type="button" disabled={layoutBusy} onClick={() => void previewLeftToRight()} className="text-[11px] font-semibold text-neutral-900 transition hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">{layoutBusy ? "Updating preview…" : "Try left-to-right layout"}</button>
+                    <button
+                      type="button"
+                      disabled={layoutBusy}
+                      onClick={() => void previewLeftToRight()}
+                      className="text-[11px] font-semibold text-neutral-900 transition hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      {layoutBusy ? "Updating preview…" : "Try left-to-right layout"}
+                    </button>
                   )}
-                  {originalSource && <button type="button" disabled={layoutBusy} onClick={() => void undoLayout()} className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 hover:text-neutral-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"><RotateCcw size={12} /> Undo layout</button>}
-                  {originalSource && <span className="text-[10px] text-neutral-400">Preview only; the original answer is unchanged.</span>}
-                  {layoutError && <span className="text-[11px] text-rose-700" role="status">{layoutError}</span>}
+                  {originalSource && (
+                    <button
+                      type="button"
+                      disabled={layoutBusy}
+                      onClick={() => void undoLayout()}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 hover:text-neutral-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      <RotateCcw size={12} /> Undo layout
+                    </button>
+                  )}
+                  {originalSource && (
+                    <span className="text-[10px] text-neutral-400">
+                      Preview only; the original answer is unchanged.
+                    </span>
+                  )}
+                  {layoutError && (
+                    <span className="text-[11px] text-rose-700" role="status">
+                      {layoutError}
+                    </span>
+                  )}
                 </div>
               </div>
             ) : selectedNode ? (
               <div>
                 <p className="font-semibold text-neutral-900">{selectedNode.label}</p>
-                <p>{describeRole(connectedFlows.filter((edge) => edge.to === selectedNode.id).length, connectedFlows.filter((edge) => edge.from === selectedNode.id).length)}</p>
+                <p>
+                  {describeRole(
+                    connectedFlows.filter((edge) => edge.to === selectedNode.id).length,
+                    connectedFlows.filter((edge) => edge.from === selectedNode.id).length
+                  )}
+                </p>
                 {connectedFlows.length > 0 && (
                   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
                     {connectedFlows.map((edge) => (
-                      <button key={edge.id} type="button" onClick={() => setSelectedEdgeId(edge.id)} className="max-w-full truncate text-left text-[11px] text-neutral-500 transition hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400">
-                        {edge.from === selectedNode.id ? "To" : "From"} {getNodeLabel(edge.from === selectedNode.id ? edge.to : edge.from)}{edge.label ? ` · ${edge.label}` : ""}
+                      <button
+                        key={edge.id}
+                        type="button"
+                        onClick={() => setSelectedEdgeId(edge.id)}
+                        className="max-w-full truncate text-left text-[11px] text-neutral-500 transition hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                      >
+                        {edge.from === selectedNode.id ? "To" : "From"}{" "}
+                        {getNodeLabel(edge.from === selectedNode.id ? edge.to : edge.from)}
+                        {edge.label ? ` · ${edge.label}` : ""}
                       </button>
                     ))}
                   </div>
@@ -659,11 +1002,22 @@ export const DiagramPreviewTools: React.FC<DiagramPreviewToolsProps> = ({
               </div>
             ) : selectedEdge ? (
               <div>
-                <p className="font-semibold text-neutral-900">{getNodeLabel(selectedEdge.from)} <span className="font-normal text-neutral-400">→</span> {getNodeLabel(selectedEdge.to)}</p>
-                <p>{selectedEdge.label ? `Flow: ${selectedEdge.label}` : "This connection has no authored label; the diagram does not specify what moves along it."}</p>
+                <p className="font-semibold text-neutral-900">
+                  {getNodeLabel(selectedEdge.from)}{" "}
+                  <span className="font-normal text-neutral-400">→</span>{" "}
+                  {getNodeLabel(selectedEdge.to)}
+                </p>
+                <p>
+                  {selectedEdge.label
+                    ? `Flow: ${selectedEdge.label}`
+                    : "This connection has no authored label; the diagram does not specify what moves along it."}
+                </p>
               </div>
             ) : (
-              <p className="text-neutral-500">Select a component or connection to inspect it. All descriptions here are grounded in the diagram labels and links.</p>
+              <p className="text-neutral-500">
+                Select a component or connection to inspect it. All descriptions here are grounded
+                in the diagram labels and links.
+              </p>
             )}
           </div>
         </section>

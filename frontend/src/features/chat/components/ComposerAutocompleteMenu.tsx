@@ -113,11 +113,7 @@ function renderMentionIcon(item: ComposerMentionItem) {
     case "artifact":
       return <Bookmark {...props} />;
     case "action":
-      return item.action === "attach_file" ? (
-        <Paperclip {...props} />
-      ) : (
-        <Sparkles {...props} />
-      );
+      return item.action === "attach_file" ? <Paperclip {...props} /> : <Sparkles {...props} />;
   }
 }
 
@@ -169,9 +165,7 @@ export const ComposerAutocompleteMenu: React.FC<ComposerAutocompleteMenuProps> =
             const isActive = index === activeIndex;
             const isDisabled = Boolean(command.disabled);
             const subtitle =
-              isDisabled && command.disabledReason
-                ? command.disabledReason
-                : command.description;
+              isDisabled && command.disabledReason ? command.disabledReason : command.description;
 
             return (
               <button
@@ -262,9 +256,7 @@ export const ComposerAutocompleteMenu: React.FC<ComposerAutocompleteMenuProps> =
                       {item.label}
                     </div>
                     {item.subtitle && (
-                      <div className="truncate text-[11px] text-neutral-500">
-                        {item.subtitle}
-                      </div>
+                      <div className="truncate text-[11px] text-neutral-500">{item.subtitle}</div>
                     )}
                   </div>
                 </div>

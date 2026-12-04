@@ -76,16 +76,13 @@ test("expired token is rejected and never cached", async () => {
 
   const expiredToken = makeJwt({ sub: "usr-expired", exp: Math.floor(Date.now() / 1000) - 60 });
 
-  await assert.rejects(
-    async () => {
-      await verifySupabaseAccessToken(expiredToken, {
-        url: fakeUrl,
-        publishableKey: fakeKey,
-        fetcher: mockFetcher,
-      });
-    },
-    InvalidSupabaseAccessTokenError
-  );
+  await assert.rejects(async () => {
+    await verifySupabaseAccessToken(expiredToken, {
+      url: fakeUrl,
+      publishableKey: fakeKey,
+      fetcher: mockFetcher,
+    });
+  }, InvalidSupabaseAccessTokenError);
 
   assert.equal(fetchCount, 0); // Caught before remote call due to exp claim
   assert.equal(getTokenVerificationCacheSize(), 0);
@@ -100,31 +97,25 @@ test("a bad token is never cached", async () => {
 
   const badToken = makeJwt({ sub: "usr-bad", exp: Math.floor(Date.now() / 1000) + 3600 });
 
-  await assert.rejects(
-    async () => {
-      await verifySupabaseAccessToken(badToken, {
-        url: fakeUrl,
-        publishableKey: fakeKey,
-        fetcher: mockFetcher,
-      });
-    },
-    InvalidSupabaseAccessTokenError
-  );
+  await assert.rejects(async () => {
+    await verifySupabaseAccessToken(badToken, {
+      url: fakeUrl,
+      publishableKey: fakeKey,
+      fetcher: mockFetcher,
+    });
+  }, InvalidSupabaseAccessTokenError);
 
   assert.equal(fetchCount, 1);
   assert.equal(getTokenVerificationCacheSize(), 0);
 
   // Second call: still tries remote fetch because nothing was cached
-  await assert.rejects(
-    async () => {
-      await verifySupabaseAccessToken(badToken, {
-        url: fakeUrl,
-        publishableKey: fakeKey,
-        fetcher: mockFetcher,
-      });
-    },
-    InvalidSupabaseAccessTokenError
-  );
+  await assert.rejects(async () => {
+    await verifySupabaseAccessToken(badToken, {
+      url: fakeUrl,
+      publishableKey: fakeKey,
+      fetcher: mockFetcher,
+    });
+  }, InvalidSupabaseAccessTokenError);
 
   assert.equal(fetchCount, 2);
   assert.equal(getTokenVerificationCacheSize(), 0);
@@ -159,16 +150,13 @@ test("cache expiry is respected and refetches after expiry", async () => {
   await new Promise((r) => setTimeout(r, 1100));
 
   // Now token has expired, calling it rejects with InvalidSupabaseAccessTokenError
-  await assert.rejects(
-    async () => {
-      await verifySupabaseAccessToken(token, {
-        url: fakeUrl,
-        publishableKey: fakeKey,
-        fetcher: mockFetcher,
-      });
-    },
-    InvalidSupabaseAccessTokenError
-  );
+  await assert.rejects(async () => {
+    await verifySupabaseAccessToken(token, {
+      url: fakeUrl,
+      publishableKey: fakeKey,
+      fetcher: mockFetcher,
+    });
+  }, InvalidSupabaseAccessTokenError);
 
   // Stale entry removed
   assert.equal(getTokenVerificationCacheSize(), 0);
@@ -195,11 +183,31 @@ test("5 parallel calls on a cold cache cause exactly 1 remote fetch", async () =
 
   // Fire 5 requests concurrently on a completely cold cache
   const results = await Promise.all([
-    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
-    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
-    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
-    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
-    verifySupabaseAccessToken(token, { url: fakeUrl, publishableKey: fakeKey, fetcher: mockFetcher }),
+    verifySupabaseAccessToken(token, {
+      url: fakeUrl,
+      publishableKey: fakeKey,
+      fetcher: mockFetcher,
+    }),
+    verifySupabaseAccessToken(token, {
+      url: fakeUrl,
+      publishableKey: fakeKey,
+      fetcher: mockFetcher,
+    }),
+    verifySupabaseAccessToken(token, {
+      url: fakeUrl,
+      publishableKey: fakeKey,
+      fetcher: mockFetcher,
+    }),
+    verifySupabaseAccessToken(token, {
+      url: fakeUrl,
+      publishableKey: fakeKey,
+      fetcher: mockFetcher,
+    }),
+    verifySupabaseAccessToken(token, {
+      url: fakeUrl,
+      publishableKey: fakeKey,
+      fetcher: mockFetcher,
+    }),
   ]);
 
   // All 5 callers get the exact same verified principal
@@ -246,7 +254,10 @@ test("user with oversized or empty id is rejected with InvalidSupabaseAccessToke
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
   };
-  const tokenOversized = makeJwt({ sub: "usr-oversized", exp: Math.floor(Date.now() / 1000) + 3600 });
+  const tokenOversized = makeJwt({
+    sub: "usr-oversized",
+    exp: Math.floor(Date.now() / 1000) + 3600,
+  });
   await assert.rejects(
     () =>
       verifySupabaseAccessToken(tokenOversized, {

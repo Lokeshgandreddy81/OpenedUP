@@ -97,7 +97,10 @@
   { "prompt": "give me 10 practice problems on balancing chemical equations", "label": "other" },
   { "prompt": "outline a 5 paragraph argumentative essay on school uniforms", "label": "other" },
   { "prompt": "explain whether to use TCP or UDP historically", "label": "near_miss" },
-  { "prompt": "is TCP or UDP used for live video transport? answer factually", "label": "near_miss" },
+  {
+    "prompt": "is TCP or UDP used for live video transport? answer factually",
+    "label": "near_miss"
+  },
   { "prompt": "is it A or B? factual questions only", "label": "near_miss" },
   { "prompt": "write an essay on X or Y", "label": "near_miss" },
   { "prompt": "Python or Java for a beginner, which is better?", "label": "comparison" },

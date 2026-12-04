@@ -25,7 +25,10 @@ console.log("===================================================================
 
 // 1. Validate Valid Examples
 console.log(">>> Validating Expected VALID Examples (Must Pass)...");
-const validFiles = fs.readdirSync(validDir).filter((f) => f.endsWith(".json")).sort();
+const validFiles = fs
+  .readdirSync(validDir)
+  .filter((f) => f.endsWith(".json"))
+  .sort();
 
 for (const file of validFiles) {
   const filePath = path.join(validDir, file);
@@ -87,7 +90,9 @@ function matchesExpectedRule(expectedRule: string, issues: z.ZodIssue[]): boolea
       return issues.some(
         (i) =>
           i.path.includes("confidence") &&
-          (i.code === "too_big" || i.code === "too_small" || i.message.includes("less than or equal to 1"))
+          (i.code === "too_big" ||
+            i.code === "too_small" ||
+            i.message.includes("less than or equal to 1"))
       );
     case "contiguity":
       return issues.some((i) => i.message.includes("Contiguity violation"));
@@ -126,9 +131,7 @@ function matchesExpectedRule(expectedRule: string, issues: z.ZodIssue[]): boolea
         i.message.includes("start_boundary page_index must be <= end_boundary page_index")
       );
     case "boundary_monotonicity":
-      return issues.some((i) =>
-        i.message.includes("start_boundary y must be < end_boundary y")
-      );
+      return issues.some((i) => i.message.includes("start_boundary y must be < end_boundary y"));
     default:
       return false;
   }
@@ -163,7 +166,10 @@ function getMatchedRule(expectedRule: string, issues: z.ZodIssue[]): string {
 }
 
 console.log("\n>>> Validating Expected INVALID Examples (Must Fail with Asserted Rule Match)...");
-const invalidFiles = fs.readdirSync(invalidDir).filter((f) => f.endsWith(".json")).sort();
+const invalidFiles = fs
+  .readdirSync(invalidDir)
+  .filter((f) => f.endsWith(".json"))
+  .sort();
 
 for (const file of invalidFiles) {
   const filePath = path.join(invalidDir, file);
@@ -180,7 +186,9 @@ for (const file of invalidFiles) {
       if (expectedRule) {
         const actualRule = getMatchedRule(expectedRule, parsed.error.issues);
         if (actualRule === expectedRule) {
-          console.log(`  [PASS] ${file}: expected_rule='${expectedRule}', actual_rule='${actualRule}' (MATCH)`);
+          console.log(
+            `  [PASS] ${file}: expected_rule='${expectedRule}', actual_rule='${actualRule}' (MATCH)`
+          );
           console.log(`         -> ${issueSummary}`);
           results.push({
             file,
@@ -189,7 +197,9 @@ for (const file of invalidFiles) {
             message: `Correctly rejected matching expected_rule '${expectedRule}'`,
           });
         } else {
-          console.error(`  [FAIL] ${file}: expected_rule='${expectedRule}', actual_rule='${actualRule}' (MISMATCH)`);
+          console.error(
+            `  [FAIL] ${file}: expected_rule='${expectedRule}', actual_rule='${actualRule}' (MISMATCH)`
+          );
           console.error(`         Issues were: ${issueSummary}`);
           results.push({
             file,

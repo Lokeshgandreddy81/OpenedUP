@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  getDatabaseClient,
-  resetDatabaseClientForTests,
-} from "./databaseClient.js";
+import { getDatabaseClient, resetDatabaseClientForTests } from "./databaseClient.js";
 import { openChatDatabase, closeChatDatabase } from "./chatDatabase.js";
 
 test("getDatabaseClient throws when VERCEL=1 and DATABASE_URL is unset (no SQLite fallback)", () => {

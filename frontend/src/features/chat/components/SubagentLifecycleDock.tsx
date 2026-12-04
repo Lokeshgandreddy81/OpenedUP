@@ -93,7 +93,10 @@ export function SubagentLifecycleDock({
   };
 
   return (
-    <div data-component="session-activity-chips" className="chat-composer-column mb-2 flex justify-start">
+    <div
+      data-component="session-activity-chips"
+      className="chat-composer-column mb-2 flex justify-start"
+    >
       <div ref={rootRef} className="relative inline-flex max-w-full">
         {isOpen && (
           <div
@@ -112,7 +115,11 @@ export function SubagentLifecycleDock({
                   ? agent.archetype.charAt(0).toUpperCase() + agent.archetype.slice(1)
                   : "General";
                 return (
-                  <li key={agent.id} data-agent-id={agent.id} className="group col-span-4 grid min-h-8 min-w-0 grid-cols-subgrid items-center rounded-[6px] px-1.5 py-1 hover:bg-[#f2f2f2] focus-within:bg-[#f2f2f2] [@media(hover:none)]:min-h-11">
+                  <li
+                    key={agent.id}
+                    data-agent-id={agent.id}
+                    className="group col-span-4 grid min-h-8 min-w-0 grid-cols-subgrid items-center rounded-[6px] px-1.5 py-1 hover:bg-[#f2f2f2] focus-within:bg-[#f2f2f2] [@media(hover:none)]:min-h-11"
+                  >
                     <SubagentProgressIndicator testId="subagent-dock-spinner" />
                     <button
                       type="button"
@@ -124,12 +131,17 @@ export function SubagentLifecycleDock({
                         onInspectAgent?.(swarmId, agent.id);
                       }}
                     >
-                      <span className="truncate font-[530] leading-5 text-[#161616]">{archetype}</span>
+                      <span className="truncate font-[530] leading-5 text-[#161616]">
+                        {archetype}
+                      </span>
                       <span className="min-w-0 truncate font-[440] leading-5 text-[#5c5c5c]">
                         {agent.name}
                       </span>
                     </button>
-                    <span className="col-start-4 grid min-w-7 items-center justify-items-end" data-slot="session-activity-end">
+                    <span
+                      className="col-start-4 grid min-w-7 items-center justify-items-end"
+                      data-slot="session-activity-end"
+                    >
                       <span
                         data-slot="session-activity-elapsed"
                         aria-label={age === "—" ? "Run duration unavailable" : `Running for ${age}`}
@@ -139,14 +151,23 @@ export function SubagentLifecycleDock({
                       </span>
                       <button
                         type="button"
-                        aria-label={isStopping ? `Stopping ${agent.name}` : `Terminate ${agent.name}`}
+                        aria-label={
+                          isStopping ? `Stopping ${agent.name}` : `Terminate ${agent.name}`
+                        }
                         title="Terminate subagent"
                         disabled={isStopping}
                         onClick={() => void stopAgent(agent.id)}
                         data-slot="session-activity-stop"
                         className="invisible col-start-1 row-start-1 inline-flex h-7 w-7 items-center justify-center rounded-md border-0 text-[#5c5c5c] opacity-0 transition-[opacity,visibility] hover:bg-red-50 hover:text-red-700 focus-visible:visible focus-visible:opacity-100 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 [@media(hover:none)]:visible [@media(hover:none)]:h-11 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100"
                       >
-                        {isStopping ? <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" /> : <X size={14} />}
+                        {isStopping ? (
+                          <LoaderCircle
+                            size={14}
+                            className="animate-spin motion-reduce:animate-none"
+                          />
+                        ) : (
+                          <X size={14} />
+                        )}
                       </button>
                     </span>
                   </li>
@@ -169,7 +190,12 @@ export function SubagentLifecycleDock({
           data-composer-pill
           className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-[8px] border-0 bg-[#f5f5f5] px-2.5 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#161616] shadow-none transition-colors hover:bg-[#ececec] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 [@media(hover:none)]:min-h-11"
         >
-          <span data-composer-pill-icon className="flex h-4 w-4 shrink-0 items-center justify-center"><SubagentProgressIndicator testId="subagent-dock-spinner" /></span>
+          <span
+            data-composer-pill-icon
+            className="flex h-4 w-4 shrink-0 items-center justify-center"
+          >
+            <SubagentProgressIndicator testId="subagent-dock-spinner" />
+          </span>
           <span className="min-w-0 truncate tabular-nums">{countLabel}</span>
         </button>
       </div>

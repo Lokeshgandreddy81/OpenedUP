@@ -171,10 +171,7 @@ test("updateStoredArtifactOrganization modifies favorite, collection, and normal
   });
 
   // Updating non-existent returns null
-  assert.equal(
-    updateStoredArtifactOrganization("non-existent-id", { isFavorite: true }),
-    null
-  );
+  assert.equal(updateStoredArtifactOrganization("non-existent-id", { isFavorite: true }), null);
 
   // Update existing artifact organization
   syncDispatched = false;
@@ -216,4 +213,3 @@ test("artifactStore handles corrupt JSON and missing keys gracefully", () => {
 
   delete (globalThis as { window?: Window }).window;
 });
-

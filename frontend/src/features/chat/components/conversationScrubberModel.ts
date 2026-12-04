@@ -69,7 +69,8 @@ export function buildScrubberTurns(messages: readonly ChatMessage[]): ScrubberTu
 
   for (const message of messages) {
     if (message.role === "user") {
-      const promptText = summarizeScrubberText(message.content) || formatAttachmentFallback(message) || "Prompt";
+      const promptText =
+        summarizeScrubberText(message.content) || formatAttachmentFallback(message) || "Prompt";
       turns.push({
         id: message.id,
         messageIds: [message.id],

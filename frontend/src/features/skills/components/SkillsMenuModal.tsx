@@ -8,7 +8,7 @@ import {
   createSkillFromJson,
   type SkillItem,
 } from "../services/skillsApi";
-import { extractPdfText } from "../../artifacts/services/pdfTextImport";
+import { extractPdfText } from "../../artifacts";
 
 export interface SkillsMenuModalProps {
   isOpen: boolean;

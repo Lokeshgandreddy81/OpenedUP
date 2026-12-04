@@ -105,16 +105,14 @@ export function buildClientForkConversation(
   input: BuildClientForkConversationInput,
   idFactory: (index: number) => string = defaultForkMessageId
 ): ChatConversation | null {
-  const targetIndex = input.messages.findIndex(
-    (message) => message.id === input.throughMessageId
-  );
+  const targetIndex = input.messages.findIndex((message) => message.id === input.throughMessageId);
   if (targetIndex < 0) return null;
 
   const target = input.messages[targetIndex]!;
   const shouldKeepCheckpoint = Boolean(
     input.checkpoint &&
-      target.sequence !== undefined &&
-      input.checkpoint.coveredThroughSequence <= target.sequence
+    target.sequence !== undefined &&
+    input.checkpoint.coveredThroughSequence <= target.sequence
   );
 
   return {

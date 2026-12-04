@@ -159,7 +159,10 @@ test("stripChapterNumberPrefix: removes redundant chapter numbering from titles"
   assert.equal(stripChapterNumberPrefix("Chapter 4: Linear Algebra", 4), "Linear Algebra");
   assert.equal(stripChapterNumberPrefix("Ch. IV - Advanced Vectors", 4), "Advanced Vectors");
   // Does not strip when chapter number does not match
-  assert.equal(stripChapterNumberPrefix("Chapter 4: Linear Algebra", 5), "Chapter 4: Linear Algebra");
+  assert.equal(
+    stripChapterNumberPrefix("Chapter 4: Linear Algebra", 5),
+    "Chapter 4: Linear Algebra"
+  );
   // Preserves empty and clean titles
   assert.equal(stripChapterNumberPrefix("", 1), "");
   assert.equal(stripChapterNumberPrefix("Quantum Mechanics", 1), "Quantum Mechanics");
@@ -255,16 +258,23 @@ test("deriveGanttSchedule: handles preemptive segments, inverted intervals, and 
   // Anomaly warnings: inverted end < start, plotted duration mismatch, arrival violation
   const anomalyPayload: GanttChartPayload = {
     type: "gantt",
-    processes: [
-      { id: "PX", label: "PX", start: 5, end: 2, duration: 1, arrivalTime: 6 },
-    ],
+    processes: [{ id: "PX", label: "PX", start: 5, end: 2, duration: 1, arrivalTime: 6 }],
     table: [
-      { id: "PY", arrivalTime: 0, burstTime: 5, completionTime: 5, turnaroundTime: 5, waitingTime: 0 },
+      {
+        id: "PY",
+        arrivalTime: 0,
+        burstTime: 5,
+        completionTime: 5,
+        turnaroundTime: 5,
+        waitingTime: 0,
+      },
     ],
   };
 
   const anomalySchedule = deriveGanttSchedule(anomalyPayload);
-  assert.ok(anomalySchedule.warnings.some((w) => w.includes("end time earlier than its start time")));
+  assert.ok(
+    anomalySchedule.warnings.some((w) => w.includes("end time earlier than its start time"))
+  );
   assert.ok(anomalySchedule.warnings.some((w) => w.includes("differs from its plotted interval")));
   assert.ok(anomalySchedule.warnings.some((w) => w.includes("starts before its arrival time")));
   assert.ok(anomalySchedule.warnings.some((w) => w.includes("has no plotted interval")));

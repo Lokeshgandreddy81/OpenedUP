@@ -278,7 +278,8 @@ export function createChatProgressDeltaHandler(
       return;
     }
     if (tag === "clarification") {
-      if (clarificationRequested || permissionRequested || answer.trim() || planIds.size > 0) return;
+      if (clarificationRequested || permissionRequested || answer.trim() || planIds.size > 0)
+        return;
       const clarification = normalizeClarification(raw);
       if (!clarification) return;
       clarificationRequested = true;

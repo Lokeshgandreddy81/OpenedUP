@@ -14,9 +14,7 @@ export interface PacedTextState {
 }
 
 export type PacedTextAction =
-  | { type: "sync"; text: string; active: boolean }
-  | { type: "tick" }
-  | { type: "dispose" };
+  { type: "sync"; text: string; active: boolean } | { type: "tick" } | { type: "dispose" };
 
 /**
  * Computes the next slice end index from `start` within `text`,
@@ -117,9 +115,7 @@ function isSameState(a: PacedTextState, b: PacedTextState): boolean {
  * snapping immediately when inactive, under the immediate threshold, or reset.
  */
 export function usePacedText(text: string, active: boolean): string {
-  const [state, setState] = useState<PacedTextState>(() =>
-    createPacedTextState(text, active)
-  );
+  const [state, setState] = useState<PacedTextState>(() => createPacedTextState(text, active));
   const stateRef = useRef(state);
   stateRef.current = state;
 

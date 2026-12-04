@@ -9,7 +9,7 @@ const RADAR_DOTS = Array.from({ length: 25 }, (_, index) => {
   const gx = (index % 5) - 2;
   const gy = Math.floor(index / 5) - 2;
   const steady = gx === 0 && gy === 0;
-  const phase = steady ? 0 : ((Math.atan2(gx, -gy) / (2 * Math.PI)) + 1) % 1;
+  const phase = steady ? 0 : (Math.atan2(gx, -gy) / (2 * Math.PI) + 1) % 1;
   return {
     key: `${gx}_${gy}`,
     x: 7 + gx * 3,

@@ -46,7 +46,7 @@ export function ChatClarificationPanel({
   );
   const isCustom = Boolean(
     answer?.optionId === "custom" ||
-      (selectedOption && isCustomOption(selectedOption.id, selectedOption.label))
+    (selectedOption && isCustomOption(selectedOption.id, selectedOption.label))
   );
 
   const isQuestionAnswered = (qIndex: number) => {
@@ -126,9 +126,7 @@ export function ChatClarificationPanel({
         const customSelected =
           item.optionId === "custom" ||
           (matchedOpt && isCustomOption(matchedOpt.id, matchedOpt.label));
-        const text = customSelected
-          ? item.custom?.trim() || "Type your own answer"
-          : item.label;
+        const text = customSelected ? item.custom?.trim() || "Type your own answer" : item.label;
         return `- ${q.prompt}: ${text}`;
       })
       .filter((entry): entry is string => entry !== null)
@@ -136,8 +134,7 @@ export function ChatClarificationPanel({
     onSubmit(`Here are my answers to your clarifying questions:\n${formattedAnswers}`);
   };
 
-  const summaryTitle =
-    total === 1 ? "Question" : `Question ${safeIndex + 1} of ${total}`;
+  const summaryTitle = total === 1 ? "Question" : `Question ${safeIndex + 1} of ${total}`;
 
   return (
     <section
@@ -237,9 +234,7 @@ export function ChatClarificationPanel({
             {question.prompt}
           </h2>
           {!minimized && (
-            <p className="text-[13px] font-[440] leading-[1.5] text-[#808080]">
-              Select one answer
-            </p>
+            <p className="text-[13px] font-[440] leading-[1.5] text-[#808080]">Select one answer</p>
           )}
         </div>
 

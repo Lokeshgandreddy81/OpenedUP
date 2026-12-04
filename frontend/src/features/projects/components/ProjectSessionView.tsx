@@ -1,10 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import type { ComparisonTablePayload } from "@charan-interiors/contracts";
 import { ChevronDown, Trash2, Files, FileText, X, Edit2, Check, Plus } from "lucide-react";
-import {
-  getKeyForModel,
-  getProviderChatRequestConfig,
-} from "../../customize/publicApi";
+import { getKeyForModel, getProviderChatRequestConfig } from "../../customize/publicApi";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import {
   authenticatedChatFetch,
@@ -83,9 +80,9 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
   const [isRenamingSession, setIsRenamingSession] = useState(false);
   const [sessionTitleDraft, setSessionTitleDraft] = useState(session.title || "");
   const [drawerFileError, setDrawerFileError] = useState("");
-  const [recommendation, setRecommendation] = useState<
-    NonNullable<ComparisonTablePayload["recommendation"]> | null
-  >(null);
+  const [recommendation, setRecommendation] = useState<NonNullable<
+    ComparisonTablePayload["recommendation"]
+  > | null>(null);
   const drawerFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -146,7 +143,10 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
   const headerMenuRef = useRef<HTMLDivElement>(null);
 
   const estimatedTokens = estimateProjectTokens(project.customInstructions, project.files);
-  const capacityPercentage = Math.min(100, Math.round((estimatedTokens / MAX_PROJECT_TOKENS) * 100));
+  const capacityPercentage = Math.min(
+    100,
+    Math.round((estimatedTokens / MAX_PROJECT_TOKENS) * 100)
+  );
 
   const { user } = useChatAuth();
   const currentMessages: ChatMessage[] = session.messages;
@@ -307,15 +307,19 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
           updatedAt: Date.now(),
         });
       };
-      replyContent = await consumeChatStream(response, (delta) => {
-        replyContent += delta;
-        updateStreamedReply(replyContent);
-      }, (event) => {
-        if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
-          replyContent = typeof event.data.content === "string" ? event.data.content : "";
+      replyContent = await consumeChatStream(
+        response,
+        (delta) => {
+          replyContent += delta;
           updateStreamedReply(replyContent);
+        },
+        (event) => {
+          if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
+            replyContent = typeof event.data.content === "string" ? event.data.content : "";
+            updateStreamedReply(replyContent);
+          }
         }
-      });
+      );
       activeRequestRef.current = null;
 
       const assistantMsg: ProjectSessionMessage = {
@@ -638,7 +642,8 @@ export const ProjectSessionView: React.FC<ProjectSessionViewProps> = ({
               : undefined
           }
           onSelectActionChip={(chip, messageId) => {
-            if (chip === "Connect API Key" || chip === "Check provider connection") onOpenProviders();
+            if (chip === "Connect API Key" || chip === "Check provider connection")
+              onOpenProviders();
             if (chip === "Export findings" || chip === "Export sequence") {
               const message = session.messages.find((item) => item.id === messageId);
               if (message?.role === "assistant") {

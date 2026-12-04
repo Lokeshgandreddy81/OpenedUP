@@ -35,6 +35,12 @@ test("reopened agent status follows the newer persisted run", () => {
 });
 
 test("snapshot wins when it is newer and live state is never replaced by persistence", () => {
-  assert.equal(reconcileSubagentSnapshotStatus(snapshotAgent, persistedRun, 400, false), snapshotAgent);
-  assert.equal(reconcileSubagentSnapshotStatus(snapshotAgent, persistedRun, 200, true), snapshotAgent);
+  assert.equal(
+    reconcileSubagentSnapshotStatus(snapshotAgent, persistedRun, 400, false),
+    snapshotAgent
+  );
+  assert.equal(
+    reconcileSubagentSnapshotStatus(snapshotAgent, persistedRun, 200, true),
+    snapshotAgent
+  );
 });

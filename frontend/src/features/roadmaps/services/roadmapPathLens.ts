@@ -1,7 +1,4 @@
-import type {
-  RoadmapTopicStatus,
-  RoadmapTreeSection,
-} from "./roadmapProgressStore";
+import type { RoadmapTopicStatus, RoadmapTreeSection } from "./roadmapProgressStore";
 
 export type RoadmapPathLensMode = "all" | "essential" | "remaining" | "in_progress" | "completed";
 

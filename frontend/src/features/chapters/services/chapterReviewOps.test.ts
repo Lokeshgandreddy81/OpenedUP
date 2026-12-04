@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { ParsedPdfResult, ReceiptRow, SegmentCorrectionMetadata } from "@charan-interiors/contracts";
+import type {
+  ParsedPdfResult,
+  ReceiptRow,
+  SegmentCorrectionMetadata,
+} from "@charan-interiors/contracts";
 import { SEGMENT_TYPES } from "../components/segmentTypes";
 import {
   addSegmentAfter,
@@ -536,17 +540,45 @@ test("computeCorrectionIdempotencyKey is deterministic for identical inputs and 
 
 test("#10: removeDocumentRows removes deleted PDF rows and reindexes surviving documents without orphans", () => {
   const rows = [
-    makeTestChapterRow({ id: "d1-c1", row: 1, source_photo_id: "doc-1", photo_index: 1, doc_index: 1, chapter_title: "D1 Ch1" }),
-    makeTestChapterRow({ id: "d1-c2", row: 2, source_photo_id: "doc-1", photo_index: 1, doc_index: 1, chapter_title: "D1 Ch2" }),
-    makeTestChapterRow({ id: "d2-c1", row: 3, source_photo_id: "doc-2", photo_index: 2, doc_index: 2, chapter_title: "D2 Ch1", duplicate_of: 1 }),
-    makeTestChapterRow({ id: "d2-c2", row: 4, source_photo_id: "doc-2", photo_index: 2, doc_index: 2, chapter_title: "D2 Ch2", duplicate_of: 3 }),
+    makeTestChapterRow({
+      id: "d1-c1",
+      row: 1,
+      source_photo_id: "doc-1",
+      photo_index: 1,
+      doc_index: 1,
+      chapter_title: "D1 Ch1",
+    }),
+    makeTestChapterRow({
+      id: "d1-c2",
+      row: 2,
+      source_photo_id: "doc-1",
+      photo_index: 1,
+      doc_index: 1,
+      chapter_title: "D1 Ch2",
+    }),
+    makeTestChapterRow({
+      id: "d2-c1",
+      row: 3,
+      source_photo_id: "doc-2",
+      photo_index: 2,
+      doc_index: 2,
+      chapter_title: "D2 Ch1",
+      duplicate_of: 1,
+    }),
+    makeTestChapterRow({
+      id: "d2-c2",
+      row: 4,
+      source_photo_id: "doc-2",
+      photo_index: 2,
+      doc_index: 2,
+      chapter_title: "D2 Ch2",
+      duplicate_of: 3,
+    }),
   ];
 
-  const remaining = removeDocumentRows(
-    rows,
-    { photoId: "doc-1", photoIndex: 1, docIndex: 1 },
-    [{ id: "doc-2", globalIndex: 1, docIndex: 1, previousGlobalIndex: 2, previousDocIndex: 2 }]
-  );
+  const remaining = removeDocumentRows(rows, { photoId: "doc-1", photoIndex: 1, docIndex: 1 }, [
+    { id: "doc-2", globalIndex: 1, docIndex: 1, previousGlobalIndex: 2, previousDocIndex: 2 },
+  ]);
 
   assert.equal(remaining.length, 2);
   assert.equal(remaining[0]?.row, 1);

@@ -7,10 +7,7 @@ import { FrontierIntelligenceOverTimeChart } from "./FrontierIntelligenceOverTim
 import { CodingAgentIndexesFullChart } from "./CodingAgentIndexesFullChart";
 import { CapabilityIndexesSection } from "./CapabilityIndexesSection";
 import CatalogMetricSection from "./CatalogMetricSection";
-import {
-  buildTradeoffPlottedPoints,
-  findNearestTradeoffPoint,
-} from "./modelTradeoffScatter";
+import { buildTradeoffPlottedPoints, findNearestTradeoffPoint } from "./modelTradeoffScatter";
 import {
   BenchmarkModelsFilterDropdown,
   BenchmarkFilterModelItem,
@@ -738,7 +735,10 @@ export const BenchmarkBarCard: React.FC<{
           <span className="mr-2 inline-block transition-transform group-open:rotate-90">▶</span>
           View all chart data ({items.length} models with data)
         </summary>
-        <div className="mt-3 overflow-x-auto no-scrollbar" data-mobile-horizontal-scroll="intentional">
+        <div
+          className="mt-3 overflow-x-auto no-scrollbar"
+          data-mobile-horizontal-scroll="intentional"
+        >
           <table className="w-full min-w-[480px] border-collapse text-left text-[12px] tabular-nums">
             <thead className="border-b border-neutral-200 text-neutral-500">
               <tr>
@@ -1012,8 +1012,12 @@ const CreatorFilterDropdown: React.FC<{
                 aria-checked={isSelected}
                 onKeyDown={(event) => {
                   let nextIndex: number | null = null;
-                  if (event.key === "ArrowDown") nextIndex = (optionIndex + 1) % CREATOR_FILTER_OPTIONS.length;
-                  if (event.key === "ArrowUp") nextIndex = (optionIndex - 1 + CREATOR_FILTER_OPTIONS.length) % CREATOR_FILTER_OPTIONS.length;
+                  if (event.key === "ArrowDown")
+                    nextIndex = (optionIndex + 1) % CREATOR_FILTER_OPTIONS.length;
+                  if (event.key === "ArrowUp")
+                    nextIndex =
+                      (optionIndex - 1 + CREATOR_FILTER_OPTIONS.length) %
+                      CREATOR_FILTER_OPTIONS.length;
                   if (event.key === "Home") nextIndex = 0;
                   if (event.key === "End") nextIndex = CREATOR_FILTER_OPTIONS.length - 1;
                   if (event.key === "Escape") {
@@ -1336,10 +1340,9 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
                 </g>
               )}
               {visiblePoints.map(({ model, score, cost, x, y, visibleX, visibleY, isTied }) => {
-                const color =
-                  getBenchmarkChartColor(
-                    CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator)
-                  );
+                const color = getBenchmarkChartColor(
+                  CREATOR_METADATA[model.creator]?.accentColor ?? getCreatorColor(model.creator)
+                );
                 const isActive = activePointId === model.id;
                 const dotOpacity = activePointId ? (isActive ? 1 : 0.32) : 0.92;
                 const pointLabel = `${model.name}, ${model.creatorDisplayName}, Intelligence Index ${score}, $${cost.toFixed(4)} per task${isTied ? ", shares chart coordinates with other models" : ""}`;
@@ -1397,66 +1400,67 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
               })}
             </svg>
 
-            {activePoint && (() => {
-              const activeColor = getBenchmarkChartColor(
-                CREATOR_METADATA[activePoint.model.creator]?.accentColor ??
-                  getCreatorColor(activePoint.model.creator)
-              );
-              const flipLeft = activePoint.visibleX > MODEL_TRADEOFF_CHART_WIDTH * 0.62;
-              const yTranslate =
-                activePoint.visibleY < 115
-                  ? "14px"
-                  : activePoint.visibleY > 235
-                    ? "calc(-100% - 14px)"
-                    : "-50%";
+            {activePoint &&
+              (() => {
+                const activeColor = getBenchmarkChartColor(
+                  CREATOR_METADATA[activePoint.model.creator]?.accentColor ??
+                    getCreatorColor(activePoint.model.creator)
+                );
+                const flipLeft = activePoint.visibleX > MODEL_TRADEOFF_CHART_WIDTH * 0.62;
+                const yTranslate =
+                  activePoint.visibleY < 115
+                    ? "14px"
+                    : activePoint.visibleY > 235
+                      ? "calc(-100% - 14px)"
+                      : "-50%";
 
-              return (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  data-testid="model-tradeoff-tooltip"
-                  style={{
-                    left: `${(activePoint.visibleX / MODEL_TRADEOFF_CHART_WIDTH) * 100}%`,
-                    top: `${(activePoint.visibleY / MODEL_TRADEOFF_CHART_HEIGHT) * 100}%`,
-                    transform: `translate(${flipLeft ? "calc(-100% - 14px)" : "14px"}, ${yTranslate})`,
-                  }}
-                  className="pointer-events-none absolute z-20 w-[236px] rounded-[12px] border-0 bg-white/98 p-3 text-left ring-1 ring-black/[0.06] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md transition-[left,top,transform] duration-75"
-                >
-                  <div className="flex items-center justify-between gap-2 text-[11px] leading-4 text-neutral-500">
-                    <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
-                      <span
-                        aria-hidden="true"
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: activeColor }}
-                      />
-                      <span className="truncate">{activePoint.model.creatorDisplayName}</span>
-                    </span>
-                    {activePoint.isTied && (
-                      <span className="shrink-0 text-[10px] text-neutral-400">
-                        Tied · {activePoint.tiedCount}
+                return (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    data-testid="model-tradeoff-tooltip"
+                    style={{
+                      left: `${(activePoint.visibleX / MODEL_TRADEOFF_CHART_WIDTH) * 100}%`,
+                      top: `${(activePoint.visibleY / MODEL_TRADEOFF_CHART_HEIGHT) * 100}%`,
+                      transform: `translate(${flipLeft ? "calc(-100% - 14px)" : "14px"}, ${yTranslate})`,
+                    }}
+                    className="pointer-events-none absolute z-20 w-[236px] rounded-[12px] border-0 bg-white/98 p-3 text-left ring-1 ring-black/[0.06] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md transition-[left,top,transform] duration-75"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] leading-4 text-neutral-500">
+                      <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: activeColor }}
+                        />
+                        <span className="truncate">{activePoint.model.creatorDisplayName}</span>
                       </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[13px] font-[530] leading-snug tracking-[-0.01em] text-neutral-950">
-                    {activePoint.model.name}
-                  </p>
-                  <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-[8px] bg-[#f5f5f5] px-2.5 py-1.5 tabular-nums">
-                    <div>
-                      <div className="text-[10px] font-medium text-neutral-500">Index</div>
-                      <div className="text-[12.5px] font-[530] text-neutral-950">
-                        {activePoint.score}
+                      {activePoint.isTied && (
+                        <span className="shrink-0 text-[10px] text-neutral-400">
+                          Tied · {activePoint.tiedCount}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[13px] font-[530] leading-snug tracking-[-0.01em] text-neutral-950">
+                      {activePoint.model.name}
+                    </p>
+                    <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-[8px] bg-[#f5f5f5] px-2.5 py-1.5 tabular-nums">
+                      <div>
+                        <div className="text-[10px] font-medium text-neutral-500">Index</div>
+                        <div className="text-[12.5px] font-[530] text-neutral-950">
+                          {activePoint.score}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-medium text-neutral-500">Cost / task</div>
+                        <div className="text-[12.5px] font-[530] text-neutral-950">
+                          {formatCostTick(activePoint.cost)}
+                        </div>
                       </div>
                     </div>
-                    <div>
-                      <div className="text-[10px] font-medium text-neutral-500">Cost / task</div>
-                      <div className="text-[12.5px] font-[530] text-neutral-950">
-                        {formatCostTick(activePoint.cost)}
-                      </div>
-                    </div>
                   </div>
-                </div>
-              );
-            })()}
+                );
+              })()}
           </div>
         </div>
         <details className="group mt-5 rounded-none border border-neutral-200 bg-white px-4">
@@ -1507,9 +1511,7 @@ function ModelTradeoffChart({ creatorFilter }: { creatorFilter: string }) {
 export const ModelsOverviewView: React.FC = () => {
   const [activeModality, setActiveModality] = useState<OverviewTabId>(getInitialModality);
   const [creatorFilter, setCreatorFilter] = useState<string>("all");
-  const [activeSectionLink, setActiveSectionLink] = useState<string>(
-    LANGUAGE_SECTION_LINKS[0].id
-  );
+  const [activeSectionLink, setActiveSectionLink] = useState<string>(LANGUAGE_SECTION_LINKS[0].id);
   const [isSectionNavVisible, setIsSectionNavVisible] = useState(false);
   const [isSectionMenuOpen, setIsSectionMenuOpen] = useState(false);
   const overviewRef = useRef<HTMLDivElement>(null);
@@ -1695,7 +1697,10 @@ export const ModelsOverviewView: React.FC = () => {
             <div className="flex w-full min-w-0 flex-col gap-8 sm:gap-10">
               {/* Intelligence */}
               <div className="mx-auto w-full max-w-5xl">
-                <BenchmarkBarCard key={`intelligence-${creatorFilter}`} config={filteredIntelligence} />
+                <BenchmarkBarCard
+                  key={`intelligence-${creatorFilter}`}
+                  config={filteredIntelligence}
+                />
               </div>
 
               <div aria-hidden="true" className="w-full border-t border-transparent" />

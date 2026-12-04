@@ -35,9 +35,30 @@
     "ja": ["表目次"]
   },
   "figure_entry_prefixes": [
-    "figure", "fig.", "fig", "abbildung", "abb.", "abb", "illustration", "ill.", "tavola", "рисунок", "рис.", "рис", "图", "図"
+    "figure",
+    "fig.",
+    "fig",
+    "abbildung",
+    "abb.",
+    "abb",
+    "illustration",
+    "ill.",
+    "tavola",
+    "рисунок",
+    "рис.",
+    "рис",
+    "图",
+    "図"
   ],
   "table_entry_prefixes": [
-    "table", "tab.", "tab", "tabelle", "tabella", "таблица", "табл.", "табл", "表"
+    "table",
+    "tab.",
+    "tab",
+    "tabelle",
+    "tabella",
+    "таблица",
+    "табл.",
+    "табл",
+    "表"
   ]
 }

@@ -177,8 +177,8 @@ export const BenchmarkScoreChart: React.FC<BenchmarkScoreChartProps> = ({
                 </div>
                 <div className="mt-0.5 text-xs text-neutral-500 tabular-nums">
                   {formatNumber(activeItem.value, activeItem.decimalPlaces)} {activeItem.unit}{" "}
-                  <span className="text-neutral-300">/</span> {formatNumber(activeItem.max, activeItem.decimalPlaces)}{" "}
-                  {activeItem.unit}
+                  <span className="text-neutral-300">/</span>{" "}
+                  {formatNumber(activeItem.max, activeItem.decimalPlaces)} {activeItem.unit}
                 </div>
               </>
             ) : (

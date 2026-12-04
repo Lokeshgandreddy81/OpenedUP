@@ -25,8 +25,8 @@ export function ChapterChatSources({ message, onOpenCitation }: ChapterChatSourc
   const evidencePanelRef = useRef<HTMLDetailsElement>(null);
   const mapFrameRef = useRef<HTMLDivElement>(null);
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
-  const [isNarrowMap, setIsNarrowMap] = useState(() =>
-    typeof window !== "undefined" && window.matchMedia("(max-width: 600px)").matches
+  const [isNarrowMap, setIsNarrowMap] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 600px)").matches
   );
   useEffect(() => {
     if (!isMapFullscreen) return;

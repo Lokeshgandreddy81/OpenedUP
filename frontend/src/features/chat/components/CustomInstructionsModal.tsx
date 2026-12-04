@@ -2,10 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Check, LoaderCircle, X } from "lucide-react";
 import { MAX_CUSTOM_INSTRUCTIONS_LENGTH } from "@charan-interiors/contracts";
-import {
-  fetchChatPreferences,
-  saveChatPreferences,
-} from "../services/chatPreferencesApi";
+import { fetchChatPreferences, saveChatPreferences } from "../services/chatPreferencesApi";
 
 export interface CustomInstructionsModalProps {
   isOpen: boolean;
@@ -96,9 +93,7 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
       savedTimerRef.current = window.setTimeout(() => setJustSaved(false), 2400);
     } catch (saveError) {
       setError(
-        saveError instanceof Error
-          ? saveError.message
-          : "Could not save your custom instructions."
+        saveError instanceof Error ? saveError.message : "Could not save your custom instructions."
       );
     } finally {
       setIsSaving(false);
@@ -131,8 +126,8 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
               Custom instructions
             </h2>
             <p className="mt-1.5 max-w-lg text-[12.5px] leading-5 text-neutral-500">
-              Tell Sara how you like to learn. These preferences apply to every chat in this
-              account and never override safety, evidence, or tool rules.
+              Tell Sara how you like to learn. These preferences apply to every chat in this account
+              and never override safety, evidence, or tool rules.
             </p>
           </div>
           <button
@@ -172,7 +167,9 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
             disabled={isLoading}
             rows={8}
             maxLength={MAX_CUSTOM_INSTRUCTIONS_LENGTH}
-            placeholder={"Examples:\n• Prefer concise answers, then offer a deeper explanation.\n• Use diagrams for system design questions.\n• Call me by my first name, Lokesh."}
+            placeholder={
+              "Examples:\n• Prefer concise answers, then offer a deeper explanation.\n• Use diagrams for system design questions.\n• Call me by my first name, Lokesh."
+            }
             className="w-full resize-y rounded-2xl border border-neutral-200 bg-neutral-50/60 px-4 py-3 text-[13px] leading-6 text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white disabled:opacity-60"
           />
           <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-neutral-400">

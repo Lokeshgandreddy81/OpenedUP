@@ -11,29 +11,32 @@ An independent validation using `chapter_engine` `DocModel` across all 168 synth
 
 ## 1. Quality Gates & Verification Checklist
 
-| Gate Requirement | Target / Constraint | Observed Status | Verification Method |
-|:---|:---:|:---:|:---|
-| **Frozen Inputs Verification** | 31/31 files match SHA-256 | **PASS (31/31 OK)** | `shasum -a 256 -c docs/chapters/FROZEN.sha256` |
-| **PDF Binary Invariance** | All 168 PDF SHA-256s unchanged | **PASS (0 diff lines)** | `git diff gold/synth/manifest.json` |
-| **Independent DocModel Audit** | Heading line top matches $y$ within 0.005 | **PASS (642/642 boundaries, 0 failures)** | `DocModel` parse on all 168 variants |
-| **GoldDocumentLabel Validation** | 100% validate against Pydantic schema | **PASS (168/168 valid)** | `GoldDocumentLabel.model_validate` |
-| **Contiguity & Framing** | $start_{i+1} == end_i$, edges $(0, 0.0)$ and $(N-1, 1.0)$ | **PASS (100% contiguous)** | `test_synth.py:test_all_21_patterns_schema_invariants` |
-| **Oracle Self-Test** | 1.0000 across all metrics on `synth` | **PASS (1.0000 F1, 100% Exact)** | `python -m eval run --split synth --pipeline oracle --include-synthetic` |
-| **Subsystem Tests** | Tool tests pass cleanly | **PASS (25/25 tests)** | `python -m unittest discover -s tests/tools` |
-| **Engine Tests** | Chapter engine unit tests pass cleanly | **PASS (15/15 tests)** | `python -m unittest discover -s tests/engine` |
-| **No Commit Flag** | Branch uncommitted, stop after report | **PASS** | `chapters/phase-2b3` working copy |
+| Gate Requirement                 |                    Target / Constraint                    |              Observed Status              | Verification Method                                                      |
+| :------------------------------- | :-------------------------------------------------------: | :---------------------------------------: | :----------------------------------------------------------------------- |
+| **Frozen Inputs Verification**   |                 31/31 files match SHA-256                 |            **PASS (31/31 OK)**            | `shasum -a 256 -c docs/chapters/FROZEN.sha256`                           |
+| **PDF Binary Invariance**        |              All 168 PDF SHA-256s unchanged               |          **PASS (0 diff lines)**          | `git diff gold/synth/manifest.json`                                      |
+| **Independent DocModel Audit**   |         Heading line top matches $y$ within 0.005         | **PASS (642/642 boundaries, 0 failures)** | `DocModel` parse on all 168 variants                                     |
+| **GoldDocumentLabel Validation** |           100% validate against Pydantic schema           |         **PASS (168/168 valid)**          | `GoldDocumentLabel.model_validate`                                       |
+| **Contiguity & Framing**         | $start_{i+1} == end_i$, edges $(0, 0.0)$ and $(N-1, 1.0)$ |        **PASS (100% contiguous)**         | `test_synth.py:test_all_21_patterns_schema_invariants`                   |
+| **Oracle Self-Test**             |           1.0000 across all metrics on `synth`            |     **PASS (1.0000 F1, 100% Exact)**      | `python -m eval run --split synth --pipeline oracle --include-synthetic` |
+| **Subsystem Tests**              |                  Tool tests pass cleanly                  |          **PASS (25/25 tests)**           | `python -m unittest discover -s tests/tools`                             |
+| **Engine Tests**                 |          Chapter engine unit tests pass cleanly           |          **PASS (15/15 tests)**           | `python -m unittest discover -s tests/engine`                            |
+| **No Commit Flag**               |           Branch uncommitted, stop after report           |                 **PASS**                  | `chapters/phase-2b3` working copy                                        |
 
 ---
 
 ## 2. Geometry Formats and Generator Implementation
 
 ### 2.1 Drawing Geometry vs Boundary Coordinates (`tools/synth/generator.py`)
+
 In PyMuPDF, `page.insert_text(fitz.Point(x, y), text, fontsize, fontname)` treats the Point's $y$-coordinate as the **font baseline**. The bounding box of the resulting line occupies vertical user space from $y - (\text{ascender} \times \text{fontsize})$ to $y - (\text{descender} \times \text{fontsize})$.
 
 Under SPEC v1.0.0 §4.1:
-> *"y (float, 0.0 <= y <= 1.0): Normalized vertical distance from the top of the physical page boundary (0.0 = very top edge, 1.0 = very bottom edge)... pointing to the top of the heading."*
+
+> _"y (float, 0.0 <= y <= 1.0): Normalized vertical distance from the top of the physical page boundary (0.0 = very top edge, 1.0 = very bottom edge)... pointing to the top of the heading."_
 
 In `tools/synth/generator.py` (lines 235–255), the generator now calculates the boundary $y$ as:
+
 ```python
 # Compute boundary y as the top of the heading line's bounding box as a page fraction (SPEC §4.1).
 # PyMuPDF insert_text Point(x, y) is the font baseline; top of bbox is baseline - (ascender * fontsize).
@@ -54,14 +57,15 @@ ch_boundary_y = round(line_top_pt / page_h, 4)
 ```
 
 ### 2.2 Numerical Calibration Values
+
 On an A4 page ($page\_h = 842.0\text{ pt}$):
 
-| Layout Category | Rendering Baseline | Font & Size | Ascent Metric | Line Top User Points | Normalized Boundary $y$ |
-|:---|:---:|:---:|:---:|:---:|:---:|
-| **Standard Opener** | $80.0\text{ pt}$ | Helvetica-Bold, 16pt | $1.07 \times 16 = 17.12\text{ pt}$ | $62.88\text{ pt}$ | **$0.0747$** |
-| **Multilingual (CJK)** | $80.0\text{ pt}$ | china-s (CID), 16pt | $1.00 \times 16 = 16.00\text{ pt}$ | $64.00\text{ pt}$ | **$0.0760$** |
-| **Sunken Opener** | $269.44\text{ pt}$ ($0.32 \times 842$) | Helvetica-Bold, 16pt | $1.07 \times 16 = 17.12\text{ pt}$ | $252.32\text{ pt}$ | **$0.2997$** |
-| **Mid-Page Start** | $378.90\text{ pt}$ ($0.45 \times 842$) | Helvetica-Bold, 16pt | $1.07 \times 16 = 17.12\text{ pt}$ | $361.78\text{ pt}$ | **$0.4297$** |
+| Layout Category        |           Rendering Baseline           |     Font & Size      |           Ascent Metric            | Line Top User Points | Normalized Boundary $y$ |
+| :--------------------- | :------------------------------------: | :------------------: | :--------------------------------: | :------------------: | :---------------------: |
+| **Standard Opener**    |            $80.0\text{ pt}$            | Helvetica-Bold, 16pt | $1.07 \times 16 = 17.12\text{ pt}$ |  $62.88\text{ pt}$   |      **$0.0747$**       |
+| **Multilingual (CJK)** |            $80.0\text{ pt}$            | china-s (CID), 16pt  | $1.00 \times 16 = 16.00\text{ pt}$ |  $64.00\text{ pt}$   |      **$0.0760$**       |
+| **Sunken Opener**      | $269.44\text{ pt}$ ($0.32 \times 842$) | Helvetica-Bold, 16pt | $1.07 \times 16 = 17.12\text{ pt}$ |  $252.32\text{ pt}$  |      **$0.2997$**       |
+| **Mid-Page Start**     | $378.90\text{ pt}$ ($0.45 \times 842$) | Helvetica-Bold, 16pt | $1.07 \times 16 = 17.12\text{ pt}$ |  $361.78\text{ pt}$  |      **$0.4297$**       |
 
 Because the rendering commands in lines 246–285 (`page.insert_text(fitz.Point(72, heading_y), ...)`) continue to receive the identical baseline parameters ($378.9\text{ pt}, 269.44\text{ pt}, 80.0\text{ pt}$), the generated PDF binaries and their SHA-256 hashes are completely invariant.
 
@@ -70,6 +74,7 @@ Because the rendering commands in lines 246–285 (`page.insert_text(fitz.Point(
 ## 3. Contiguity and Edge Invariants
 
 All generated labels satisfy the schema invariants required by `GoldDocumentLabel`:
+
 1. **Leading Edge:** Segment 0 (`seg_front_matter` or `seg_full`) begins at `start_boundary = Boundary(page_index=0, y=0.0)`.
 2. **Trailing Edge:** The final chapter segment terminates at `end_boundary = Boundary(page_index=total_pages - 1, y=1.0)`.
 3. **Contiguity:** For every segment pair $S_i, S_{i+1}$:
@@ -82,14 +87,18 @@ All generated labels satisfy the schema invariants required by `GoldDocumentLabe
 ## 4. Proof of Unchanged PDF Binaries
 
 A complete rebuild of all 168 synthetic variants was executed via:
+
 ```bash
 python -m tools.synth build --seed 42 --count 168
 ```
+
 Comparing the newly generated `gold/synth/manifest.json` against the committed manifest produces an empty diff:
+
 ```bash
 $ git diff gold/synth/manifest.json
 [Empty diff: 0 lines changed, exit code 0]
 ```
+
 Every single `pdf_sha256` across all 168 variants remains identical to the previous manifest.
 
 ---
@@ -111,6 +120,7 @@ Status                             : PASSED
 ```
 
 Sample boundary coordinate verification across distinct layout patterns:
+
 - `offset_page_numbers` (Variant 0): Labeled $y = 0.0747$, DocModel $y = 0.0747$ ($\Delta = 0.000021$)
 - `sunken_chapter_opener` (Variant 0): Labeled $y = 0.2997$, DocModel $y = 0.2997$ ($\Delta = 0.000033$)
 - `mid_page_chapter_start` (Variant 0): Labeled $y = 0.4297$, DocModel $y = 0.4297$ ($\Delta = 0.000033$)
@@ -121,6 +131,7 @@ Sample boundary coordinate verification across distinct layout patterns:
 ## 6. Verifiable Output Tails
 
 ### A. Frozen Inputs Check
+
 ```
 $ shasum -a 256 -c docs/chapters/FROZEN.sha256
 docs/chapters/SPEC.md: OK
@@ -130,6 +141,7 @@ python/src/chapter_schemas.py: OK
 ```
 
 ### B. Label Validation on All 168 Variants
+
 ```
 $ .venv/bin/python -c '
 import glob, json
@@ -143,6 +155,7 @@ Validated 168/168 labels successfully.
 ```
 
 ### C. Oracle Run on Synth Split
+
 ```
 $ CHAPTER_CORPUS_DIR=~/chapter-corpus .venv/bin/python -m eval run --split synth --pipeline oracle --include-synthetic --out reports/eval_oracle_synth.json
 Loaded 168 label file(s) for split 'synth'
@@ -164,6 +177,7 @@ Silent Wrong Rate: 0.0
 ```
 
 ### D. Subsystem Regression Suite Execution
+
 ```
 $ .venv/bin/python -m unittest discover -s tests/tools && .venv/bin/python -m unittest discover -s tests/engine
 Ran 25 tests in 4.144s
@@ -174,6 +188,7 @@ Total: 40 tests passing (0 failures, 0 errors).
 ```
 
 ### E. Git Status Scope Check
+
 ```
 $ git status --short
  M docs/chapters/SYNTH.md
@@ -182,4 +197,5 @@ $ git status --short
  M gold/synth/*.json (labels updated with accurate boundary y)
 ?? reports/phase-2b3.md
 ```
-*(No commits performed on `chapters/phase-2b3`; stopping after report as instructed).*
+
+_(No commits performed on `chapters/phase-2b3`; stopping after report as instructed)._

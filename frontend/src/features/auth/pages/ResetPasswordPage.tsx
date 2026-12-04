@@ -99,7 +99,10 @@ export const ResetPasswordPage: React.FC = () => {
             </p>
 
             {errorMessage && (
-              <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-base leading-relaxed text-red-800">
+              <p
+                role="alert"
+                className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-base leading-relaxed text-red-800"
+              >
                 {errorMessage}
               </p>
             )}
@@ -155,7 +158,9 @@ export const ResetPasswordPage: React.FC = () => {
                 disabled={submission === "submitting"}
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-neutral-950 px-4 text-base font-medium text-white transition hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
               >
-                {submission === "submitting" && <LoaderCircle aria-hidden="true" size={18} className="animate-spin" />}
+                {submission === "submitting" && (
+                  <LoaderCircle aria-hidden="true" size={18} className="animate-spin" />
+                )}
                 {submission === "submitting"
                   ? "Please wait…"
                   : isUpdateMode

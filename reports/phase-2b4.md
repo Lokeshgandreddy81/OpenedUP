@@ -6,6 +6,7 @@ Phase 2B-4 resolves the pagination/TOC arithmetic inconsistency in `tools/synth/
 To preserve synthetic stress testing against defective or mismatched publisher TOCs, an explicit 22nd pattern, `toc_folio_mismatch`, was authored and appended at the end of `tools/synth/patterns.py` (8 variants, `synth_169` through `synth_176`), intentionally reproducing the $\pm 2$ mismatch behavior under controlled adversarial conditions.
 
 Rebuilding the synthetic corpus with seed 42 yielded **176 variants across 22 patterns** (8 variants per pattern):
+
 - **152 untouched variants** are 100% byte-identical (identical SHA-256) to pre-2B-4 baselines.
 - **16 variants** from `offset_page_numbers` and `toc_with_offset` changed SHA-256 as expected due to the updated TOC text.
 - **8 new variants** were generated for `toc_folio_mismatch`.
@@ -19,24 +20,25 @@ Rebuilding the synthetic corpus with seed 42 yielded **176 variants across 22 pa
 
 ## 1. Quality Gates & Verification Checklist
 
-| Gate Requirement | Target / Constraint | Observed Status | Verification Method |
-|:---|:---:|:---:|:---|
-| **Frozen Inputs Verification** | 31/31 files match SHA-256 | **PASS (31/31 OK)** | `shasum -a 256 -c docs/chapters/FROZEN.sha256` |
-| **Untouched PDF Invariance** | 152/152 untouched variants byte-identical | **PASS (152/152 exact SHA matches)** | Manifest comparison against pre-2B-4 baseline |
-| **Targeted Pattern Changes** | Only 16 variants changed SHA-256 | **PASS (16 changed, 8 new added)** | Audit against pre-2B-4 `/tmp/baseline_2b4.json` |
-| **Cross-Process Determinism** | Byte-identical under `PYTHONHASHSEED=1` & `2` | **PASS (0 mismatches)** | `python -m tools.synth verify --seed 42` |
-| **Independent DocModel Audit** | Heading line top matches $y$ within 0.005 | **PASS (672/672 boundaries, 0 failures)** | `DocModel` parse on all 176 variants (max $\Delta=0.000033$) |
-| **Oracle Self-Test** | 1.0000 across all metrics on `synth` | **PASS (1.0000 F1, 100% Exact, 0 errors)** | `python -m eval run --split synth --pipeline oracle --include-synthetic` |
-| **Stop Condition Evaluation** | Title-aware hit rate on fixed patterns $\ge 0.50$ | **PASS (100.0% hit rate, 61/61)** | Read-only candidate measurement script |
-| **Read-Only Codebase Hygiene** | 0 diff in `eval/`, `gold/dev`, `chapter_engine/`, etc. | **PASS (0 diff lines)** | `git diff eval gold/dev gold/test chapter_engine tests/engine tests/eval` |
-| **Tracked Modifications Count** | Exactly 48 unrelated repo modifications | **PASS (48 files)** | `git status --short \| grep -E '^ M' \| grep -v 'tools\|gold\|docs'` |
-| **Unit Test Suites** | 100% pass across eval, tools, engine (103 total) | **PASS (38 eval, 27 tools, 38 engine)** | `python -m unittest discover` |
+| Gate Requirement                |                  Target / Constraint                   |              Observed Status               | Verification Method                                                       |
+| :------------------------------ | :----------------------------------------------------: | :----------------------------------------: | :------------------------------------------------------------------------ |
+| **Frozen Inputs Verification**  |               31/31 files match SHA-256                |            **PASS (31/31 OK)**             | `shasum -a 256 -c docs/chapters/FROZEN.sha256`                            |
+| **Untouched PDF Invariance**    |       152/152 untouched variants byte-identical        |    **PASS (152/152 exact SHA matches)**    | Manifest comparison against pre-2B-4 baseline                             |
+| **Targeted Pattern Changes**    |            Only 16 variants changed SHA-256            |     **PASS (16 changed, 8 new added)**     | Audit against pre-2B-4 `/tmp/baseline_2b4.json`                           |
+| **Cross-Process Determinism**   |     Byte-identical under `PYTHONHASHSEED=1` & `2`      |          **PASS (0 mismatches)**           | `python -m tools.synth verify --seed 42`                                  |
+| **Independent DocModel Audit**  |       Heading line top matches $y$ within 0.005        | **PASS (672/672 boundaries, 0 failures)**  | `DocModel` parse on all 176 variants (max $\Delta=0.000033$)              |
+| **Oracle Self-Test**            |          1.0000 across all metrics on `synth`          | **PASS (1.0000 F1, 100% Exact, 0 errors)** | `python -m eval run --split synth --pipeline oracle --include-synthetic`  |
+| **Stop Condition Evaluation**   |   Title-aware hit rate on fixed patterns $\ge 0.50$    |     **PASS (100.0% hit rate, 61/61)**      | Read-only candidate measurement script                                    |
+| **Read-Only Codebase Hygiene**  | 0 diff in `eval/`, `gold/dev`, `chapter_engine/`, etc. |          **PASS (0 diff lines)**           | `git diff eval gold/dev gold/test chapter_engine tests/engine tests/eval` |
+| **Tracked Modifications Count** |        Exactly 48 unrelated repo modifications         |            **PASS (48 files)**             | `git status --short \| grep -E '^ M' \| grep -v 'tools\|gold\|docs'`      |
+| **Unit Test Suites**            |    100% pass across eval, tools, engine (103 total)    |  **PASS (38 eval, 27 tools, 38 engine)**   | `python -m unittest discover`                                             |
 
 ---
 
 ## 2. Architectural Problem & Arithmetic Root Cause Analysis
 
 ### A. The Discrepancy in Phase 2B-2 Generator
+
 In Phase 2B-2, two synthetic layout patterns modeled front-matter page offsets with different conventions:
 
 1. **`offset_page_numbers`**:
@@ -60,7 +62,9 @@ In Phase 2B-2, two synthetic layout patterns modeled front-matter page offsets w
    - Chapter 1's TOC line listed page "1", while the chapter opener displayed printed folio "3". Discrepancy: $-2$.
 
 ### B. Impact on Downstream Extraction Signals
+
 When `chapter_engine.signals.printed_toc` extracted the printed numbers from the TOC and resolved physical target pages via `PageMapModel`, the $\pm 2$ offset caused candidates to point 2 pages away from the actual chapter openers:
+
 - In `offset_page_numbers`, `printed_toc` achieved only 51.4% hit rate (18/35).
 - In `toc_with_offset`, `printed_toc` achieved only 26.9% hit rate (7/26).
 
@@ -69,7 +73,9 @@ When `chapter_engine.signals.printed_toc` extracted the printed numbers from the
 ## 3. Pattern Calibration & Authoring of Pattern 22 (`toc_folio_mismatch`)
 
 ### A. Generator Calibration
+
 In `tools/synth/generator.py`:
+
 1. **`offset_page_numbers`**:
    - Retained body folio formula: `max(1, p_phys - fm_pages + 1)` (Chapter 1 has folio 1).
    - Calibrated TOC line:
@@ -96,7 +102,9 @@ In `tools/synth/generator.py`:
    - Result: TOC page number ($ch\_i \times pages\_per\_ch + 3$) exactly matches target page printed folio ($p_{phys} + 1 = 2 + ch\_i \times pages\_per\_ch + 1 = ch\_i \times pages\_per\_ch + 3$).
 
 ### B. New 22nd Pattern: `toc_folio_mismatch`
+
 To retain an adversarial stress case modeling defective books where publisher TOCs do not match printed folios, a new pattern was added:
+
 - **Specification (`tools/synth/patterns.py`):**
   ```python
   PatternSpec(
@@ -119,11 +127,13 @@ To retain an adversarial stress case modeling defective books where publisher TO
 ## 4. Invariance & Rebuild Verification
 
 The synthetic corpus was rebuilt using:
+
 ```bash
 CHAPTER_CORPUS_DIR=~/chapter-corpus .venv/bin/python -m tools.synth build --seed 42 --count 176
 ```
 
 ### Manifest Reconciliation vs `/tmp/baseline_2b4.json`:
+
 - **Total pre-2B-4 variants:** 168
 - **Total post-2B-4 variants:** 176 (across 22 patterns, exactly 8 per pattern)
 - **Untouched patterns (19 patterns, 152 variants):**
@@ -136,7 +146,9 @@ CHAPTER_CORPUS_DIR=~/chapter-corpus .venv/bin/python -m tools.synth build --seed
   - Exactly 8 variants of `toc_folio_mismatch` were created (`synth_169` through `synth_176`).
 
 ### Determinism Verification:
+
 Executed `python -m tools.synth verify --seed 42`, running two isolated subprocesses under `PYTHONHASHSEED=1` and `PYTHONHASHSEED=2`.
+
 - Result: **0 mismatches**. All 176 variants are byte-identical across processes.
 
 ---
@@ -144,7 +156,9 @@ Executed `python -m tools.synth verify --seed 42`, running two isolated subproce
 ## 5. Independent Measurement Proof with DocModel & PyMuPDF
 
 ### A. Independent DocModel Boundary Y Audit
+
 Every labeled boundary across all 176 synthetic variants was evaluated against the extracted heading line top ($y_{top} = \text{line.bbox.y0}$) measured by `DocModel`:
+
 - **Total synthetic variants evaluated:** 176
 - **Total internal boundaries evaluated:** 672
 - **Boundaries with $\Delta \le 0.005$:** 672 (100.0%)
@@ -153,7 +167,9 @@ Every labeled boundary across all 176 synthetic variants was evaluated against t
 - **Status:** **PASSED**
 
 ### B. Direct PyMuPDF Alignment Unit Test
+
 A new regression test was added to `tests/tools/test_synth.py` (`test_toc_page_folio_alignment_and_mismatch`):
+
 1. Verifies `offset_page_numbers`: TOC entry has label "1", Chapter 1 page has printed folio "1".
 2. Verifies `toc_with_offset`: TOC entry has label "3", Chapter 1 page has printed folio "3".
 3. Verifies `toc_folio_mismatch`: TOC entry has label "1", Chapter 1 page has printed folio "3" (asserts intentional mismatch).
@@ -166,13 +182,13 @@ Using `tests/engine/measure_signals.py` and direct candidate evaluation across t
 
 ### Before vs After Signal Comparison (Chapter Candidate Hit Rate):
 
-| Pattern | Variants | Gold Ch. | Pre-2B-4 Hits | Pre-2B-4 Hit% | Post-2B-4 Hits | Post-2B-4 Hit% | Post-2B-4 Title Hit% |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| `offset_page_numbers` | 8 | 35 | 18 / 35 | 51.4% | **35 / 35** | **100.0%** | **100.0% (35/35)** |
-| `toc_with_offset` | 8 | 26 | 7 / 26 | 26.9% | **26 / 26** | **100.0%** | **100.0% (26/26)** |
-| `roman_numeral_front_matter` | 8 | 34 | 34 / 34 | 100.0% | **34 / 34** | **100.0%** | **100.0% (34/34)** |
-| **Combined Standard TOCs** | **24** | **95** | **59 / 95** | **62.1%** | **95 / 95** | **100.0%** | **100.0% (95/95)** |
-| `toc_folio_mismatch` (Stress) | 8 | 30 | N/A | N/A | **11 / 30** | **36.7%** | **0.0% (0/30)** |
+| Pattern                       | Variants | Gold Ch. | Pre-2B-4 Hits | Pre-2B-4 Hit% | Post-2B-4 Hits | Post-2B-4 Hit% | Post-2B-4 Title Hit% |
+| :---------------------------- | :------: | :------: | :-----------: | :-----------: | :------------: | :------------: | :------------------: |
+| `offset_page_numbers`         |    8     |    35    |    18 / 35    |     51.4%     |  **35 / 35**   |   **100.0%**   |  **100.0% (35/35)**  |
+| `toc_with_offset`             |    8     |    26    |    7 / 26     |     26.9%     |  **26 / 26**   |   **100.0%**   |  **100.0% (26/26)**  |
+| `roman_numeral_front_matter`  |    8     |    34    |    34 / 34    |    100.0%     |  **34 / 34**   |   **100.0%**   |  **100.0% (34/34)**  |
+| **Combined Standard TOCs**    |  **24**  |  **95**  |  **59 / 95**  |   **62.1%**   |  **95 / 95**   |   **100.0%**   |  **100.0% (95/95)**  |
+| `toc_folio_mismatch` (Stress) |    8     |    30    |      N/A      |      N/A      |  **11 / 30**   |   **36.7%**    |   **0.0% (0/30)**    |
 
 - In `offset_page_numbers`, all 35 chapter starts are now discovered with exact title and page match ($100.0\%$).
 - In `toc_with_offset`, all 26 chapter starts are now discovered with exact title and page match ($100.0\%$).
@@ -183,7 +199,8 @@ Using `tests/engine/measure_signals.py` and direct candidate evaluation across t
 ## 7. Known Issues, Risks & Stop Conditions Evaluation
 
 ### A. Stop Condition Evaluation
-- **Condition:** *"STOP IF: Title-aware hit rate on the two fixed patterns falls below 0.5."*
+
+- **Condition:** _"STOP IF: Title-aware hit rate on the two fixed patterns falls below 0.5."_
 - **Observed Data:**
   - `offset_page_numbers`: Title-aware hit rate = $35 / 35 = \mathbf{100.0\%} \ge 0.50$
   - `toc_with_offset`: Title-aware hit rate = $26 / 26 = \mathbf{100.0\%} \ge 0.50$
@@ -191,6 +208,7 @@ Using `tests/engine/measure_signals.py` and direct candidate evaluation across t
 - **Conclusion:** Condition is **NOT TRIGGERED**.
 
 ### B. Known Issues Catalog
+
 1. **Adversarial Mismatch Discards:** In `toc_folio_mismatch`, candidates emitted from the mismatched TOC map to pages offset by 2. Downstream signals (heading geometric detection, bookmarks, running headers) in Phase 4B-2 and Phase 5 will be responsible for resolving candidate conflicts.
 2. **Phase 3 Gate:** Corpus count on real documents remains at 0/50 reviewed documents (0/25 gold). Phase 3 human labeling is the gating prerequisite before releases.
 
@@ -199,9 +217,11 @@ Using `tests/engine/measure_signals.py` and direct candidate evaluation across t
 ## 8. Verifiable Output Tails & Command Logs
 
 ### A. Frozen Inputs Verification
+
 ```bash
 $ shasum -a 256 -c docs/chapters/FROZEN.sha256
 ```
+
 ```text
 docs/chapters/SPEC.md: OK
 packages/contracts/src/schemas/chapterExtraction.ts: OK
@@ -235,9 +255,11 @@ docs/chapters/examples/invalid/broken_uncertain_auto_accepted.json: OK
 docs/chapters/examples/invalid/broken_unordered_boundaries.json: OK
 docs/chapters/examples/invalid/broken_zero_length_segment.json: OK
 ```
+
 **Status: 31/31 OK.**
 
 ### B. Per-Directory Test Discovery Suites
+
 ```bash
 $ .venv/bin/python -m unittest discover -s tests/eval
 Ran 38 tests in 0.937s
@@ -251,9 +273,11 @@ $ .venv/bin/python -m unittest discover -s tests/engine
 Ran 38 tests in 0.267s
 OK
 ```
+
 **Total Repository Test Count: 103 tests (0 failures, 0 errors).**
 
 ### C. Corpus Rebuild & Verification
+
 ```bash
 $ CHAPTER_CORPUS_DIR=~/chapter-corpus .venv/bin/python -m tools.synth build --seed 42 --count 176
 Building synthetic stress set: 176 variants (8 per pattern across 22 patterns, seed=42)...
@@ -267,6 +291,7 @@ REPRODUCIBILITY VERIFICATION PASSED: All variants generated byte-identical SHA-2
 ```
 
 ### D. Oracle Evaluation on 176 Synthetic Documents
+
 ```bash
 $ CHAPTER_CORPUS_DIR=~/chapter-corpus .venv/bin/python -m eval run --split synth --pipeline oracle --include-synthetic --out reports/eval_oracle_synth.json
 Loaded 176 label file(s) for split 'synth'
@@ -274,7 +299,9 @@ Including 176 synthetic document(s) in evaluation.
 Saved evaluation JSON: reports/eval_oracle_synth.json
 Saved evaluation Markdown: reports/eval_oracle_synth.md
 ```
+
 Metrics summary:
+
 - `total_documents`: 176
 - `overall.document_exact_rate`: 1.0000
 - `overall.boundary_f1_t0_primary`: 1.0000
@@ -283,6 +310,7 @@ Metrics summary:
 - `failing_documents`: 0
 
 ### E. Real Dev Corpus Count Check
+
 ```bash
 $ .venv/bin/python -m eval count --split dev
 ================================================================================
@@ -300,6 +328,7 @@ Phase 3 Gate Status: NOT MET (0/50 reviewed, 0/25 gold)
 ```
 
 ### F. Git Status & Tracked Changes Hygiene
+
 ```bash
 $ git status --short | grep -E '^ M' | grep -v 'tools/synth\|tests/tools\|gold/synth\|docs/chapters' | wc -l
       48
@@ -307,5 +336,6 @@ $ git status --short | grep -E '^ M' | grep -v 'tools/synth\|tests/tools\|gold/s
 $ git diff eval gold/dev gold/test chapter_engine tests/engine tests/eval
 (0 diff lines)
 ```
+
 - No `.pyc`, `__pycache__`, or `.cache` files tracked or staged.
 - Read-only directories are 100% clean.

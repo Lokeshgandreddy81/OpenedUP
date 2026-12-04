@@ -386,7 +386,8 @@ test("AppendConversationMessageRequestSchema: retains persisted metadata.swarmSt
             status: "idle",
             decisionAxis: {
               axisId: "cache_mode",
-              question: "Which caching strategy should we prioritize across regions for low latency?",
+              question:
+                "Which caching strategy should we prioritize across regions for low latency?",
               allowedPositions: ["edge", "regional"],
             },
             specialistResult: {
@@ -453,8 +454,14 @@ test("AppendConversationMessageRequestSchema: retains persisted metadata.swarmSt
       modelCallsCount: 2,
     });
     assert.equal(parsed.data.metadata?.swarmState?.swarmId, "swarm-persist-1");
-    assert.equal(parsed.data.metadata?.swarmState?.agents[0]?.specialistResult?.headline, "Edge cache minimizes latency.");
-    assert.equal(parsed.data.metadata?.swarmState?.digest?.agreedDecisions[0]?.decision, "Use edge cache");
+    assert.equal(
+      parsed.data.metadata?.swarmState?.agents[0]?.specialistResult?.headline,
+      "Edge cache minimizes latency."
+    );
+    assert.equal(
+      parsed.data.metadata?.swarmState?.digest?.agreedDecisions[0]?.decision,
+      "Use edge cache"
+    );
   }
 });
 
@@ -477,10 +484,7 @@ test("ForkConversationRequestSchema: trims and validates throughMessageId and op
     assert.equal(validWithTitle.data.title, "Branch exploration");
   }
 
-  assert.equal(
-    ForkConversationRequestSchema.safeParse({ throughMessageId: "   " }).success,
-    false
-  );
+  assert.equal(ForkConversationRequestSchema.safeParse({ throughMessageId: "   " }).success, false);
   assert.equal(
     ForkConversationRequestSchema.safeParse({ throughMessageId: "msg-1", title: "   " }).success,
     false

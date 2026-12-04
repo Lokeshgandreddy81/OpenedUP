@@ -4,7 +4,9 @@ import { projectRiskScenario } from "./riskScenarioProjection";
 
 const likelihoodLabels = { low: "Low", medium: "Medium", high: "High" } as const;
 
-export const RiskScenarioBlockView: React.FC<{ block: PresentationRiskScenarioBlock }> = ({ block }) => {
+export const RiskScenarioBlockView: React.FC<{ block: PresentationRiskScenarioBlock }> = ({
+  block,
+}) => {
   const [selectedId, setSelectedId] = React.useState(block.scenarios[0]?.id ?? "");
   const effectiveSelectedId = block.scenarios.some((s) => s.id === selectedId)
     ? selectedId
@@ -37,7 +39,9 @@ export const RiskScenarioBlockView: React.FC<{ block: PresentationRiskScenarioBl
           className="min-h-11 w-full min-w-0 rounded-none border-0 border-b border-neutral-300 bg-transparent px-1 text-sm text-neutral-900"
         >
           {block.scenarios.map((scenario) => (
-            <option key={scenario.id} value={scenario.id}>{scenario.title}</option>
+            <option key={scenario.id} value={scenario.id}>
+              {scenario.title}
+            </option>
           ))}
         </select>
       </label>
@@ -47,17 +51,32 @@ export const RiskScenarioBlockView: React.FC<{ block: PresentationRiskScenarioBl
       >
         <ImpactGroup title="Baseline">
           {block.baseline?.budget && (
-            <ImpactValue label="Budget" value={`${block.baseline.budget.amount.toLocaleString()} ${block.baseline.budget.currency}`} />
+            <ImpactValue
+              label="Budget"
+              value={`${block.baseline.budget.amount.toLocaleString()} ${block.baseline.budget.currency}`}
+            />
           )}
           {block.baseline?.finishDate && (
-            <ImpactValue label="Finish" value={block.baseline.finishDate} date={block.baseline.finishDate} />
+            <ImpactValue
+              label="Finish"
+              value={block.baseline.finishDate}
+              date={block.baseline.finishDate}
+            />
           )}
-          {block.baseline?.outcome && <ImpactValue label="Outcome" value={block.baseline.outcome} />}
-          {!block.baseline && <p className="text-[12px] text-neutral-600">No baseline was supplied.</p>}
+          {block.baseline?.outcome && (
+            <ImpactValue label="Outcome" value={block.baseline.outcome} />
+          )}
+          {!block.baseline && (
+            <p className="text-[12px] text-neutral-600">No baseline was supplied.</p>
+          )}
         </ImpactGroup>
         <ImpactGroup title={projection.scenario.title}>
           {projection.budgetTotal !== undefined && (
-            <ImpactValue label="Budget" value={`${projection.budgetTotal.toLocaleString()} ${projection.currency}`} strong />
+            <ImpactValue
+              label="Budget"
+              value={`${projection.budgetTotal.toLocaleString()} ${projection.currency}`}
+              strong
+            />
           )}
           {projection.scenario.budgetDelta !== undefined && (
             <ImpactValue
@@ -65,18 +84,36 @@ export const RiskScenarioBlockView: React.FC<{ block: PresentationRiskScenarioBl
               value={`${projection.scenario.budgetDelta > 0 ? "+" : ""}${projection.scenario.budgetDelta.toLocaleString()} ${projection.currency ?? "currency not supplied"}`}
             />
           )}
-          {projection.finishDate && <ImpactValue label="Finish" value={projection.finishDate} date={projection.finishDate} strong />}
+          {projection.finishDate && (
+            <ImpactValue
+              label="Finish"
+              value={projection.finishDate}
+              date={projection.finishDate}
+              strong
+            />
+          )}
           {projection.scenario.delayCalendarDays !== undefined && (
-            <ImpactValue label="Schedule change" value={`${projection.scenario.delayCalendarDays} calendar days`} />
+            <ImpactValue
+              label="Schedule change"
+              value={`${projection.scenario.delayCalendarDays} calendar days`}
+            />
           )}
-          {projection.scenario.outcome && <ImpactValue label="Outcome" value={projection.scenario.outcome} />}
-          {projection.budgetTotal === undefined && projection.finishDate === undefined && !projection.scenario.outcome && (
-            <p className="text-[12px] text-neutral-600">Impacts cannot be projected because required baseline values were not supplied.</p>
+          {projection.scenario.outcome && (
+            <ImpactValue label="Outcome" value={projection.scenario.outcome} />
           )}
+          {projection.budgetTotal === undefined &&
+            projection.finishDate === undefined &&
+            !projection.scenario.outcome && (
+              <p className="text-[12px] text-neutral-600">
+                Impacts cannot be projected because required baseline values were not supplied.
+              </p>
+            )}
         </ImpactGroup>
         {projection.scenario.assumptions && projection.scenario.assumptions.length > 0 && (
           <div className="sm:col-span-2">
-            <h4 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-600">Assumptions</h4>
+            <h4 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-600">
+              Assumptions
+            </h4>
             <ul className="mt-1 list-disc space-y-1 pl-5 text-[12px] leading-5 text-neutral-700">
               {projection.scenario.assumptions.map((assumption, index) => (
                 <li key={`${projection.scenario.id}-${index}`}>{assumption}</li>
@@ -86,7 +123,8 @@ export const RiskScenarioBlockView: React.FC<{ block: PresentationRiskScenarioBl
         )}
       </section>
       <p className="text-[11px] text-neutral-600">
-        Scenario impacts are conditional estimates from the supplied inputs; likelihood is not converted to a probability.
+        Scenario impacts are conditional estimates from the supplied inputs; likelihood is not
+        converted to a probability.
       </p>
     </section>
   );
@@ -94,7 +132,9 @@ export const RiskScenarioBlockView: React.FC<{ block: PresentationRiskScenarioBl
 
 const ImpactGroup: React.FC<React.PropsWithChildren<{ title: string }>> = ({ title, children }) => (
   <section className="min-w-0 space-y-1.5" aria-label={title}>
-    <h4 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-700">{title}</h4>
+    <h4 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-neutral-700">
+      {title}
+    </h4>
     <div className="space-y-1.5">{children}</div>
   </section>
 );
@@ -105,8 +145,16 @@ const ImpactValue: React.FC<{ label: string; value: string; date?: string; stron
   date,
   strong,
 }) => (
-  <p className={`break-words text-[12px] leading-5 ${strong ? "font-medium text-neutral-950" : "text-neutral-700"}`}>
+  <p
+    className={`break-words text-[12px] leading-5 ${strong ? "font-medium text-neutral-950" : "text-neutral-700"}`}
+  >
     <span className="text-neutral-600">{label}: </span>
-    {date ? <time dateTime={date} className="tabular-nums">{value}</time> : value}
+    {date ? (
+      <time dateTime={date} className="tabular-nums">
+        {value}
+      </time>
+    ) : (
+      value
+    )}
   </p>
 );

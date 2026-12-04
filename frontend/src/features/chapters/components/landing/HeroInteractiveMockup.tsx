@@ -82,8 +82,8 @@ const recentChatsList = [
 export const HeroInteractiveMockup: React.FC = () => {
   const [activeTab, setActiveTab] = useState("New chat");
   const [activeRecent, setActiveRecent] = useState("Building an AI Agent");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
-    typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches
   );
   const [promptText, setPromptText] = useState("");
   const [modelIndex, setModelIndex] = useState(0);

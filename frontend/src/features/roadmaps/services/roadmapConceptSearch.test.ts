@@ -10,15 +10,15 @@ import {
 } from "./roadmapConceptSearch.js";
 
 test("generated roadmapConceptIndex covers every catalog roadmap with non-empty nodes", () => {
-  const rawPath = path.resolve(
-    import.meta.dirname,
-    "../data/roadmapConceptIndex.json"
-  );
+  const rawPath = path.resolve(import.meta.dirname, "../data/roadmapConceptIndex.json");
   const raw = JSON.parse(fs.readFileSync(rawPath, "utf8")) as RawConceptIndexMap;
 
   for (const entry of ROADMAP_CATALOG) {
     const tuples = raw[entry.id];
-    assert.ok(Array.isArray(tuples) && tuples.length > 0, `Expected indexed concepts for ${entry.id}`);
+    assert.ok(
+      Array.isArray(tuples) && tuples.length > 0,
+      `Expected indexed concepts for ${entry.id}`
+    );
   }
 
   const built = buildConceptEntries(raw, ROADMAP_CATALOG);

@@ -192,9 +192,8 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
 
   // Show every measured coding-agent configuration tied to a selected catalog model.
   const activeModels = useMemo(() => {
-    const measuredModels: CodingAgentChartItem[] = isPerformance && metricTab === "index"
-      ? AA_CODING_AGENT_MODELS
-      : ALL_CODING_AGENT_MODELS;
+    const measuredModels: CodingAgentChartItem[] =
+      isPerformance && metricTab === "index" ? AA_CODING_AGENT_MODELS : ALL_CODING_AGENT_MODELS;
     const selected = measuredModels.filter((model) => {
       const catalogIds = model.catalogModelIds ?? resolveCodingAgentToModelIds(model.id);
       return catalogIds.some((id) => selectedCatalogIds.includes(id));
@@ -246,7 +245,7 @@ export const CodingAgentIndexesFullChart: React.FC<CodingAgentIndexesFullChartPr
                 : metricTab === "sweAtlas"
                   ? model.sweAtlasRate !== undefined
                   : true;
-        return hasMetric ? model.catalogModelIds ?? resolveCodingAgentToModelIds(model.id) : [];
+        return hasMetric ? (model.catalogModelIds ?? resolveCodingAgentToModelIds(model.id)) : [];
       })
     );
     return BENCHMARK_CATALOG_FILTER_ITEMS.map((item) => ({

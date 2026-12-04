@@ -1,7 +1,4 @@
-import type {
-  ChatPermissionActionKind,
-  ChatPermissionRequest,
-} from "@charan-interiors/contracts";
+import type { ChatPermissionActionKind, ChatPermissionRequest } from "@charan-interiors/contracts";
 
 export type SandboxPolicyMode = "ask" | "auto";
 export type PermissionDecision = "approve_once" | "approve_thread" | "decline";
@@ -32,7 +29,8 @@ export function parseChatPermissionRequest(
   const id = typeof raw.id === "string" ? raw.id.trim() : "";
   const title = typeof raw.title === "string" ? raw.title.replace(/\s+/g, " ").trim() : "";
   const actionKind =
-    typeof raw.actionKind === "string" && VALID_KINDS.has(raw.actionKind as ChatPermissionActionKind)
+    typeof raw.actionKind === "string" &&
+    VALID_KINDS.has(raw.actionKind as ChatPermissionActionKind)
       ? (raw.actionKind as ChatPermissionActionKind)
       : null;
   const target = typeof raw.target === "string" ? raw.target.replace(/\s+/g, " ").trim() : "";
@@ -52,7 +50,10 @@ export function parseChatPermissionRequest(
     raw.sandboxScope === "external"
       ? raw.sandboxScope
       : undefined;
-  const effort = typeof raw.effort === "string" && raw.effort.trim() ? raw.effort.trim().slice(0, 32) : undefined;
+  const effort =
+    typeof raw.effort === "string" && raw.effort.trim()
+      ? raw.effort.trim().slice(0, 32)
+      : undefined;
   return {
     id,
     title: title.slice(0, 100),

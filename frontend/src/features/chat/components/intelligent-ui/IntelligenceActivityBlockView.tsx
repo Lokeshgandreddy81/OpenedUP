@@ -35,20 +35,27 @@ export const IntelligenceActivityBlockView: React.FC<{
               {categoryLabels[entry.category]}
             </span>
             {entry.dateText && (
-              <time className="text-[11px] tabular-nums text-neutral-500">
-                {entry.dateText}
-              </time>
+              <time className="text-[11px] tabular-nums text-neutral-500">{entry.dateText}</time>
             )}
           </div>
-          <p className="mt-2 break-words text-[13px] leading-5 text-neutral-800">
-            {entry.summary}
-          </p>
+          <p className="mt-2 break-words text-[13px] leading-5 text-neutral-800">{entry.summary}</p>
           {entry.change && (
             <div className="mt-2 space-y-1 border-l border-neutral-300 pl-3 text-[12px] leading-5 text-neutral-700">
               <p className="font-medium text-neutral-900">{entry.change.label}</p>
-              <p><span className="text-neutral-600">Before: </span>{entry.change.before}</p>
-              <p><span className="text-neutral-600">After: </span>{entry.change.after}</p>
-              {entry.change.reason && <p><span className="text-neutral-600">Why: </span>{entry.change.reason}</p>}
+              <p>
+                <span className="text-neutral-600">Before: </span>
+                {entry.change.before}
+              </p>
+              <p>
+                <span className="text-neutral-600">After: </span>
+                {entry.change.after}
+              </p>
+              {entry.change.reason && (
+                <p>
+                  <span className="text-neutral-600">Why: </span>
+                  {entry.change.reason}
+                </p>
+              )}
             </div>
           )}
         </li>

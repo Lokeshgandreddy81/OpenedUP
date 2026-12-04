@@ -25,6 +25,7 @@
 ## 2. Changes
 
 ### Files Modified / Created
+
 - `chapter_engine/reconciliation/cascade.py`: Added token-overlap pre-filter inside title similarity verification.
 - `chapter_engine/reconciliation/alignment.py`: Implemented bisect-windowed physical anchor search ($\pm 15$ pages) and sparse active column DP transitions, eliminating $O(N \times M^2)$ cubic anchor checking.
 - `chapter_engine/reconciliation/consistency.py`: Removed full-document gap search `(0, total_pages - 1)` on `TOC_COUNT_MISMATCH` and added per-gap-window candidate safety cap (`max_candidates_per_gap = 5`), preventing false chapter explosions on large PDFs.
@@ -37,28 +38,37 @@
 ## 3. Commands Run with Real Output Tails
 
 ### Pre vs Post Metric Diff Verification (Synthetic 176 Variants)
+
 ```bash
 diff /tmp/p7_real_before_acc.json /tmp/p7_real_after_acc.json | wc -l
 ```
+
 **Verbatim Output:**
+
 ```
 0
 ```
 
 ### Cross-Process Determinism Verification (PYTHONHASHSEED=1 vs 2)
+
 ```bash
 diff /tmp/det_seed1.json /tmp/det_seed2.json | wc -l
 ```
+
 **Verbatim Output:**
+
 ```
 0
 ```
 
 ### Budget Enforcement Tests (Including 300p Multi-Chapter PDF Test)
+
 ```bash
 .venv/bin/python -m unittest tests/engine/test_budgets_and_hardening.py -v
 ```
+
 **Verbatim Output:**
+
 ```
 test_300_page_multi_chapter_pdf_budget (tests.engine.test_budgets_and_hardening.TestPhase7BudgetsAndPhase9Hardening.test_300_page_multi_chapter_pdf_budget) ... ok
 test_edge_case_pdfs_fail_cleanly_or_no_structure (tests.engine.test_budgets_and_hardening.TestPhase7BudgetsAndPhase9Hardening.test_edge_case_pdfs_fail_cleanly_or_no_structure) ... ok
@@ -78,31 +88,33 @@ OK
 ## 4. Metrics Before vs After
 
 ### Synthetic 176-Document Corpus Metrics
-| Metric | Pre-Optimization (Profile Run) | Post-Optimization (Measured) | Codified Budget (`budgets.json`) | Status / Delta |
-| :--- | :--- | :--- | :--- | :--- |
-| **SequenceMatcher `ratio` Calls (30 docs)** | 11,998 calls (3.335 s) | 168 calls (0.0152 s) | N/A | -98.6% calls eliminated |
-| **SequenceMatcher `__init__` Calls (30 docs)** | 11,998 calls | 174 calls (0.0033 s) | N/A | -98.5% calls eliminated |
-| **Latency p50 (176 synth docs)** | 51.3 ms | 23.14 ms | N/A | -28.16 ms (-54.9%) |
-| **Latency p95 (176 synth docs)** | 76.4 ms | 35.65 ms | $\le 150.0\text{ ms}$ | Within budget (-53.3%) |
-| **Peak Memory Allocation (synth)** | 0.86 MB | 0.90 MB | $\le 64.0\text{ MB}$ (traced) | Well below budget |
-| **300p In-Memory Synthetic Multi-Chapter** | Untested | 292.69 ms / 3.60 MB | $\le 10,000\text{ ms}$ / $\le 64\text{ MB}$ | **PASS ($\ll 10$s, $< 64$MB)** |
-| **Max RSS per Document** | N/A | $\ll 512\text{ MB}$ | $\le 512.0\text{ MB}$ | Within budget |
-| **Per-Document Timeout** | None | Enforced | 30.0 s | Within budget |
-| **Boundary F1 ($t=0$ w/ title)** | 0.9528 | 0.9528 | $\ge 0.9500$ | 0.0000 (Exact 0 diff) |
-| **Document Exact Match Rate** | 88.64% | 88.64% | N/A | 0.00% (Exact 0 diff) |
-| **Silent-Wrong Rate** | 0.0% (0 / 136) | 0.0% (0 / 136) | $\le 1.0\%$ | 0.0% (Exact 0 diff) |
+
+| Metric                                         | Pre-Optimization (Profile Run) | Post-Optimization (Measured) | Codified Budget (`budgets.json`)            | Status / Delta                 |
+| :--------------------------------------------- | :----------------------------- | :--------------------------- | :------------------------------------------ | :----------------------------- |
+| **SequenceMatcher `ratio` Calls (30 docs)**    | 11,998 calls (3.335 s)         | 168 calls (0.0152 s)         | N/A                                         | -98.6% calls eliminated        |
+| **SequenceMatcher `__init__` Calls (30 docs)** | 11,998 calls                   | 174 calls (0.0033 s)         | N/A                                         | -98.5% calls eliminated        |
+| **Latency p50 (176 synth docs)**               | 51.3 ms                        | 23.14 ms                     | N/A                                         | -28.16 ms (-54.9%)             |
+| **Latency p95 (176 synth docs)**               | 76.4 ms                        | 35.65 ms                     | $\le 150.0\text{ ms}$                       | Within budget (-53.3%)         |
+| **Peak Memory Allocation (synth)**             | 0.86 MB                        | 0.90 MB                      | $\le 64.0\text{ MB}$ (traced)               | Well below budget              |
+| **300p In-Memory Synthetic Multi-Chapter**     | Untested                       | 292.69 ms / 3.60 MB          | $\le 10,000\text{ ms}$ / $\le 64\text{ MB}$ | **PASS ($\ll 10$s, $< 64$MB)** |
+| **Max RSS per Document**                       | N/A                            | $\ll 512\text{ MB}$          | $\le 512.0\text{ MB}$                       | Within budget                  |
+| **Per-Document Timeout**                       | None                           | Enforced                     | 30.0 s                                      | Within budget                  |
+| **Boundary F1 ($t=0$ w/ title)**               | 0.9528                         | 0.9528                       | $\ge 0.9500$                                | 0.0000 (Exact 0 diff)          |
+| **Document Exact Match Rate**                  | 88.64%                         | 88.64%                       | N/A                                         | 0.00% (Exact 0 diff)           |
+| **Silent-Wrong Rate**                          | 0.0% (0 / 136)                 | 0.0% (0 / 136)               | $\le 1.0\%$                                 | 0.0% (Exact 0 diff)            |
 
 ### Pure 285-Real-PDF Benchmark: Before vs. After Optimization
-| Metric Slice | Baseline (0996885) | After Typography Optimization (Measured) | Codified Budget | Improvement |
-| :--- | :--- | :--- | :--- | :--- |
-| **V2 Latency p50** | 48.13 ms | **47.97 ms** | N/A | Stable |
-| **V2 Latency p95** | 6,832.26 ms | **4,862.73 ms** | $\le 10,000\text{ ms}$ (300p) | **-1,969.53 ms (-28.8%)** |
-| **Slowest 819p PDF (`6acbe70c`) Latency** | 302,448.03 ms (5+ min) | **16,357.00 ms** (~16.4 s) | $\le 30.0\text{ s}$ timeout | **18.5x faster (-94.6%)** |
-| **1,000p PDF (`988534c4`) Latency** | 83,371.00 ms (~83.4 s) | **27,634.00 ms** (~27.6 s) | $\le 30.0\text{ s}$ timeout | **3.0x faster (-66.9%)** |
-| **Slowest 819p PDF (`6acbe70c`) Chapters** | 4,236 bogus chapters | **46 chapters** | Valid structure | **Zero explosion** |
-| **Slowest 819p PDF (`6acbe70c`) Memory** | 189.45 MB | **119.03 MB** | RSS $\le 512\text{ MB}$ | **-70.42 MB (-37.2%)** |
-| **Total 285 Real PDF Dry-Run Time** | 714.06 s | **304.95 s** | N/A | **-409.11 s (-57.3%)** |
-| **Traced Memory p50 / p95 / Max** | 0.58 / 17.91 / 189.45 MB | 0.59 / 17.97 / 189.45 MB | p95 $\le 64\text{ MB}$ | p95 well below budget |
+
+| Metric Slice                               | Baseline (0996885)       | After Typography Optimization (Measured) | Codified Budget               | Improvement               |
+| :----------------------------------------- | :----------------------- | :--------------------------------------- | :---------------------------- | :------------------------ |
+| **V2 Latency p50**                         | 48.13 ms                 | **47.97 ms**                             | N/A                           | Stable                    |
+| **V2 Latency p95**                         | 6,832.26 ms              | **4,862.73 ms**                          | $\le 10,000\text{ ms}$ (300p) | **-1,969.53 ms (-28.8%)** |
+| **Slowest 819p PDF (`6acbe70c`) Latency**  | 302,448.03 ms (5+ min)   | **16,357.00 ms** (~16.4 s)               | $\le 30.0\text{ s}$ timeout   | **18.5x faster (-94.6%)** |
+| **1,000p PDF (`988534c4`) Latency**        | 83,371.00 ms (~83.4 s)   | **27,634.00 ms** (~27.6 s)               | $\le 30.0\text{ s}$ timeout   | **3.0x faster (-66.9%)**  |
+| **Slowest 819p PDF (`6acbe70c`) Chapters** | 4,236 bogus chapters     | **46 chapters**                          | Valid structure               | **Zero explosion**        |
+| **Slowest 819p PDF (`6acbe70c`) Memory**   | 189.45 MB                | **119.03 MB**                            | RSS $\le 512\text{ MB}$       | **-70.42 MB (-37.2%)**    |
+| **Total 285 Real PDF Dry-Run Time**        | 714.06 s                 | **304.95 s**                             | N/A                           | **-409.11 s (-57.3%)**    |
+| **Traced Memory p50 / p95 / Max**          | 0.58 / 17.91 / 189.45 MB | 0.59 / 17.97 / 189.45 MB                 | p95 $\le 64\text{ MB}$        | p95 well below budget     |
 
 ---
 
@@ -127,7 +139,7 @@ OK
 ## 7. Risks & Mitigations
 
 - **Risk: Premature Pruning of Transformed Titles**
-  - *Mitigation:* The pre-filter requires zero token overlap before skipping; any shared word token triggers full `SequenceMatcher`.
+  - _Mitigation:_ The pre-filter requires zero token overlap before skipping; any shared word token triggers full `SequenceMatcher`.
 
 ---
 

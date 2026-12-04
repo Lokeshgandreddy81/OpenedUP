@@ -352,9 +352,30 @@ export interface PresentationConstraintTrackerBlock {
   kind: "constraint_tracker";
   title: string;
   constraints: Array<
-    | { id: string; title: string; type: "budget"; plannedAmount: number; maximumAmount: number; currency: string; basis?: string }
-    | { id: string; title: string; type: "deadline"; plannedFinish: string; deadline: string; basis?: string }
-    | { id: string; title: string; type: "qualitative"; status: "met" | "at_risk" | "unmet" | "unknown"; basis: string }
+    | {
+        id: string;
+        title: string;
+        type: "budget";
+        plannedAmount: number;
+        maximumAmount: number;
+        currency: string;
+        basis?: string;
+      }
+    | {
+        id: string;
+        title: string;
+        type: "deadline";
+        plannedFinish: string;
+        deadline: string;
+        basis?: string;
+      }
+    | {
+        id: string;
+        title: string;
+        type: "qualitative";
+        status: "met" | "at_risk" | "unmet" | "unknown";
+        basis: string;
+      }
   >;
 }
 
@@ -362,7 +383,13 @@ export interface PresentationStakeholderImpactBlock {
   kind: "stakeholder_impact";
   title: string;
   stakeholders: Array<{ id: string; name: string; team?: string; role?: string }>;
-  impacts: Array<{ id: string; stakeholderId: string; decision: string; impact: string; basis?: string }>;
+  impacts: Array<{
+    id: string;
+    stakeholderId: string;
+    decision: string;
+    impact: string;
+    basis?: string;
+  }>;
 }
 
 export interface PresentationPlanConsistencyBlock {
@@ -383,7 +410,11 @@ export interface PresentationDecisionBriefBlock {
   recommendation: string;
   options: Array<{ id: string; title: string; summary: string; tradeoffs: string[] }>;
   evidenceStatus: "provided" | "none_supplied";
-  evidence: Array<{ statement: string; source: string; support: "strong" | "moderate" | "limited" }>;
+  evidence: Array<{
+    statement: string;
+    source: string;
+    support: "strong" | "moderate" | "limited";
+  }>;
   questionsStatus: "provided" | "none_supplied";
   openQuestions: string[];
   nextStep: string;

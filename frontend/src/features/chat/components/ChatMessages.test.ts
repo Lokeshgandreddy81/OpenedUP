@@ -197,14 +197,8 @@ test("in-thread find props mark matched and active user and assistant rows", asy
     markup,
     /<div data-message-id="user-1" data-message-role="user" data-find-match="true" class="[^"]*ring-1 ring-neutral-200[^"]*"/
   );
-  assert.doesNotMatch(
-    markup,
-    /<div data-message-id="user-1"[^>]*data-find-active="true"/
-  );
-  assert.doesNotMatch(
-    markup,
-    /<div data-message-id="assistant-1"[^>]*data-find-match="true"/
-  );
+  assert.doesNotMatch(markup, /<div data-message-id="user-1"[^>]*data-find-active="true"/);
+  assert.doesNotMatch(markup, /<div data-message-id="assistant-1"[^>]*data-find-match="true"/);
   assert.match(
     markup,
     /<div data-message-id="assistant-2" data-message-role="assistant" data-find-match="true" data-find-active="true" class="[^"]*ring-2 ring-neutral-400\/80[^"]*"/

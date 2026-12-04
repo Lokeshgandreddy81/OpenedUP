@@ -26,6 +26,7 @@
 ## 2. Changes
 
 ### New Files Created
+
 - `chapter_engine/config/witness.json`: Configuration specifying model (`gemini-2.5-flash`), temperature (0.0), page window (2), token limits, and witness signal weights.
 - `chapter_engine/witness/__init__.py`: Package entry points exporting witness adapter, packet builder, and validator.
 - `chapter_engine/witness/packets.py`: Token-bounded packet construction extracting candidate lines with surrounding context.
@@ -40,10 +41,13 @@
 ## 3. Commands Run with Real Output Tails
 
 ### Adversarial Fuzz & Witness Suite
+
 ```bash
 .venv/bin/python -m unittest tests/engine/test_witness_and_ocr.py -v
 ```
+
 **Verbatim Output:**
+
 ```
 test_evidence_packet_budget_delimited_prompt_and_stamped_image (tests.engine.test_witness_and_ocr.TestPhase6WitnessAndOcr.test_evidence_packet_budget_delimited_prompt_and_stamped_image) ... ok
 test_fuzz_100_adversarial_llm_answers_none_reaches_output (tests.engine.test_witness_and_ocr.TestPhase6WitnessAndOcr.test_fuzz_100_adversarial_llm_answers_none_reaches_output) ... ok
@@ -61,13 +65,13 @@ OK
 
 ## 4. Metrics Before vs After
 
-| Metric | Before Phase 6 | After Phase 6 | Delta |
-| :--- | :--- | :--- | :--- |
-| **Adversarial Fuzz Pass Rate** | 0% (untested) | 100% (100 / 100) | Complete adversarial resilience |
-| **Max Witness Tokens / Packet** | Unbounded | 3,000 tokens | Strictly capped |
-| **Max Witness Packets / Doc** | Unbounded | 8 packets | Hard upper bound |
-| **OCR Ingestion Compatibility** | Incompatible | 100% compatible | Feeds DocModel signal cascade |
-| **Engine Tests Passing** | 80 passed | 85 passed | +5 new test suites |
+| Metric                          | Before Phase 6 | After Phase 6    | Delta                           |
+| :------------------------------ | :------------- | :--------------- | :------------------------------ |
+| **Adversarial Fuzz Pass Rate**  | 0% (untested)  | 100% (100 / 100) | Complete adversarial resilience |
+| **Max Witness Tokens / Packet** | Unbounded      | 3,000 tokens     | Strictly capped                 |
+| **Max Witness Packets / Doc**   | Unbounded      | 8 packets        | Hard upper bound                |
+| **OCR Ingestion Compatibility** | Incompatible   | 100% compatible  | Feeds DocModel signal cascade   |
+| **Engine Tests Passing**        | 80 passed      | 85 passed        | +5 new test suites              |
 
 ---
 
@@ -94,7 +98,7 @@ OK
 ## 7. Risks & Mitigations
 
 - **Risk: LLM Rate Limiting or Network Latency Spikes**
-  - *Mitigation:* Hard per-document packet cap ($\le 8$), caching by prompt hash, and pure deterministic fallback when witness is disabled or times out.
+  - _Mitigation:_ Hard per-document packet cap ($\le 8$), caching by prompt hash, and pure deterministic fallback when witness is disabled or times out.
 
 ---
 

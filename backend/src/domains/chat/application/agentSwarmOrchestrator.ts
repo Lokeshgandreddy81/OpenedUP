@@ -519,9 +519,7 @@ function parsePlannerResponse(
   forceSwarm: boolean,
   availableCapabilities: CapabilityId[] = []
 ): AgentSwarmRoute {
-  const unfenced = rawText
-    .replace(/```(?:json)?\s*([\s\S]*?)```/gi, "$1")
-    .trim();
+  const unfenced = rawText.replace(/```(?:json)?\s*([\s\S]*?)```/gi, "$1").trim();
   const jsonMatch = unfenced.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
     return forceSwarm

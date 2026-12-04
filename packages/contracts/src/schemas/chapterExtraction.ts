@@ -379,12 +379,18 @@ export const ExtractionResultSchema = z
     // Leading, Contiguity, and Trailing rules:
     // Strictly enforced on structured documents (auto_accepted and needs_review).
     // Relaxed on no_structure documents where sections are ad-hoc and not book-framed.
-    if ((val.status === "auto_accepted" || val.status === "needs_review") && val.segments.length > 0) {
+    if (
+      (val.status === "auto_accepted" || val.status === "needs_review") &&
+      val.segments.length > 0
+    ) {
       // 1. Enforced Leading Rule (document edge): first segment must start at page_index: 0, y: 0.0
       // Note: First start boundary (0, 0.0) is a document edge; Phase 2 metrics exclude it.
       const first = val.segments[0];
       if (first) {
-        if (first.start_boundary.page_index !== 0 || Math.abs(first.start_boundary.y - 0.0) > Y_TOLERANCE) {
+        if (
+          first.start_boundary.page_index !== 0 ||
+          Math.abs(first.start_boundary.y - 0.0) > Y_TOLERANCE
+        ) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: `Leading gap: first segment ${first.id} starts at (page_index: ${first.start_boundary.page_index}, y: ${first.start_boundary.y}), expected (page_index: 0, y: 0.0)`,

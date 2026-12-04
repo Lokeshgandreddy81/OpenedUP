@@ -3,10 +3,7 @@ import { logger } from "../../../platform/observability/logger.js";
 import { ChatPreferencesRepository } from "../repositories/chatPreferencesRepository.js";
 
 function escapeXmlText(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 /**
@@ -39,7 +36,10 @@ export async function loadUserCustomInstructionsSection(
     return buildUserCustomInstructionsSection(preferences.customInstructions);
   } catch (error) {
     logger.warn(
-      { event: "chat_preferences_unavailable", errorType: error instanceof Error ? error.name : "UnknownError" },
+      {
+        event: "chat_preferences_unavailable",
+        errorType: error instanceof Error ? error.name : "UnknownError",
+      },
       "Could not load saved custom instructions; continuing without them."
     );
     return "";

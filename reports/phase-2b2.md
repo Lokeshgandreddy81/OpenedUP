@@ -11,25 +11,26 @@ The Oracle pipeline achieves 1.0000 on every accuracy metric on the `synth` spli
 
 ## 1. Quality Gates & Verification Checklist
 
-| Gate Requirement | Target / Constraint | Observed Status | Verification Method |
-|:---|:---:|:---:|:---|
-| **Frozen Inputs Verification** | 31/31 files match SHA-256 | **PASS (31/31 OK)** | `shasum -a 256 -c docs/chapters/FROZEN.sha256` |
-| **Cross-Process Reproducibility** | Same seed across `PYTHONHASHSEED` | **PASS (100% match)** | `python -m tools.synth verify --seed 42` (subprocesses 1 vs 2) |
-| **Stress Dataset Scale** | $\ge 150$ variants, $\ge 3$ per pattern | **PASS (168 variants, 8/pattern)** | `python -m tools.synth build --seed 42 --count 168` |
-| **Label Invariant Validation** | Validates against `GoldDocumentLabel` | **PASS (168/168 valid)** | `GoldDocumentLabel.model_validate` |
-| **Oracle Self-Validation** | 1.0 across all accuracy metrics | **PASS (1.0000 F1, 100.0% Exact)** | `python -m eval run --split synth --pipeline oracle` |
-| **Split Refusal Gate** | Reject synthetic in `gold/test/` | **PASS (Loud rejection)** | `tests/eval/test_runner_and_gate.py` & `test_synth.py` |
-| **Separate Corpus Counts** | `eval count` prints 4 tiers separately | **PASS (gold, silver, synth, draft)** | `python -m eval count --split synth` |
-| **Phase 3 Gate Logic** | $\ge 50$ reviewed dev, $\ge 25$ gold | **PASS (Checked & enforced)** | `eval/runner.py:count_corpus` |
-| **Freeze Guard Enhancement** | Require `eval/FROZEN.sha256` in HEAD | **PASS (Cannot bypass by delete)** | `scripts/check-eval-frozen.sh` |
-| **Git Binary Isolation** | Zero PDFs in git working tree | **PASS (0 PDFs in git)** | `git status --short \| grep -i '\.pdf'` |
-| **Allowed Paths Only** | Modified only designated paths | **PASS** | `git diff --stat HEAD` |
+| Gate Requirement                  |           Target / Constraint           |            Observed Status            | Verification Method                                            |
+| :-------------------------------- | :-------------------------------------: | :-----------------------------------: | :------------------------------------------------------------- |
+| **Frozen Inputs Verification**    |        31/31 files match SHA-256        |          **PASS (31/31 OK)**          | `shasum -a 256 -c docs/chapters/FROZEN.sha256`                 |
+| **Cross-Process Reproducibility** |    Same seed across `PYTHONHASHSEED`    |         **PASS (100% match)**         | `python -m tools.synth verify --seed 42` (subprocesses 1 vs 2) |
+| **Stress Dataset Scale**          | $\ge 150$ variants, $\ge 3$ per pattern |  **PASS (168 variants, 8/pattern)**   | `python -m tools.synth build --seed 42 --count 168`            |
+| **Label Invariant Validation**    |  Validates against `GoldDocumentLabel`  |       **PASS (168/168 valid)**        | `GoldDocumentLabel.model_validate`                             |
+| **Oracle Self-Validation**        |     1.0 across all accuracy metrics     |  **PASS (1.0000 F1, 100.0% Exact)**   | `python -m eval run --split synth --pipeline oracle`           |
+| **Split Refusal Gate**            |    Reject synthetic in `gold/test/`     |       **PASS (Loud rejection)**       | `tests/eval/test_runner_and_gate.py` & `test_synth.py`         |
+| **Separate Corpus Counts**        | `eval count` prints 4 tiers separately  | **PASS (gold, silver, synth, draft)** | `python -m eval count --split synth`                           |
+| **Phase 3 Gate Logic**            |  $\ge 50$ reviewed dev, $\ge 25$ gold   |     **PASS (Checked & enforced)**     | `eval/runner.py:count_corpus`                                  |
+| **Freeze Guard Enhancement**      |  Require `eval/FROZEN.sha256` in HEAD   |  **PASS (Cannot bypass by delete)**   | `scripts/check-eval-frozen.sh`                                 |
+| **Git Binary Isolation**          |      Zero PDFs in git working tree      |       **PASS (0 PDFs in git)**        | `git status --short \| grep -i '\.pdf'`                        |
+| **Allowed Paths Only**            |     Modified only designated paths      |               **PASS**                | `git diff --stat HEAD`                                         |
 
 ---
 
 ## 2. Process-Independent Determinism & Engine Probe
 
 ### 2.1 The Defect & Fix
+
 - **Root Cause (tools/synth/generator.py:76):**
   The initial generator seeded PRNG instances using:
   ```python
@@ -46,6 +47,7 @@ The Oracle pipeline achieves 1.0000 on every accuracy metric on the `synth` spli
   `tools.synth verify` was updated to spawn two dedicated subprocesses: one with `PYTHONHASHSEED=1` and one with `PYTHONHASHSEED=2`. All 168 variant hashes match identically across subprocesses.
 
 ### 2.2 PyMuPDF Capabilities
+
 Installed version: **PyMuPDF 1.26.5** (MuPDF 1.26.10, Python 3.9 on darwin 64-bit).
 
 ```
@@ -69,6 +71,7 @@ PyMuPDF Engine Capabilities Probe
 ```
 
 ### Determinism Discovery
+
 When saving PDFs in PyMuPDF, `doc.save()` by default generates a pseudo-random document ID in the PDF trailer (`trailer <</ID [<...><...>]>>`). Passing `no_new_id=1` along with fixed metadata timestamps (`creationDate="D:20260101000000Z"`) completely eliminates non-determinism, producing 100% byte-identical SHA-256 hashes across rebuilds.
 
 ---
@@ -158,29 +161,29 @@ p50 / p95 latency              11.5 ms / 17.0 ms  —                       born
 
 #### Per-Pattern Performance Breakdown (Legacy on Synthetic Stress Map)
 
-| Pattern | Documents ($n$) | Boundary F1 ($t=0$, title) | Document-Exact Rate | Silent-Wrong Rate | Diagnostic Failure Hypothesis |
-|:---|:---:|:---:|:---:|:---:|:---|
-| `drop_caps` | 8 | 1.0000 | 100.0% | 0.0% | Standard headings detected despite drop capital text block. |
-| `front_matter_mimic` | 8 | 0.8889 | **0.0%** | **100.0%** | Misclassified "Preface & Foreword" as a numbered chapter. |
-| `list_of_figures` | 8 | 1.0000 | 100.0% | 0.0% | Disregarded figure lists without chapter keywords. |
-| `mid_page_chapter_start` | 8 | 1.0000 | 100.0% | 0.0% | Boundary detection captured mid-page title line. |
-| `multilingual_headings` | 8 | 1.0000 | 100.0% | 0.0% | PyMuPDF text extractor extracted CJK characters cleanly. |
-| `no_bookmarks` | 8 | 1.0000 | 100.0% | 0.0% | Fell back successfully to body text regex matching. |
-| `no_structure` | 8 | **0.0000** | **0.0%** | **100.0%** | Failed to route to `no_structure`; hallucinated chapter boundaries. |
-| `no_toc` | 8 | 1.0000 | 100.0% | 0.0% | Fell back successfully to body headings. |
-| `offset_page_numbers` | 8 | 0.8974 | **0.0%** | **100.0%** | Printed page offset confused boundary mapping. |
-| `opener_no_page_number` | 8 | 1.0000 | 100.0% | 0.0% | Extracted body heading without footer cue. |
-| `part_chapter_section` | 8 | 1.0000 | 100.0% | 0.0% | Correctly identified chapters within three-tier hierarchy. |
-| `part_divider_page` | 8 | 1.0000 | 100.0% | 0.0% | Divider leaves handled without segment disruption. |
-| `per_chapter_numbering` | 8 | 1.0000 | 100.0% | 0.0% | Headings matched independent of page numbering style. |
-| `restarting_chapter_numbers` | 8 | 1.0000 | 100.0% | 0.0% | Resetting chapter numbers handled cleanly. |
-| `roman_numeral_front_matter` | 8 | 0.8947 | **0.0%** | **100.0%** | Roman front matter shifted boundaries by 1 leaf. |
-| `running_headers` | 8 | 1.0000 | 100.0% | 0.0% | Running headers not confused for chapter headings. |
-| `sunken_chapter_opener` | 8 | 1.0000 | 100.0% | 0.0% | Sunken headings ($y \approx 0.32$) detected. |
-| `toc_with_offset` | 8 | 0.8667 | **0.0%** | **100.0%** | Printed TOC page numbers caused offset misalignment. |
-| `two_column` | 8 | 1.0000 | 100.0% | 0.0% | Heading spanning both columns detected. |
-| `unnumbered_chapters` | 8 | 1.0000 | 100.0% | 0.0% | Bookmarks provided named chapter titles. |
-| `wrong_bookmarks` | 8 | **0.0000** | **0.0%** | **100.0%** | **Acute failure:** Pipeline blindly trusted corrupt bookmarks. |
+| Pattern                      | Documents ($n$) | Boundary F1 ($t=0$, title) | Document-Exact Rate | Silent-Wrong Rate | Diagnostic Failure Hypothesis                                       |
+| :--------------------------- | :-------------: | :------------------------: | :-----------------: | :---------------: | :------------------------------------------------------------------ |
+| `drop_caps`                  |        8        |           1.0000           |       100.0%        |       0.0%        | Standard headings detected despite drop capital text block.         |
+| `front_matter_mimic`         |        8        |           0.8889           |      **0.0%**       |    **100.0%**     | Misclassified "Preface & Foreword" as a numbered chapter.           |
+| `list_of_figures`            |        8        |           1.0000           |       100.0%        |       0.0%        | Disregarded figure lists without chapter keywords.                  |
+| `mid_page_chapter_start`     |        8        |           1.0000           |       100.0%        |       0.0%        | Boundary detection captured mid-page title line.                    |
+| `multilingual_headings`      |        8        |           1.0000           |       100.0%        |       0.0%        | PyMuPDF text extractor extracted CJK characters cleanly.            |
+| `no_bookmarks`               |        8        |           1.0000           |       100.0%        |       0.0%        | Fell back successfully to body text regex matching.                 |
+| `no_structure`               |        8        |         **0.0000**         |      **0.0%**       |    **100.0%**     | Failed to route to `no_structure`; hallucinated chapter boundaries. |
+| `no_toc`                     |        8        |           1.0000           |       100.0%        |       0.0%        | Fell back successfully to body headings.                            |
+| `offset_page_numbers`        |        8        |           0.8974           |      **0.0%**       |    **100.0%**     | Printed page offset confused boundary mapping.                      |
+| `opener_no_page_number`      |        8        |           1.0000           |       100.0%        |       0.0%        | Extracted body heading without footer cue.                          |
+| `part_chapter_section`       |        8        |           1.0000           |       100.0%        |       0.0%        | Correctly identified chapters within three-tier hierarchy.          |
+| `part_divider_page`          |        8        |           1.0000           |       100.0%        |       0.0%        | Divider leaves handled without segment disruption.                  |
+| `per_chapter_numbering`      |        8        |           1.0000           |       100.0%        |       0.0%        | Headings matched independent of page numbering style.               |
+| `restarting_chapter_numbers` |        8        |           1.0000           |       100.0%        |       0.0%        | Resetting chapter numbers handled cleanly.                          |
+| `roman_numeral_front_matter` |        8        |           0.8947           |      **0.0%**       |    **100.0%**     | Roman front matter shifted boundaries by 1 leaf.                    |
+| `running_headers`            |        8        |           1.0000           |       100.0%        |       0.0%        | Running headers not confused for chapter headings.                  |
+| `sunken_chapter_opener`      |        8        |           1.0000           |       100.0%        |       0.0%        | Sunken headings ($y \approx 0.32$) detected.                        |
+| `toc_with_offset`            |        8        |           0.8667           |      **0.0%**       |    **100.0%**     | Printed TOC page numbers caused offset misalignment.                |
+| `two_column`                 |        8        |           1.0000           |       100.0%        |       0.0%        | Heading spanning both columns detected.                             |
+| `unnumbered_chapters`        |        8        |           1.0000           |       100.0%        |       0.0%        | Bookmarks provided named chapter titles.                            |
+| `wrong_bookmarks`            |        8        |         **0.0000**         |      **0.0%**       |    **100.0%**     | **Acute failure:** Pipeline blindly trusted corrupt bookmarks.      |
 
 ---
 
@@ -237,6 +240,7 @@ Ten variants were deterministically sampled (`seed=42`) and rendered to small PN
 ## 8. Verifiable Output Tails
 
 ### A. Frozen Inputs Verification
+
 ```
 $ shasum -a 256 -c docs/chapters/FROZEN.sha256
 docs/chapters/SPEC.md: OK
@@ -256,6 +260,7 @@ Result: All 31 frozen files verified OK.
 ```
 
 ### B. Cross-Process Determinism Proof (Empty Diff across PYTHONHASHSEED=1 vs 2)
+
 ```
 $ .venv/bin/python -c '
 import json
@@ -270,12 +275,14 @@ with open("/tmp/synth_seed2_hashes.txt", "w") as f: f.writelines(lines2)
 ```
 
 ### C. Byte-Identical Subprocess Reproducibility Command
+
 ```
 $ .venv/bin/python -m tools.synth verify --seed 42
 REPRODUCIBILITY VERIFICATION PASSED: All variants generated byte-identical SHA-256 hashes.
 ```
 
 ### D. Full Test Suite Execution
+
 ```
 $ .venv/bin/python -m unittest discover -s tests/eval && .venv/bin/python -m unittest discover -s tests/tools
 Ran 38 tests in 1.018s
@@ -286,6 +293,7 @@ Total: 63 tests passing (0 failures, 0 errors).
 ```
 
 ### E. Corpus Count Summary
+
 ```
 $ CHAPTER_CORPUS_DIR=~/chapter-corpus .venv/bin/python -m eval count --split synth
 ================================================================================
@@ -303,6 +311,7 @@ Phase 3 Gate Status: NOT MET (0/50 reviewed, 0/25 gold)
 ```
 
 ### F. Git Clean Status (No PDF Binaries)
+
 ```
 $ git status --short | grep -i -E 'corpus|\.pdf'
 [Empty output - Zero PDFs in repository]

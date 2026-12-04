@@ -1,6 +1,6 @@
 import type { ChatAttachmentFile } from "../../../app/files/chatAttachments";
-import type { ArtifactItem } from "../../artifacts/services/artifactStore";
-import type { ProjectItem } from "../../projects/components/projectTypes";
+import type { ArtifactItem } from "../../artifacts";
+import type { ProjectItem } from "../../projects";
 import type { SkillItem } from "../../skills";
 import type { SwarmMode } from "./chatTypes";
 
@@ -66,12 +66,7 @@ export interface BuildSlashCommandsOptions {
   hasDraftContent: boolean;
 }
 
-export type ComposerMentionCategory =
-  | "file"
-  | "skill"
-  | "project"
-  | "artifact"
-  | "action";
+export type ComposerMentionCategory = "file" | "skill" | "project" | "artifact" | "action";
 
 export type ComposerMentionAction = "attach_file" | "open_skills";
 
@@ -171,9 +166,7 @@ export function detectComposerTrigger(
 /**
  * Builds the list of available `/` slash commands from composer capabilities.
  */
-export function buildSlashCommands(
-  options: BuildSlashCommandsOptions
-): ComposerSlashCommand[] {
+export function buildSlashCommands(options: BuildSlashCommandsOptions): ComposerSlashCommand[] {
   const commands: ComposerSlashCommand[] = [];
 
   if (options.hasNewChat) {
@@ -381,9 +374,7 @@ export function buildSlashCommands(
     description: "Clear the composer text and pending attachments",
     keywords: ["empty", "discard", "reset"],
     disabled: !options.hasDraftContent,
-    disabledReason: !options.hasDraftContent
-      ? "Composer draft is already empty"
-      : undefined,
+    disabledReason: !options.hasDraftContent ? "Composer draft is already empty" : undefined,
   });
 
   return commands;
@@ -440,10 +431,7 @@ function slugifyContextName(value: string): string {
   return slug || "item";
 }
 
-function capContextContent(
-  content: string,
-  maxChars = MAX_CONTEXT_ATTACHMENT_CHARS
-): string {
+function capContextContent(content: string, maxChars = MAX_CONTEXT_ATTACHMENT_CHARS): string {
   if (content.length <= maxChars) {
     return content;
   }
@@ -471,9 +459,7 @@ function resolveArtifactExtension(artifact: ArtifactItem): string {
  * Formats a project's metadata, tasks, and up to 5 text files into a Markdown
  * attachment capped at 24,000 characters.
  */
-export function buildProjectContextAttachment(
-  project: ProjectItem
-): ChatAttachmentFile {
+export function buildProjectContextAttachment(project: ProjectItem): ChatAttachmentFile {
   const sections: string[] = [`# Project: ${project.name}`];
 
   if (project.description?.trim()) {
@@ -491,9 +477,7 @@ export function buildProjectContextAttachment(
       const desc = task.description?.trim() ? ` — ${task.description.trim()}` : "";
       return `- [${task.status}] ${task.title}${desc}`;
     });
-    sections.push(
-      `## Tasks (${openCount} open / ${tasks.length} total)\n${taskLines.join("\n")}`
-    );
+    sections.push(`## Tasks (${openCount} open / ${tasks.length} total)\n${taskLines.join("\n")}`);
   }
 
   const textFiles = (project.files ?? [])
@@ -501,9 +485,7 @@ export function buildProjectContextAttachment(
     .slice(0, MAX_PROJECT_TEXT_FILES);
 
   if (textFiles.length > 0) {
-    const fileBlocks = textFiles.map(
-      (file) => `### ${file.name}\n\`\`\`\n${file.content}\n\`\`\``
-    );
+    const fileBlocks = textFiles.map((file) => `### ${file.name}\n\`\`\`\n${file.content}\n\`\`\``);
     sections.push(`## Files\n${fileBlocks.join("\n\n")}`);
   }
 
@@ -522,13 +504,8 @@ export function buildProjectContextAttachment(
 /**
  * Formats an artifact into a plain-text attachment capped at 24,000 characters.
  */
-export function buildArtifactContextAttachment(
-  artifact: ArtifactItem
-): ChatAttachmentFile {
-  const headerLines = [
-    `Title: ${artifact.title}`,
-    `Category: ${artifact.category}`,
-  ];
+export function buildArtifactContextAttachment(artifact: ArtifactItem): ChatAttachmentFile {
+  const headerLines = [`Title: ${artifact.title}`, `Category: ${artifact.category}`];
   if (artifact.language?.trim()) {
     headerLines.push(`Language: ${artifact.language.trim()}`);
   }
@@ -585,9 +562,7 @@ function formatProjectSubtitle(project: ProjectItem): string {
  * Aggregates attached files, active skills, projects, saved artifacts, and
  * quick actions into `@` mention candidates.
  */
-export function buildMentionItems(
-  sources: BuildMentionItemsSources
-): ComposerMentionItem[] {
+export function buildMentionItems(sources: BuildMentionItemsSources): ComposerMentionItem[] {
   const items: ComposerMentionItem[] = [];
 
   for (const file of sources.attachments ?? []) {
@@ -703,10 +678,7 @@ export function filterMentionItems(
   rankedContext.sort((a, b) => a.rank - b.rank);
   rankedActions.sort((a, b) => a.rank - b.rank);
 
-  return [
-    ...rankedContext.map((entry) => entry.item),
-    ...rankedActions.map((entry) => entry.item),
-  ];
+  return [...rankedContext.map((entry) => entry.item), ...rankedActions.map((entry) => entry.item)];
 }
 
 /**

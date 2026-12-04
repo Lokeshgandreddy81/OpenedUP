@@ -14,7 +14,7 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/b9aca75403dd_p0.png)
- ![Page 2 Thumbnail](thumbnails/b9aca75403dd_p1.png)
+![Page 2 Thumbnail](thumbnails/b9aca75403dd_p1.png)
 
 ---
 
@@ -33,7 +33,7 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/9d29368d6053_p0.png)
- ![Page 2 Thumbnail](thumbnails/9d29368d6053_p1.png)
+![Page 2 Thumbnail](thumbnails/9d29368d6053_p1.png)
 
 ---
 
@@ -54,7 +54,7 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/5fe19b92ed66_p0.png)
- ![Page 2 Thumbnail](thumbnails/5fe19b92ed66_p1.png)
+![Page 2 Thumbnail](thumbnails/5fe19b92ed66_p1.png)
 
 ---
 
@@ -74,7 +74,7 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/8d018e015aec_p0.png)
- ![Page 2 Thumbnail](thumbnails/8d018e015aec_p1.png)
+![Page 2 Thumbnail](thumbnails/8d018e015aec_p1.png)
 
 ---
 
@@ -95,7 +95,7 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/cf7aea5a7203_p0.png)
- ![Page 2 Thumbnail](thumbnails/cf7aea5a7203_p1.png)
+![Page 2 Thumbnail](thumbnails/cf7aea5a7203_p1.png)
 
 ---
 
@@ -114,7 +114,7 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/d22e1d7d5488_p0.png)
- ![Page 2 Thumbnail](thumbnails/d22e1d7d5488_p1.png)
+![Page 2 Thumbnail](thumbnails/d22e1d7d5488_p1.png)
 
 ---
 
@@ -133,7 +133,7 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/044b5f020364_p0.png)
- ![Page 2 Thumbnail](thumbnails/044b5f020364_p1.png)
+![Page 2 Thumbnail](thumbnails/044b5f020364_p1.png)
 
 ---
 
@@ -153,7 +153,7 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/b3c241ab4933_p0.png)
- ![Page 2 Thumbnail](thumbnails/b3c241ab4933_p1.png)
+![Page 2 Thumbnail](thumbnails/b3c241ab4933_p1.png)
 
 ---
 
@@ -174,7 +174,7 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/4cf283812f95_p0.png)
- ![Page 2 Thumbnail](thumbnails/4cf283812f95_p1.png)
+![Page 2 Thumbnail](thumbnails/4cf283812f95_p1.png)
 
 ---
 
@@ -193,6 +193,6 @@ This document records the visual inspection gallery for 10 deterministically sam
 **Visual Renderings:**
 
 ![Page 1 Thumbnail](thumbnails/196cf60efd7c_p0.png)
- ![Page 2 Thumbnail](thumbnails/196cf60efd7c_p1.png)
+![Page 2 Thumbnail](thumbnails/196cf60efd7c_p1.png)
 
 ---

@@ -8,11 +8,7 @@ interface BrowserSpeechRecognition extends EventTarget {
   interimResults: boolean;
   lang: string;
   onresult:
-    | ((event: {
-        results: ArrayLike<SpeechRecognitionResult>;
-        resultIndex: number;
-      }) => void)
-    | null;
+    ((event: { results: ArrayLike<SpeechRecognitionResult>; resultIndex: number }) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start(): void;

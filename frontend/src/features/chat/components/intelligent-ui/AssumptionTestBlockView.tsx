@@ -14,9 +14,7 @@ export const AssumptionTestBlockView: React.FC<{ block: PresentationAssumptionTe
         <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-600">
           Assumption test
         </span>
-        <span className="text-[11px] text-neutral-600">
-          Suggested timebox: {block.timebox}
-        </span>
+        <span className="text-[11px] text-neutral-600">Suggested timebox: {block.timebox}</span>
       </div>
       <h3 className="break-words font-serif text-[20px] leading-tight text-neutral-950">
         {block.title}
@@ -35,13 +33,8 @@ export const AssumptionTestBlockView: React.FC<{ block: PresentationAssumptionTe
 
     <div className="min-w-0">
       <h4 className="text-[13px] font-semibold text-neutral-900">Proposed experiment</h4>
-      <p className="mt-1 break-words text-[13px] leading-5 text-neutral-700">
-        {block.experiment}
-      </p>
-      <ol
-        className="mt-3 grid min-w-0 gap-1"
-        style={{ listStyleType: "none" }}
-      >
+      <p className="mt-1 break-words text-[13px] leading-5 text-neutral-700">{block.experiment}</p>
+      <ol className="mt-3 grid min-w-0 gap-1" style={{ listStyleType: "none" }}>
         {block.steps.map((step, index) => (
           <li key={step.id} className="min-w-0 py-0.5">
             <h5 className="break-words text-[13px] font-semibold text-neutral-900">
@@ -75,7 +68,9 @@ export const AssumptionTestBlockView: React.FC<{ block: PresentationAssumptionTe
         <h4 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
           Next decision
         </h4>
-        <p className="mt-1 break-words text-[13px] leading-5 text-neutral-700">{block.nextDecision}</p>
+        <p className="mt-1 break-words text-[13px] leading-5 text-neutral-700">
+          {block.nextDecision}
+        </p>
       </div>
     </div>
   </section>

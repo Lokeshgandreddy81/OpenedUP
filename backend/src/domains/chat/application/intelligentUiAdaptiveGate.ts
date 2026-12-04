@@ -40,7 +40,10 @@ export function isIntelligentUiAdaptiveEnabled(input: {
 
   const userId = input.userId?.trim();
   const userAllowlist = parseAllowlist(input.userIds, true);
-  if (input.userIds?.trim() && (!userId || (!userAllowlist.has(userId) && !userAllowlist.has("*")))) {
+  if (
+    input.userIds?.trim() &&
+    (!userId || (!userAllowlist.has(userId) && !userAllowlist.has("*")))
+  ) {
     return false;
   }
 
@@ -50,10 +53,7 @@ export function isIntelligentUiAdaptiveEnabled(input: {
   }
 
   const modelAllowlist = parseAllowlist(input.models);
-  if (
-    input.models?.trim() &&
-    !modelAllowlist.has(`${provider}:${input.modelId}`.toLowerCase())
-  ) {
+  if (input.models?.trim() && !modelAllowlist.has(`${provider}:${input.modelId}`.toLowerCase())) {
     return false;
   }
 

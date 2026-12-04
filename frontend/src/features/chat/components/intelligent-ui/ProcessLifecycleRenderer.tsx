@@ -97,7 +97,10 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
   };
 
   return (
-    <section className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5" aria-label="Process lifecycle">
+    <section
+      className="@container my-5 w-full rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5"
+      aria-label="Process lifecycle"
+    >
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="font-serif text-[17px] font-normal tracking-tight text-neutral-900">
           {title || "Process lifecycle"}
@@ -320,7 +323,9 @@ export const ProcessLifecycleRenderer: React.FC<ProcessLifecycleRendererProps> =
                   >
                     {state.name}
                   </span>
-                  <span className="block text-xs leading-5 text-neutral-500">{state.shortDesc}</span>
+                  <span className="block text-xs leading-5 text-neutral-500">
+                    {state.shortDesc}
+                  </span>
                 </span>
               </button>
               {outgoing.length > 0 && (
