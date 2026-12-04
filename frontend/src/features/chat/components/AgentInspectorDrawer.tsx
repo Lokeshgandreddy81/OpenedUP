@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUp, Check, Circle, LoaderCircle, X } from "lucide-react";
 import type {
   ChatAgentToolEvent,
@@ -120,6 +120,7 @@ export function AgentInspectorDrawer({
   const drawerRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [isMobileModal, setIsMobileModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [childPrompt, setChildPrompt] = useState("");
@@ -287,6 +288,21 @@ export function AgentInspectorDrawer({
   }, [agent.id, agent.startedAt, agent.status]);
 
   const canCancel = agent.status === "running" || agent.status === "queued";
+  const hasChildPrompt = childPrompt.trim().length > 0;
+  const submitChildMessage = () => {
+    if (!onMessageAgent || isSendingFollowUp) return;
+    const trimmed = childPrompt.trim();
+    if (!trimmed) return;
+    onMessageAgent(agent, trimmed);
+    setChildPrompt("");
+  };
+
+  useLayoutEffect(() => {
+    const textarea = composerTextareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 180)}px`;
+  }, [childPrompt]);
   const cancelAgent = async () => {
     if (!onCancelAgent || !canCancel || isCancelling) return;
     setIsCancelling(true);
@@ -644,91 +660,149 @@ export function AgentInspectorDrawer({
       </div>
 
       {canCancel || onMessageAgent ? (
-        <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
-          <div className="mx-auto max-w-3xl space-y-2">
-            {canCancel && onCancelAgent && (
-              <button
-                type="button"
-                disabled={isCancelling}
-                onClick={() => void cancelAgent()}
-                className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+        <footer className="relative z-10 w-full min-w-0 shrink-0 bg-gradient-to-t from-white from-70% via-white/95 to-transparent px-5 pt-3 pb-2 dark:from-white dark:via-white/95 sm:px-7 sm:pb-2.5">
+          <div className="mx-auto max-w-3xl">
+            {followUpError ? (
+              <p
+                role="alert"
+                className="mb-2 rounded-xl border border-red-200/70 bg-red-50/70 px-3.5 py-2 text-xs font-medium text-red-700"
               >
-                {isCancelling ? "Stopping…" : "Stop agent"}
-              </button>
-            )}
+                {followUpError}
+              </p>
+            ) : null}
             {onMessageAgent ? (
-              <>
-                {followUpError ? (
-                  <p role="alert" className="text-xs text-red-700">
-                    {followUpError}
-                  </p>
-                ) : null}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (isSendingFollowUp) return;
-                    const trimmed = childPrompt.trim();
-                    if (!trimmed) return;
-                    onMessageAgent(agent, trimmed);
-                    setChildPrompt("");
-                  }}
-                  className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 shadow-2xs focus-within:border-neutral-400"
-                >
-                  <input
-                    type="text"
-                    value={childPrompt}
-                    onChange={(e) => setChildPrompt(e.target.value)}
-                    placeholder={
-                      isSendingFollowUp
-                        ? `Sending to ${agent.name}…`
-                        : canCancel
-                          ? `Steer ${agent.name} or queue follow-up…`
-                          : `Follow up with ${agent.name}…`
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitChildMessage();
+                }}
+                data-testid="agent-composer-shell"
+                className="relative flex flex-col gap-0 rounded-xl border border-[#e7e7e7] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-150 focus-within:border-[#dcdcdc] sm:min-h-[88px]"
+              >
+                <textarea
+                  ref={composerTextareaRef}
+                  value={childPrompt}
+                  onChange={(e) => setChildPrompt(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      submitChildMessage();
                     }
-                    aria-label={`Message ${agent.name}`}
-                    className="min-w-0 flex-1 bg-transparent text-[13px] text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
-                  />
-                  {isSendingFollowUp ? (
-                    <span role="status" className="shrink-0 text-[11px] text-neutral-500">
-                      Sending…
+                  }}
+                  placeholder={
+                    isSendingFollowUp
+                      ? `Sending to ${agent.name}…`
+                      : canCancel
+                        ? `Steer ${agent.name} or queue follow-up…`
+                        : `Follow up with ${agent.name}…`
+                  }
+                  aria-label={`Message ${agent.name}`}
+                  rows={1}
+                  className="chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[#161616] text-left outline-none placeholder:font-[440] placeholder:text-[#8c8c8c] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto"
+                />
+                <div className="chat-composer-actions mt-auto flex min-h-11 sm:h-11 shrink-0 items-center justify-between select-none px-0.5 sm:px-2 pb-1 sm:pb-0">
+                  <div className="flex min-w-0 items-center gap-1.5 px-2">
+                    <span className="inline-flex max-w-[180px] items-center rounded-full border border-neutral-200/80 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-medium text-neutral-600 truncate">
+                      @{agent.name}
                     </span>
-                  ) : null}
-                  <button
-                    type="submit"
-                    disabled={isSendingFollowUp || !childPrompt.trim()}
-                    aria-label={`Send message to ${agent.name}`}
-                    aria-busy={isSendingFollowUp || undefined}
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-neutral-900 text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 border-0"
-                  >
                     {isSendingFollowUp ? (
-                      <LoaderCircle
-                        size={14}
-                        className="animate-spin motion-reduce:animate-none"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <ArrowUp size={14} strokeWidth={2.25} />
-                    )}
-                  </button>
-                </form>
-              </>
+                      <span role="status" className="shrink-0 text-[11px] text-neutral-500">
+                        Sending…
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {canCancel && onCancelAgent ? (
+                      <button
+                        type="button"
+                        disabled={isCancelling}
+                        onClick={() => void cancelAgent()}
+                        className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+                      >
+                        {isCancelling ? "Stopping…" : "Stop agent"}
+                      </button>
+                    ) : null}
+                    <button
+                      type="submit"
+                      disabled={isSendingFollowUp || !hasChildPrompt}
+                      aria-label={`Send message to ${agent.name}`}
+                      aria-busy={isSendingFollowUp || undefined}
+                      title={
+                        isSendingFollowUp
+                          ? `Sending to ${agent.name}…`
+                          : hasChildPrompt
+                            ? `Send message to ${agent.name}`
+                            : "Type a message to send"
+                      }
+                      className={`group h-11 w-11 rounded-md sm:h-[28px] sm:w-[28px] flex items-center justify-center border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                        hasChildPrompt && !isSendingFollowUp
+                          ? "cursor-pointer"
+                          : "cursor-not-allowed"
+                      }`}
+                    >
+                      <span
+                        className={`flex h-8 w-8 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md transition-all duration-150 ${
+                          hasChildPrompt && !isSendingFollowUp
+                            ? "bg-neutral-900 text-white hover:bg-neutral-800 active:scale-95"
+                            : "bg-[#b4b4b4] text-white opacity-100"
+                        }`}
+                      >
+                        {isSendingFollowUp ? (
+                          <LoaderCircle
+                            size={15}
+                            className="animate-spin motion-reduce:animate-none"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ArrowUp
+                            size={16}
+                            strokeWidth={2.5}
+                            className={`transition-transform duration-150 ${
+                              hasChildPrompt ? "group-hover:-translate-y-0.5" : ""
+                            }`}
+                          />
+                        )}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </form>
             ) : (
-              <textarea
-                aria-label="Subagent composer is locked"
-                disabled
-                value="This agent is working independently…"
-                readOnly
-                rows={1}
-                className="block w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600 disabled:cursor-not-allowed disabled:opacity-100 dark:border-neutral-200 dark:bg-neutral-50 dark:text-neutral-600"
-              />
+              <div
+                data-testid="agent-composer-shell"
+                className="relative flex flex-col gap-0 rounded-xl border border-[#e7e7e7] bg-neutral-50/70 shadow-[0_1px_2px_rgba(0,0,0,0.02)] sm:min-h-[88px]"
+              >
+                <textarea
+                  aria-label="Subagent composer is locked"
+                  disabled
+                  value="This agent is working independently…"
+                  readOnly
+                  rows={1}
+                  className="chat-composer-input w-full resize-none bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] text-[#8c8c8c] outline-none disabled:cursor-not-allowed disabled:opacity-100 min-h-11"
+                />
+                {canCancel && onCancelAgent ? (
+                  <div className="chat-composer-actions mt-auto flex min-h-11 sm:h-11 shrink-0 items-center justify-end select-none px-0.5 sm:px-2 pb-1 sm:pb-0">
+                    <button
+                      type="button"
+                      disabled={isCancelling}
+                      onClick={() => void cancelAgent()}
+                      className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+                    >
+                      {isCancelling ? "Stopping…" : "Stop agent"}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             )}
           </div>
         </footer>
       ) : (
-        <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
-          <p className="mx-auto max-w-3xl text-xs text-neutral-500">
-            This agent&apos;s preview is read-only.
-          </p>
+        <footer className="relative z-10 w-full min-w-0 shrink-0 bg-gradient-to-t from-white from-70% via-white/95 to-transparent px-5 pt-3 pb-2 dark:from-white dark:via-white/95 sm:px-7 sm:pb-2.5">
+          <div className="mx-auto max-w-3xl rounded-xl border border-[#e7e7e7] bg-neutral-50/70 px-4 py-3">
+            <p className="text-[13px] font-[440] leading-[20px] text-[#8c8c8c]">
+              This agent&apos;s preview is read-only.
+            </p>
+          </div>
         </footer>
       )}
     </aside>

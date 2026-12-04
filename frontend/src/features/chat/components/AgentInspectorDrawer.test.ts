@@ -433,4 +433,7 @@ test("follow-up composer shows sending indicator and disables submit while isSen
   assert.match(markup, /Sending to Spec Reviewer…/);
   assert.match(markup, /aria-busy="true"/);
   assert.match(markup, /<button[^>]*type="submit"[^>]*disabled=""/);
+  assert.match(markup, /data-testid="agent-composer-shell"/);
+  assert.match(markup, /<textarea[^>]*chat-composer-input/);
+  assert.match(markup, /chat-composer-actions/);
 });
