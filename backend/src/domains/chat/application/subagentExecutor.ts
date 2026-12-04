@@ -2,13 +2,17 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import {
   PROVIDER_CATALOG,
+  type ChatAgentToolEvent,
   type ChatProgressEvent,
   type ChatSwarmState,
   type ProviderId,
 } from "@charan-interiors/contracts";
 import { createAgentScratchTools } from "./swarmWorkspaceTools.js";
 import { registerActiveSwarm } from "./activeSwarmRegistry.js";
-import { createSubagentUiProjector } from "./subagentUiProjection.js";
+import {
+  createSubagentUiProjector,
+  type SubagentUiPersistenceConfig,
+} from "./subagentUiProjection.js";
 import {
   MANAGE_SCHEDULES_TOOL_DEFINITION,
   SCHEDULE_TOOL_DEFINITION,
@@ -20,6 +24,7 @@ import {
 } from "./subagentScheduleTools.js";
 import {
   CORE_SUBAGENT_TOOLS,
+  INVOKE_SUBAGENT_TOOL_DEFINITION,
   SubagentTypeRegistry,
   cleanupSubagentWorkspace,
   normalizeSubagentModelTier,
@@ -27,9 +32,12 @@ import {
   normalizeSubagentWorkspaceMode,
   prepareSubagentWorkspace,
   resolveSubagentModel,
+  type SkillSubagentSpecInput,
   type SubagentDefinition,
   type SubagentRecord,
 } from "./subagentPrimitives.js";
+import { createDoomLoopGuard, type DoomLoopGuard } from "./doomLoopGuard.js";
+import type { RunPermissionCoordinator } from "./toolPermissionGate.js";
 import {
   createBuiltinSubagentToolkit,
   type BrowserSubagentDriver,
@@ -47,6 +55,7 @@ import {
 import {
   RUN_WORKFLOW_TOOL_DEFINITION,
   createWorkflowToolExecutor,
+  type CreateWorkflowToolExecutorParams,
   type WorkflowRunRecord,
 } from "./subagentWorkflowTool.js";
 
@@ -213,6 +222,9 @@ export interface AnthropicSubagentLoopParams {
   maxIterations?: number;
   repo?: unknown;
   signal?: AbortSignal;
+  workspaceDir?: string | undefined;
+  onToolEvent?: ((event: ChatAgentToolEvent) => void) | undefined;
+  consumeSteeringNotes?: () => string[];
   consumePendingNotifications?: () => string[];
   waitForPendingWakeup?: (signal?: AbortSignal) => Promise<string[] | null>;
   executeCustomTool?: (
@@ -231,6 +243,7 @@ export interface CreateAnthropicCustomToolExecutorParams {
   orgId?: string | null | undefined;
   signal?: AbortSignal | undefined;
   onProgress?: ((event: ChatProgressEvent) => void) | undefined;
+  subagentPersistence?: SubagentUiPersistenceConfig | undefined;
   skillRepo?: unknown;
   baseSubagentTools: readonly unknown[];
   writeTools?: readonly unknown[];
@@ -239,6 +252,10 @@ export interface CreateAnthropicCustomToolExecutorParams {
   sandboxBaseDir?: string | undefined;
   parentWorkspaceDir?: string | undefined;
   maxSubagentDepth?: number | undefined;
+  maxSubagentIterations?: number | undefined;
+  skillAgents?: ReadonlyArray<SkillSubagentSpecInput> | undefined;
+  allowSkillWriteAgents?: boolean | undefined;
+  permissionCoordinator?: RunPermissionCoordinator | undefined;
   webSearchFn?: WebSearchFn | undefined;
   browserDriverFactory?: (() => Promise<BrowserSubagentDriver>) | undefined;
   imageGeneratorFn?: ImageGeneratorFn | undefined;
@@ -249,6 +266,7 @@ export interface CreateAnthropicCustomToolExecutorParams {
   stallCheckIntervalMs?: number | undefined;
   stallThresholdMs?: number | undefined;
   persistDaemonCron?: DaemonSchedulePersister | undefined;
+  runWorkflowLlm?: CreateWorkflowToolExecutorParams["runLlmTask"] | undefined;
   runToolLoop: (params: AnthropicSubagentLoopParams) => Promise<{ finalText: string }>;
   executeSandboxTool: (
     name: string,
@@ -258,11 +276,62 @@ export interface CreateAnthropicCustomToolExecutorParams {
   timeoutMs?: number;
 }
 
-interface ManagedSubagentInstance {
+export interface SteerableSubagentInstance {
+  record: Pick<SubagentRecord, "status" | "updatedAt" | "logs">;
+  pendingMessages: string[];
+  steeringQueue: string[];
+  activeRunPromise: Promise<void> | null;
+}
+
+/**
+ * Steers an active subagent turn via `steeringQueue` or queues a new turn via
+ * `pendingMessages` and launches `runTurn`, returning `"killed"` if already stopped.
+ */
+export function sendMessageToInstance<T extends SteerableSubagentInstance>(params: {
+  instance: T;
+  message: string;
+  runTurn: (inst: T) => void;
+  requireRunningStatusForSteer?: boolean | undefined;
+  detailPrefix?: string | undefined;
+}): "steered" | "queued" | "killed" {
+  const { instance, message, runTurn, requireRunningStatusForSteer, detailPrefix } = params;
+  if (instance.record.status === "killed") {
+    return "killed";
+  }
+  const now = Date.now();
+  instance.record.updatedAt = now;
+  const isSteerableActiveTurn = requireRunningStatusForSteer
+    ? instance.activeRunPromise !== null && instance.record.status === "running"
+    : instance.activeRunPromise !== null;
+
+  if (isSteerableActiveTurn) {
+    instance.steeringQueue.push(message);
+    instance.record.logs.push({
+      timestamp: now,
+      event: "messaged",
+      detail: `Steered active turn (${message.length} chars).`,
+    });
+    return "steered";
+  }
+
+  instance.pendingMessages.push(message);
+  instance.record.logs.push({
+    timestamp: now,
+    event: "messaged",
+    detail: detailPrefix
+      ? `${detailPrefix}; delivered message (${message.length} chars).`
+      : `Received message (${message.length} chars).`,
+  });
+  runTurn(instance);
+  return "queued";
+}
+
+interface ManagedSubagentInstance extends SteerableSubagentInstance {
   record: SubagentRecord;
   definition: SubagentDefinition;
   messages: Array<{ role: "user" | "assistant"; content: unknown }>;
   pendingMessages: string[];
+  steeringQueue: string[];
   controller: AbortController | null;
   activeRunPromise: Promise<void> | null;
   notificationQueue: string[];
@@ -277,6 +346,16 @@ export interface SubagentToolCoordinator {
     name: string,
     input: Record<string, unknown>
   ) => Promise<{ content: string; isError?: boolean }>;
+  getToolDefinitions: () => Array<{
+    readonly name: string;
+    readonly description: string;
+    readonly input_schema: Record<string, unknown>;
+  }>;
+  buildDynamicInvokeDefinition: () => {
+    readonly name: "invoke_subagent";
+    readonly description: string;
+    readonly input_schema: Record<string, unknown>;
+  };
   consumePendingNotifications: () => string[];
   waitForPendingWakeup: (signal?: AbortSignal) => Promise<string[] | null>;
   hasActiveSubagents: () => boolean;
@@ -304,7 +383,18 @@ export function createSubagentToolCoordinator(
 ): SubagentToolCoordinator {
   const timeoutMs = params.timeoutMs ?? 35_000;
   const maxDepth = params.maxSubagentDepth ?? MAX_SUBAGENT_DEPTH;
+  const maxSubagentIterations =
+    typeof params.maxSubagentIterations === "number" &&
+    Number.isFinite(params.maxSubagentIterations) &&
+    params.maxSubagentIterations >= 1
+      ? Math.floor(params.maxSubagentIterations)
+      : 4;
   const typeRegistry = new SubagentTypeRegistry();
+  if (params.skillAgents && params.skillAgents.length > 0) {
+    typeRegistry.registerSkillAgents(params.skillAgents, {
+      allowSkillWriteAgents: params.allowSkillWriteAgents === true,
+    });
+  }
   const instances = new Map<string, ManagedSubagentInstance>();
   const rootNotificationQueue: string[] = [];
   const rootWakeupWaiters = new Set<() => void>();
@@ -337,16 +427,43 @@ export function createSubagentToolCoordinator(
     hasScheduleWork: () => false,
   };
 
-  const hasActiveChildren = (parentAgentId: string | null): boolean =>
-    getDirectChildren(parentAgentId).some((inst) => inst.record.status === "running") ||
-    (parentAgentId === null &&
-      (activeStateChecks.hasSwarmWork() ||
+  const hasActiveDescendant = (agentId: string, visited = new Set<string>()): boolean => {
+    if (visited.has(agentId)) return false;
+    visited.add(agentId);
+    for (const child of getDirectChildren(agentId)) {
+      if (child.record.status === "running") return true;
+      if (
+        child.record.status !== "killed" &&
+        hasActiveDescendant(child.record.conversationId, visited)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const hasActiveChildren = (parentAgentId: string | null): boolean => {
+    if (parentAgentId === null) {
+      return (
+        getDirectChildren(null).some(
+          (inst) =>
+            inst.record.status === "running" ||
+            (inst.record.status !== "killed" &&
+              !inst.suppressParentWakeup &&
+              hasActiveDescendant(inst.record.conversationId))
+        ) ||
+        activeStateChecks.hasSwarmWork() ||
         activeStateChecks.hasWorkflowWork() ||
-        activeStateChecks.hasScheduleWork()));
+        activeStateChecks.hasScheduleWork()
+      );
+    }
+    return hasActiveDescendant(parentAgentId);
+  };
 
   const uiProjector = createSubagentUiProjector({
     swarmId: params.conversationId,
     onProgress: params.onProgress,
+    ...(params.subagentPersistence ? { persistence: params.subagentPersistence } : {}),
   });
 
   const getQueueAndWaiters = (parentAgentId: string | null) => {
@@ -362,11 +479,47 @@ export function createSubagentToolCoordinator(
 
   const onIncomingWakeupSender = { notify: (_senderId: string) => undefined };
 
+  const resolveNotificationTarget = (
+    initialParentAgentId: string | null
+  ): { targetParentId: string | null; blockedBySuppressedAncestor: boolean } => {
+    let cursor = initialParentAgentId;
+    const visited = new Set<string>();
+    while (cursor !== null) {
+      if (visited.has(cursor)) {
+        return { targetParentId: null, blockedBySuppressedAncestor: false };
+      }
+      visited.add(cursor);
+      const parent = instances.get(cursor);
+      if (!parent) {
+        return { targetParentId: null, blockedBySuppressedAncestor: false };
+      }
+      if (
+        (parent.record.status === "running" && parent.activeRunPromise !== null) ||
+        parent.wakeupWaiters.size > 0
+      ) {
+        return { targetParentId: cursor, blockedBySuppressedAncestor: false };
+      }
+      if (parent.suppressParentWakeup) {
+        return { targetParentId: cursor, blockedBySuppressedAncestor: true };
+      }
+      if (!hasActiveChildren(parent.record.conversationId)) {
+        parent.record.subtreeStillRunning = false;
+      }
+      cursor = parent.record.parentAgentId;
+    }
+    return { targetParentId: null, blockedBySuppressedAncestor: false };
+  };
+
   const notifyParent = (parentAgentId: string | null, message: string, senderId?: string): void => {
-    if (parentAgentId === null && senderId) {
+    const { targetParentId, blockedBySuppressedAncestor } =
+      resolveNotificationTarget(parentAgentId);
+    if (blockedBySuppressedAncestor) {
+      return;
+    }
+    if (targetParentId === null && senderId) {
       onIncomingWakeupSender.notify(senderId);
     }
-    const { queue, waiters } = getQueueAndWaiters(parentAgentId);
+    const { queue, waiters } = getQueueAndWaiters(targetParentId);
     queue.push(message);
     for (const wake of waiters) {
       wake();
@@ -411,6 +564,88 @@ export function createSubagentToolCoordinator(
     return drained.length > 0 ? drained : null;
   };
 
+  const buildDynamicInvokeDefinition = () => {
+    const customSummary = typeRegistry.formatAvailableTypesSummary({ includeBuiltins: false });
+    if (!customSummary) {
+      return {
+        ...INVOKE_SUBAGENT_TOOL_DEFINITION,
+        description: INVOKE_SUBAGENT_TOOL_DEFINITION.description as string,
+        input_schema: {
+          ...INVOKE_SUBAGENT_TOOL_DEFINITION.input_schema,
+          properties: {
+            ...INVOKE_SUBAGENT_TOOL_DEFINITION.input_schema.properties,
+            TypeName: {
+              ...INVOKE_SUBAGENT_TOOL_DEFINITION.input_schema.properties.TypeName,
+              description: INVOKE_SUBAGENT_TOOL_DEFINITION.input_schema.properties.TypeName
+                .description as string,
+            },
+          },
+        },
+      };
+    }
+    return {
+      ...INVOKE_SUBAGENT_TOOL_DEFINITION,
+      description: `${INVOKE_SUBAGENT_TOOL_DEFINITION.description}\n\nAvailable custom & skill subagents:\n${customSummary}`,
+      input_schema: {
+        ...INVOKE_SUBAGENT_TOOL_DEFINITION.input_schema,
+        properties: {
+          ...INVOKE_SUBAGENT_TOOL_DEFINITION.input_schema.properties,
+          TypeName: {
+            ...INVOKE_SUBAGENT_TOOL_DEFINITION.input_schema.properties.TypeName,
+            description: `${INVOKE_SUBAGENT_TOOL_DEFINITION.input_schema.properties.TypeName.description}\nAvailable custom & skill types:\n${customSummary}`,
+          },
+        },
+      },
+    };
+  };
+
+  const getToolDefinitions = () =>
+    ORCHESTRATION_SUBAGENT_TOOLS.map((tool) =>
+      tool.name === "invoke_subagent" ? buildDynamicInvokeDefinition() : tool
+    );
+
+  const executeGuardedChildTool = async (
+    doomLoopGuard: DoomLoopGuard,
+    toolName: string,
+    toolInput: Record<string, unknown>,
+    signal: AbortSignal,
+    run: () => Promise<{ content: string; isError?: boolean }>
+  ): Promise<{ content: string; isError?: boolean }> => {
+    const loopCheck = doomLoopGuard.checkBeforeExecute(toolName, toolInput);
+    if (loopCheck.blocked) {
+      return {
+        content: `Error: ${loopCheck.reason ?? `Blocked repetitive call to "${toolName}".`}`,
+        isError: true,
+      };
+    }
+
+    if (params.permissionCoordinator) {
+      const permDecision = await params.permissionCoordinator.evaluateToolCall(
+        toolName,
+        toolInput,
+        { signal }
+      );
+      if (permDecision.decision === "deny") {
+        return {
+          content: `Error: ${permDecision.reason}`,
+          isError: true,
+        };
+      }
+    }
+
+    let result: { content: string; isError?: boolean };
+    try {
+      result = await run();
+    } catch (err) {
+      result = {
+        content: `Error: ${err instanceof Error ? err.message : "Tool execution failed."}`,
+        isError: true,
+      };
+    }
+    doomLoopGuard.recordResult(toolName, toolInput, Boolean(result.isError));
+    return result;
+  };
+
   const buildToolsForSubagent = (
     definition: SubagentDefinition,
     depth: number,
@@ -444,7 +679,9 @@ export function createSubagentToolCoordinator(
       for (const tool of allMcpTools) addTool(tool);
     }
     if (definition.enableSubagentTools && depth < maxDepth) {
-      for (const tool of CORE_SUBAGENT_TOOLS) {
+      for (const coreTool of CORE_SUBAGENT_TOOLS) {
+        const tool =
+          coreTool.name === "invoke_subagent" ? buildDynamicInvokeDefinition() : coreTool;
         if (!seenNames.has(tool.name)) {
           seenNames.add(tool.name);
           allowed.push(tool);
@@ -474,6 +711,7 @@ export function createSubagentToolCoordinator(
 
     inst.controller?.abort("subagent_killed");
     inst.pendingMessages.length = 0;
+    inst.steeringQueue.length = 0;
     if (inst.persistentToolkit) {
       const toolkitToClose = inst.persistentToolkit;
       inst.persistentToolkit = null;
@@ -565,7 +803,7 @@ export function createSubagentToolCoordinator(
         id: inst.record.conversationId,
         name: inst.record.role,
         role: inst.record.typeName,
-        objective: String(inst.pendingMessages[0] ?? inst.record.role),
+        objective: String(inst.pendingMessages[0] ?? inst.steeringQueue[0] ?? inst.record.role),
         status: "running",
         startedAt: inst.record.startedAt,
       });
@@ -606,14 +844,18 @@ export function createSubagentToolCoordinator(
 
     const runPromise = (async () => {
       try {
-        while (inst.pendingMessages.length > 0) {
+        while (inst.pendingMessages.length > 0 || inst.steeringQueue.length > 0) {
           if (combinedSignal.aborted || inst.record.status === "killed" || disposed) break;
-          const nextUserPrompt = inst.pendingMessages.shift()!;
+          const nextUserPrompt =
+            inst.pendingMessages.length > 0
+              ? inst.pendingMessages.shift()!
+              : `[Mid-turn steering from parent]:\n${inst.steeringQueue.splice(0, inst.steeringQueue.length).join("\n\n")}`;
           inst.messages.push({ role: "user", content: nextUserPrompt });
           if (inst.messages.length > MAX_HISTORY_MESSAGES) {
             inst.messages.splice(0, inst.messages.length - MAX_HISTORY_MESSAGES);
           }
 
+          const doomLoopGuard = createDoomLoopGuard();
           const subResult = await params.runToolLoop({
             apiKey: params.apiKey!,
             baseUrl: params.baseUrl || PROVIDER_CATALOG.anthropic.defaultBaseUrl,
@@ -627,9 +869,20 @@ export function createSubagentToolCoordinator(
             userId: params.userId ?? "dev-user",
             orgId: params.orgId ?? null,
             tools,
-            maxIterations: 4,
+            maxIterations: maxSubagentIterations,
             repo: params.skillRepo,
             signal: combinedSignal,
+            workspaceDir: inst.record.workspaceDir,
+            ...(inst.record.parentAgentId === null && !inst.suppressParentWakeup
+              ? {
+                  onToolEvent: (event: ChatAgentToolEvent) =>
+                    uiProjector.recordToolEvent({
+                      ...event,
+                      agentId: inst.record.conversationId,
+                    }),
+                }
+              : {}),
+            consumeSteeringNotes: () => inst.steeringQueue.splice(0, inst.steeringQueue.length),
             consumePendingNotifications: () => drainNotifications(inst.record.conversationId),
             waitForPendingWakeup: (sig) => waitForWakeup(inst.record.conversationId, sig),
             executeCustomTool: async (toolName, toolInput) => {
@@ -660,40 +913,48 @@ export function createSubagentToolCoordinator(
                   isError: true,
                 };
               }
-              const builtinResult = await builtinToolkit.execute(
+              return executeGuardedChildTool(
+                doomLoopGuard,
                 toolName,
                 toolInput,
-                combinedSignal
+                combinedSignal,
+                async () => {
+                  const builtinResult = await builtinToolkit.execute(
+                    toolName,
+                    toolInput,
+                    combinedSignal
+                  );
+                  if (builtinResult !== null) {
+                    return builtinResult;
+                  }
+                  const mcpBinding = mcpByName.get(toolName);
+                  if (mcpBinding) {
+                    return mcpBinding.execute(toolInput, combinedSignal);
+                  }
+                  const scratchTool = scratchByName.get(
+                    toolName as "write_scratch" | "read_scratch" | "list_scratch"
+                  );
+                  if (scratchTool) {
+                    const output = await scratchTool.execute(toolInput, {
+                      signal: combinedSignal,
+                      runId: activityId,
+                      slotIndex: 0,
+                    });
+                    return {
+                      content: JSON.stringify(output),
+                      ...(output.status === "failed" ||
+                      output.status === "rejected" ||
+                      output.status === "aborted"
+                        ? { isError: true }
+                        : {}),
+                    };
+                  }
+                  return params.executeSandboxTool(toolName, toolInput, {
+                    workspaceDir: inst.record.workspaceDir,
+                    conversationId: inst.record.conversationId,
+                  });
+                }
               );
-              if (builtinResult !== null) {
-                return builtinResult;
-              }
-              const mcpBinding = mcpByName.get(toolName);
-              if (mcpBinding) {
-                return mcpBinding.execute(toolInput, combinedSignal);
-              }
-              const scratchTool = scratchByName.get(
-                toolName as "write_scratch" | "read_scratch" | "list_scratch"
-              );
-              if (scratchTool) {
-                const output = await scratchTool.execute(toolInput, {
-                  signal: combinedSignal,
-                  runId: activityId,
-                  slotIndex: 0,
-                });
-                return {
-                  content: JSON.stringify(output),
-                  ...(output.status === "failed" ||
-                  output.status === "rejected" ||
-                  output.status === "aborted"
-                    ? { isError: true }
-                    : {}),
-                };
-              }
-              return params.executeSandboxTool(toolName, toolInput, {
-                workspaceDir: inst.record.workspaceDir,
-                conversationId: inst.record.conversationId,
-              });
             },
           });
 
@@ -703,6 +964,12 @@ export function createSubagentToolCoordinator(
         }
 
         if (inst.record.status === "killed") return;
+        const subtreeStillRunning = hasActiveChildren(inst.record.conversationId);
+        if (subtreeStillRunning) {
+          inst.record.subtreeStillRunning = true;
+        } else if (inst.record.subtreeStillRunning) {
+          inst.record.subtreeStillRunning = false;
+        }
         inst.record.status = "completed";
         inst.record.finishedAt = Date.now();
         inst.record.updatedAt = inst.record.finishedAt;
@@ -747,9 +1014,13 @@ export function createSubagentToolCoordinator(
           const browserFactsSuffix = browserFacts
             ? `\n\n[BROWSER_HOST_FACTS] ${JSON.stringify(browserFacts)}`
             : "";
+          const subtreeStatusTag = subtreeStillRunning ? " | subtreeStillRunning=true" : "";
+          const subtreeSuffix = subtreeStillRunning
+            ? `\n\n[Background work still running: nested subagents or jobs for ${inst.record.conversationId} are still active; wait for completion notifications before treating this subtree as idle.]`
+            : "";
           notifyParent(
             inst.record.parentAgentId,
-            `[Subagent Message from ${inst.record.conversationId} (${inst.record.role} | status=completed)]:\n${inst.record.summary || "Task completed."}${browserFactsSuffix}`,
+            `[Subagent Message from ${inst.record.conversationId} (${inst.record.role} | status=completed${subtreeStatusTag})]:\n${inst.record.summary || "Task completed."}${browserFactsSuffix}${subtreeSuffix}`,
             inst.record.conversationId
           );
         }
@@ -763,6 +1034,12 @@ export function createSubagentToolCoordinator(
             : err instanceof Error
               ? err.message
               : "unknown error";
+        const subtreeStillRunning = hasActiveChildren(inst.record.conversationId);
+        if (subtreeStillRunning) {
+          inst.record.subtreeStillRunning = true;
+        } else if (inst.record.subtreeStillRunning) {
+          inst.record.subtreeStillRunning = false;
+        }
         inst.record.status = "failed";
         inst.record.error = message;
         inst.record.finishedAt = Date.now();
@@ -795,9 +1072,13 @@ export function createSubagentToolCoordinator(
         }
 
         if (!inst.suppressParentWakeup) {
+          const subtreeStatusTag = subtreeStillRunning ? " | subtreeStillRunning=true" : "";
+          const subtreeSuffix = subtreeStillRunning
+            ? `\n\n[Background work still running: nested subagents or jobs for ${inst.record.conversationId} are still active; wait for completion notifications before treating this subtree as idle.]`
+            : "";
           notifyParent(
             inst.record.parentAgentId,
-            `[Subagent Message from ${inst.record.conversationId} (${inst.record.role} | status=failed)]:\nError: ${message}`,
+            `[Subagent Message from ${inst.record.conversationId} (${inst.record.role} | status=failed${subtreeStatusTag})]:\nError: ${message}${subtreeSuffix}`,
             inst.record.conversationId
           );
         }
@@ -810,6 +1091,13 @@ export function createSubagentToolCoordinator(
         parentSignal?.removeEventListener("abort", onParentAbort);
         inst.controller = null;
         inst.activeRunPromise = null;
+        if (
+          !disposed &&
+          inst.record.status !== "killed" &&
+          (inst.pendingMessages.length > 0 || inst.steeringQueue.length > 0)
+        ) {
+          runInstanceTurn(inst);
+        }
       }
     })();
 
@@ -871,6 +1159,7 @@ export function createSubagentToolCoordinator(
     }));
 
     try {
+      const doomLoopGuard = createDoomLoopGuard();
       const subResult = await params.runToolLoop({
         apiKey: params.apiKey,
         baseUrl: params.baseUrl || PROVIDER_CATALOG.anthropic.defaultBaseUrl,
@@ -881,38 +1170,40 @@ export function createSubagentToolCoordinator(
         userId: params.userId ?? "dev-user",
         orgId: params.orgId ?? null,
         tools: [...params.baseSubagentTools, ...scratchToolDefinitions],
-        maxIterations: 4,
+        maxIterations: maxSubagentIterations,
         repo: params.skillRepo,
         signal: subagentSignal,
-        executeCustomTool: async (toolName, toolInput) => {
-          const scratchTool = scratchByName.get(
-            toolName as "write_scratch" | "read_scratch" | "list_scratch"
-          );
-          if (scratchTool) {
-            const output = await scratchTool.execute(toolInput, {
-              signal: subagentSignal,
-              runId: activityId,
-              slotIndex: legacySubagentCounter - 1,
-            });
-            if (
-              scratchTool.name === "write_scratch" &&
-              output.status === "ok" &&
-              typeof output.path === "string" &&
-              !writtenScratchFiles.includes(output.path)
-            ) {
-              writtenScratchFiles.push(output.path);
+        workspaceDir: parentWorkspaceDir,
+        executeCustomTool: async (toolName, toolInput) =>
+          executeGuardedChildTool(doomLoopGuard, toolName, toolInput, subagentSignal, async () => {
+            const scratchTool = scratchByName.get(
+              toolName as "write_scratch" | "read_scratch" | "list_scratch"
+            );
+            if (scratchTool) {
+              const output = await scratchTool.execute(toolInput, {
+                signal: subagentSignal,
+                runId: activityId,
+                slotIndex: legacySubagentCounter - 1,
+              });
+              if (
+                scratchTool.name === "write_scratch" &&
+                output.status === "ok" &&
+                typeof output.path === "string" &&
+                !writtenScratchFiles.includes(output.path)
+              ) {
+                writtenScratchFiles.push(output.path);
+              }
+              return {
+                content: JSON.stringify(output),
+                ...(output.status === "failed" ||
+                output.status === "rejected" ||
+                output.status === "aborted"
+                  ? { isError: true }
+                  : {}),
+              };
             }
-            return {
-              content: JSON.stringify(output),
-              ...(output.status === "failed" ||
-              output.status === "rejected" ||
-              output.status === "aborted"
-                ? { isError: true }
-                : {}),
-            };
-          }
-          return params.executeSandboxTool(toolName, toolInput);
-        },
+            return params.executeSandboxTool(toolName, toolInput);
+          }),
       });
       params.onProgress?.({
         type: "activity",
@@ -1020,6 +1311,21 @@ export function createSubagentToolCoordinator(
         };
       }
 
+      if (params.permissionCoordinator) {
+        const checkSignal = parentInstance?.controller?.signal ?? params.signal;
+        const permDecision = await params.permissionCoordinator.evaluateToolCall(
+          "invoke_subagent",
+          { TypeName: definition.name, Role: role },
+          checkSignal ? { signal: checkSignal } : undefined
+        );
+        if (permDecision.decision === "deny") {
+          return {
+            content: `Error: ${permDecision.reason}`,
+            isError: true,
+          };
+        }
+      }
+
       const modelTier =
         input["Model"] === undefined
           ? (definition.defaultModelTier ?? "inherit")
@@ -1081,6 +1387,7 @@ export function createSubagentToolCoordinator(
         definition,
         messages: [],
         pendingMessages: [prompt],
+        steeringQueue: [],
         controller: null,
         activeRunPromise: null,
         notificationQueue: [],
@@ -1135,23 +1442,117 @@ export function createSubagentToolCoordinator(
         };
       }
 
-      target.pendingMessages.push(message);
-      target.record.updatedAt = Date.now();
-      target.record.logs.push({
-        timestamp: target.record.updatedAt,
-        event: "messaged",
-        detail: `Received message (${message.length} chars).`,
+      const hasTypeInput =
+        typeof input["TypeName"] === "string" && input["TypeName"].trim().length > 0;
+      const hasModelInput = typeof input["Model"] === "string" && input["Model"].trim().length > 0;
+
+      let nextDefinition: SubagentDefinition | undefined;
+      if (hasTypeInput) {
+        const normalizedType = normalizeSubagentTypeName(input["TypeName"]);
+        nextDefinition = normalizedType ? typeRegistry.get(normalizedType) : undefined;
+        if (!nextDefinition) {
+          const available = typeRegistry
+            .list()
+            .map((d) => d.name)
+            .join(", ");
+          return {
+            content: `Error: Unknown subagent TypeName '${String(input["TypeName"] ?? "")}'. Available types: ${available}.`,
+            isError: true,
+          };
+        }
+      }
+
+      const wasRunning = target.activeRunPromise !== null && target.record.status === "running";
+      const requestedTypeSwitch =
+        nextDefinition !== undefined && nextDefinition.name !== target.definition.name;
+      const requestedModelTier = hasModelInput
+        ? normalizeSubagentModelTier(input["Model"])
+        : undefined;
+      const requestedModelSwitch =
+        requestedModelTier !== undefined && requestedModelTier !== target.record.modelTier;
+
+      if (wasRunning && (requestedTypeSwitch || requestedModelSwitch)) {
+        return {
+          content: `Error: Cannot switch TypeName or Model while subagent '${recipientId}' is running. Wait until it finishes, or omit TypeName/Model to steer the active turn.`,
+          isError: true,
+        };
+      }
+
+      if (!wasRunning && requestedTypeSwitch && nextDefinition) {
+        if (params.permissionCoordinator) {
+          const callerInst = callerParentAgentId ? instances.get(callerParentAgentId) : undefined;
+          const checkSignal = callerInst?.controller?.signal ?? params.signal;
+          const permDecision = await params.permissionCoordinator.evaluateToolCall(
+            "invoke_subagent",
+            { TypeName: nextDefinition.name, Role: target.record.role },
+            checkSignal ? { signal: checkSignal } : undefined
+          );
+          if (permDecision.decision === "deny") {
+            return {
+              content: `Error: ${permDecision.reason}`,
+              isError: true,
+            };
+          }
+        }
+        if (target.persistentToolkit) {
+          const toolkitToClose = target.persistentToolkit;
+          target.persistentToolkit = null;
+          await toolkitToClose.dispose().catch(() => undefined);
+        }
+        if ((target.record.status as string) === "killed" || disposed) {
+          return {
+            content: `Error: Subagent '${recipientId}' is no longer active.`,
+            isError: true,
+          };
+        }
+        target.definition = nextDefinition;
+        target.record.typeName = nextDefinition.name;
+      }
+
+      if (!wasRunning && (requestedTypeSwitch || requestedModelSwitch)) {
+        const parentInst = target.record.parentAgentId
+          ? instances.get(target.record.parentAgentId)
+          : undefined;
+        const nextTier =
+          requestedModelTier ??
+          (requestedTypeSwitch
+            ? (target.definition.defaultModelTier ?? "inherit")
+            : target.record.modelTier);
+        const nextResolvedModel = resolveSubagentModel({
+          tier: nextTier,
+          parentUpstreamModelId: parentInst?.record.resolvedModel ?? params.upstreamModelId,
+          ...(params.providerId ? { provider: params.providerId } : {}),
+        });
+        target.record.modelTier = nextTier;
+        target.record.resolvedModel = nextResolvedModel;
+      }
+
+      const deliveryStatus = sendMessageToInstance({
+        instance: target,
+        message,
+        runTurn: runInstanceTurn,
+        requireRunningStatusForSteer: true,
+        ...(requestedTypeSwitch || requestedModelSwitch
+          ? {
+              detailPrefix: `Switched to type=${target.record.typeName}, model=${target.record.modelTier}`,
+            }
+          : {}),
       });
-      const wasRunning = target.activeRunPromise !== null;
-      if (!wasRunning) {
-        runInstanceTurn(target);
+      if (deliveryStatus === "killed") {
+        return {
+          content: `Error: Subagent '${recipientId}' has been killed and cannot receive messages.`,
+          isError: true,
+        };
       }
 
       return {
         content: JSON.stringify({
           conversationId: recipientId,
           delivered: true,
-          status: wasRunning ? "queued" : "running",
+          status: deliveryStatus === "steered" ? "steered" : "running",
+          typeName: target.record.typeName,
+          modelTier: target.record.modelTier,
+          resolvedModel: target.record.resolvedModel,
         }),
       };
     }
@@ -1171,6 +1572,7 @@ export function createSubagentToolCoordinator(
           updatedAt: inst.record.updatedAt,
           ...(inst.record.summary ? { summary: inst.record.summary } : {}),
           ...(inst.record.error ? { error: inst.record.error } : {}),
+          ...(inst.record.subtreeStillRunning ? { subtreeStillRunning: true } : {}),
         }));
         return { content: JSON.stringify({ subagents: direct }) };
       }
@@ -1459,6 +1861,7 @@ export function createSubagentToolCoordinator(
         ...(params.writeTools ?? []),
         ...swarmToolsForWorker,
       ];
+      const doomLoopGuard = createDoomLoopGuard();
       const res = await params.runToolLoop({
         apiKey: params.apiKey,
         baseUrl: params.baseUrl || PROVIDER_CATALOG.anthropic.defaultBaseUrl,
@@ -1469,9 +1872,15 @@ export function createSubagentToolCoordinator(
         userId: params.userId ?? "dev-user",
         orgId: params.orgId ?? null,
         tools: workerTools,
-        maxIterations: 4,
+        maxIterations: maxSubagentIterations,
         repo: params.skillRepo,
         signal,
+        workspaceDir: member.workspaceDir,
+        onToolEvent: (event) =>
+          uiProjector.recordToolEvent({
+            ...event,
+            agentId: member.conversationId,
+          }),
         executeCustomTool: async (toolName, toolInput) => {
           if (
             toolName === "swarm" ||
@@ -1480,10 +1889,12 @@ export function createSubagentToolCoordinator(
           ) {
             return executeWorkerTool(toolName, toolInput);
           }
-          return params.executeSandboxTool(toolName, toolInput, {
-            workspaceDir: member.workspaceDir,
-            conversationId: member.conversationId,
-          });
+          return executeGuardedChildTool(doomLoopGuard, toolName, toolInput, signal, () =>
+            params.executeSandboxTool(toolName, toolInput, {
+              workspaceDir: member.workspaceDir,
+              conversationId: member.conversationId,
+            })
+          );
         },
       });
       return res.finalText;
@@ -1503,6 +1914,7 @@ export function createSubagentToolCoordinator(
     signal: params.signal,
     onProgress: params.onProgress,
     onWakeupNotification: (notification) => notifyParent(null, notification, "workflow"),
+    ...(params.runWorkflowLlm ? { runLlmTask: params.runWorkflowLlm } : {}),
     runAgentTask: async ({ prompt, role, typeName, model, workspace, signal }) => {
       const invokeResult = await executeScopedTool(
         "invoke_subagent",
@@ -1622,6 +2034,16 @@ export function createSubagentToolCoordinator(
           );
           return "cancelled";
         },
+        messageAgent: (agentId, message) => {
+          const inst = instances.get(agentId);
+          if (!inst) return "not_found";
+          if (disposed || inst.record.status === "killed") return "killed";
+          return sendMessageToInstance({
+            instance: inst,
+            message,
+            runTurn: runInstanceTurn,
+          });
+        },
       })
     : undefined;
 
@@ -1631,6 +2053,8 @@ export function createSubagentToolCoordinator(
 
   return {
     executeTool: (name, input) => executeScopedTool(name, input, null),
+    getToolDefinitions,
+    buildDynamicInvokeDefinition,
     consumePendingNotifications: () => drainNotifications(null),
     waitForPendingWakeup: (signal) => waitForWakeup(null, signal),
     hasActiveSubagents: () => hasActiveChildren(null),

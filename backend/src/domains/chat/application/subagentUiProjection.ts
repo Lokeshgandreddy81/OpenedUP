@@ -1,15 +1,33 @@
 import { randomUUID } from "node:crypto";
 import type {
   ChatAgentMessage,
+  ChatAgentToolEvent,
   ChatProgressEvent,
   ChatSubagentNode,
   ChatSubagentStatus,
   ChatSwarmPhase,
   ChatSwarmState,
 } from "@charan-interiors/contracts";
+import { SubagentRunRepository } from "../repositories/subagentRunRepository.js";
 
 const MAX_UI_AGENTS = 8;
 const MAX_UI_MESSAGES = 32;
+const MAX_UI_TOOL_EVENTS = 64;
+const TERMINAL_SUBAGENT_STATUSES = new Set<ChatSubagentStatus>([
+  "completed",
+  "failed",
+  "cancelled",
+  "timed_out",
+  "aborted",
+  "closed",
+  "released",
+]);
+
+export interface SubagentUiPersistenceConfig {
+  repository?: SubagentRunRepository | undefined;
+  userId: string;
+  conversationId: string;
+}
 
 export interface SubagentUiProjector {
   ensureStarted: (goal?: string) => void;
@@ -34,6 +52,7 @@ export interface SubagentUiProjector {
     kind?: ChatAgentMessage["kind"];
     status?: ChatAgentMessage["status"];
   }) => void;
+  recordToolEvent: (event: ChatAgentToolEvent) => void;
   finalize: (outcome?: "completed" | "failed" | "cancelled") => ChatSwarmState | undefined;
   getSnapshot: () => ChatSwarmState | undefined;
 }
@@ -42,10 +61,13 @@ export function createSubagentUiProjector(params: {
   swarmId?: string;
   defaultGoal?: string;
   onProgress?: ((event: ChatProgressEvent) => void) | undefined;
+  persistence?: SubagentUiPersistenceConfig | undefined;
 }): SubagentUiProjector {
   const swarmId = params.swarmId ?? `orch-${randomUUID().slice(0, 8)}`;
   let started = false;
   let finalized = false;
+  let persistenceRepo = params.persistence?.repository;
+  let persistenceChain: Promise<void> = Promise.resolve();
   const state: ChatSwarmState = {
     swarmId,
     goal: (params.defaultGoal || "Orchestrating delegated subagents").slice(0, 160),
@@ -54,6 +76,55 @@ export function createSubagentUiProjector(params: {
     agents: [],
     messages: [],
     toolEvents: [],
+  };
+
+  // Serialize best-effort DB writes so child appends observe their parent upsertRun row.
+  const enqueuePersistence = (
+    task: (repo: SubagentRunRepository, persistence: SubagentUiPersistenceConfig) => Promise<void>
+  ): void => {
+    const persistence = params.persistence;
+    if (!persistence) return;
+    persistenceChain = persistenceChain
+      .then(async () => {
+        persistenceRepo ??= new SubagentRunRepository();
+        await task(persistenceRepo, persistence);
+      })
+      .catch(() => undefined);
+  };
+
+  const resolveAgentByIdentifier = (identifier: string): ChatSubagentNode | undefined =>
+    state.agents.find((agent) => agent.id === identifier) ??
+    state.agents.find((agent) => agent.name === identifier);
+
+  const persistAgentNode = (node: ChatSubagentNode): void => {
+    const now = Date.now();
+    const isTerminal = TERMINAL_SUBAGENT_STATUSES.has(node.status);
+    const finishedAt = isTerminal
+      ? node.startedAt !== undefined && node.durationMs !== undefined
+        ? node.startedAt + node.durationMs
+        : now
+      : null;
+
+    enqueuePersistence(async (repo, persistence) => {
+      await repo.upsertRun(persistence.userId, {
+        id: node.id,
+        conversationId: persistence.conversationId,
+        parentRunId: state.swarmId,
+        role: node.name,
+        typeName: node.role,
+        objective: node.objective,
+        status: node.status,
+        ...(node.startedAt !== undefined ? { startedAt: node.startedAt } : {}),
+        updatedAt: now,
+        finishedAt,
+        ...(node.summary !== undefined
+          ? { summary: node.summary }
+          : node.status === "running"
+            ? { summary: null }
+            : {}),
+        ...(node.status === "failed" && node.summary !== undefined ? { error: node.summary } : {}),
+      });
+    });
   };
 
   const ensureStarted = (goal?: string) => {
@@ -128,11 +199,13 @@ export function createSubagentUiProjector(params: {
       setPhase("deliberating");
     }
 
+    const savedAgent = state.agents[existingIndex >= 0 ? existingIndex : state.agents.length - 1]!;
     params.onProgress?.({
       type: "swarm_agent_update",
       swarmId: state.swarmId,
-      agent: state.agents[existingIndex >= 0 ? existingIndex : state.agents.length - 1]!,
+      agent: savedAgent,
     });
+    persistAgentNode(savedAgent);
   };
 
   const appendMessage: SubagentUiProjector["appendMessage"] = (input) => {
@@ -155,6 +228,62 @@ export function createSubagentUiProjector(params: {
       swarmId: state.swarmId,
       message,
     });
+
+    const fromAgent = resolveAgentByIdentifier(message.from);
+    const toAgent = resolveAgentByIdentifier(message.to);
+    const createdAt = Date.now();
+    if (fromAgent) {
+      enqueuePersistence((repo, persistence) =>
+        repo.appendTranscriptMessage(persistence.userId, fromAgent.id, {
+          role: "assistant",
+          content: message.content,
+          createdAt,
+        })
+      );
+    }
+    if (toAgent && toAgent.id !== fromAgent?.id) {
+      enqueuePersistence((repo, persistence) =>
+        repo.appendTranscriptMessage(persistence.userId, toAgent.id, {
+          role: "user",
+          content: message.content,
+          createdAt,
+        })
+      );
+    }
+  };
+
+  const recordToolEvent: SubagentUiProjector["recordToolEvent"] = (event) => {
+    if (!started) ensureStarted();
+    const toolEvent: ChatAgentToolEvent = {
+      id: event.id.slice(0, 120),
+      agentId: event.agentId.slice(0, 96),
+      toolName: event.toolName.slice(0, 80),
+      status: event.status,
+      summary: event.summary.slice(0, 240),
+      ...(typeof event.durationMs === "number" && Number.isFinite(event.durationMs)
+        ? { durationMs: event.durationMs }
+        : {}),
+    };
+    const existingIndex = state.toolEvents.findIndex((item) => item.id === toolEvent.id);
+    if (existingIndex >= 0) {
+      state.toolEvents[existingIndex] = toolEvent;
+    } else {
+      if (state.toolEvents.length >= MAX_UI_TOOL_EVENTS) {
+        state.toolEvents.shift();
+      }
+      state.toolEvents.push(toolEvent);
+    }
+    params.onProgress?.({
+      type: "swarm_tool_update",
+      swarmId: state.swarmId,
+      toolEvent,
+    });
+
+    const matchedAgent = resolveAgentByIdentifier(toolEvent.agentId);
+    const targetRunId = matchedAgent?.id ?? toolEvent.agentId;
+    enqueuePersistence((repo, persistence) =>
+      repo.appendToolEvent(persistence.userId, targetRunId, toolEvent)
+    );
   };
 
   const finalize = (
@@ -171,6 +300,7 @@ export function createSubagentUiProjector(params: {
             swarmId: state.swarmId,
             agent: { ...agent },
           });
+          persistAgentNode(agent);
         }
       }
       setPhase(outcome);
@@ -179,7 +309,7 @@ export function createSubagentUiProjector(params: {
       ...state,
       agents: state.agents.map((a) => ({ ...a })),
       messages: state.messages.map((m) => ({ ...m })),
-      toolEvents: [...state.toolEvents],
+      toolEvents: state.toolEvents.map((e) => ({ ...e })),
     };
   };
 
@@ -189,6 +319,7 @@ export function createSubagentUiProjector(params: {
     setPhase,
     upsertAgent,
     appendMessage,
+    recordToolEvent,
     finalize,
     getSnapshot: () =>
       started
@@ -196,7 +327,7 @@ export function createSubagentUiProjector(params: {
             ...state,
             agents: state.agents.map((a) => ({ ...a })),
             messages: state.messages.map((m) => ({ ...m })),
-            toolEvents: [...state.toolEvents],
+            toolEvents: state.toolEvents.map((e) => ({ ...e })),
           }
         : undefined,
   };

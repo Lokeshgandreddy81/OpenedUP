@@ -6,11 +6,103 @@ import {
   resolveProviderCredentials,
   type LlmGenerateParams,
 } from "./llm.service.js";
-import type {
-  SwarmToolTurnAdapter,
-  SwarmToolTurnMessage,
-  SwarmToolTurnResult,
+import {
+  abortedToolTurnResult,
+  consumeSseFrames,
+  executeStreamingToolRequest,
+  isPlainRecord,
+  normalizeSwarmUsage,
+  parseSseJsonPayload,
+  parseSwarmToolArguments,
+  swarmUsageEquals,
+  type SwarmToolCall,
+  type SwarmToolTurnAdapter,
+  type SwarmToolTurnMessage,
+  type SwarmToolTurnParams,
+  type SwarmToolTurnResult,
+  type SwarmToolTurnUsage,
 } from "../application/swarmToolTurnAdapter.js";
+
+type GeminiJsonResponse = {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        text?: unknown;
+        functionCall?: { name?: unknown; args?: unknown; id?: unknown };
+      }>;
+    };
+    finishReason?: unknown;
+  }>;
+  usageMetadata?: {
+    promptTokenCount?: unknown;
+    candidatesTokenCount?: unknown;
+    totalTokenCount?: unknown;
+    cachedContentTokenCount?: unknown;
+  };
+};
+
+function parseGeminiArgs(args: unknown): {
+  input: Record<string, unknown>;
+  inputError?: "invalid_arguments";
+} {
+  if (args === undefined) {
+    return { input: {} };
+  }
+  if (typeof args === "string") {
+    return parseSwarmToolArguments(args);
+  }
+  if (isPlainRecord(args)) {
+    return { input: args };
+  }
+  return { input: {}, inputError: "invalid_arguments" };
+}
+
+function parseGeminiJsonResponse(
+  data: GeminiJsonResponse,
+  messageCount: number,
+  strictArgs: boolean
+): SwarmToolTurnResult {
+  const parts = data.candidates?.[0]?.content?.parts ?? [];
+  const toolCalls: SwarmToolCall[] = parts.flatMap((part, index) => {
+    const call = part.functionCall;
+    if (!call || typeof call.name !== "string") return [];
+    const id =
+      typeof call.id === "string" && call.id.length > 0
+        ? call.id
+        : `gemini_synth_${messageCount}_${index}`;
+    if (!strictArgs) {
+      return [
+        {
+          id,
+          name: call.name,
+          input: isPlainRecord(call.args) ? call.args : {},
+        },
+      ];
+    }
+    const parsedArgs = parseGeminiArgs(call.args);
+    return [
+      {
+        id,
+        name: call.name,
+        input: parsedArgs.input,
+        ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
+      },
+    ];
+  });
+  const usage = normalizeSwarmUsage(
+    data.usageMetadata?.promptTokenCount,
+    data.usageMetadata?.candidatesTokenCount,
+    data.usageMetadata?.totalTokenCount,
+    data.usageMetadata?.cachedContentTokenCount
+  );
+  const finish = data.candidates?.[0]?.finishReason;
+  return {
+    text: parts.flatMap((part) => (typeof part.text === "string" ? [part.text] : [])).join("\n"),
+    toolCalls,
+    stopReason: toolCalls.length ? "tool_use" : finish === "MAX_TOKENS" ? "max_tokens" : "end_turn",
+    usage,
+  };
+}
 
 export function createGeminiSwarmToolTurnAdapter(
   llmParams: Pick<
@@ -42,104 +134,190 @@ export function createGeminiSwarmToolTurnAdapter(
   );
   if (credentials.provider !== "google") return null;
 
+  const buildRequest = (params: SwarmToolTurnParams, stream: boolean) => {
+    const body: Record<string, unknown> = {
+      systemInstruction: { parts: [{ text: params.systemPrompt }] },
+      contents: toGeminiContents(params.messages),
+      generationConfig: {
+        maxOutputTokens: Math.min(model.maxOutputTokens ?? 8192, params.maxOutputTokens ?? 8192),
+      },
+      ...(params.tools.length
+        ? {
+            tools: [
+              {
+                functionDeclarations: params.tools.map((tool) => ({
+                  name: tool.name,
+                  description: tool.description,
+                  parameters: sanitizeGeminiSchema(tool.inputSchema),
+                })),
+              },
+            ],
+            toolConfig: { functionCallingConfig: { mode: "AUTO" } },
+          }
+        : {}),
+    };
+    const base = `${credentials.baseUrl.replace(/\/+$/, "")}/models/${encodeURIComponent(credentials.upstreamModelId)}`;
+    return {
+      url: stream ? `${base}:streamGenerateContent?alt=sse` : `${base}:generateContent`,
+      init: {
+        method: "POST",
+        signal: params.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": credentials.apiKey.replace(/[^\x21-\x7E]/g, ""),
+        },
+        body: JSON.stringify(body),
+      } satisfies RequestInit,
+    };
+  };
+
+  const assertOkResponse = async (response: Response) => {
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => "");
+      throw new Error(
+        `Provider API error (${response.status}): ${redactSecretsString(errorBody || response.statusText)}`
+      );
+    }
+  };
+
   return {
     providerId: "google",
     modelUsed: credentials.upstreamModelId,
     async runToolTurn(params): Promise<SwarmToolTurnResult> {
-      if (params.signal.aborted)
-        return { text: "", toolCalls: [], stopReason: "aborted", usage: null };
-      const body: Record<string, unknown> = {
-        systemInstruction: { parts: [{ text: params.systemPrompt }] },
-        contents: toGeminiContents(params.messages),
-        generationConfig: {
-          maxOutputTokens: Math.min(model.maxOutputTokens ?? 8192, params.maxOutputTokens ?? 8192),
-        },
-        ...(params.tools.length
-          ? {
-              tools: [
-                {
-                  functionDeclarations: params.tools.map((tool) => ({
-                    name: tool.name,
-                    description: tool.description,
-                    parameters: sanitizeGeminiSchema(tool.inputSchema),
-                  })),
-                },
-              ],
-              toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-            }
-          : {}),
-      };
-      const response = await fetchProvider(
-        `${credentials.baseUrl.replace(/\/+$/, "")}/models/${encodeURIComponent(credentials.upstreamModelId)}:generateContent`,
-        {
-          method: "POST",
-          signal: params.signal,
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": credentials.apiKey.replace(/[^\x21-\x7E]/g, ""),
-          },
-          body: JSON.stringify(body),
-        },
-        llmParams.allowLocalHttpForTests === true
-      );
-      if (!response.ok) {
-        const errorBody = await response.text().catch(() => "");
-        throw new Error(
-          `Provider API error (${response.status}): ${redactSecretsString(errorBody || response.statusText)}`
-        );
+      if (params.signal.aborted) {
+        return abortedToolTurnResult();
       }
-      const data = (await response.json()) as {
-        candidates?: Array<{
-          content?: {
-            parts?: Array<{
-              text?: unknown;
-              functionCall?: { name?: unknown; args?: unknown; id?: unknown };
-            }>;
+      const { url, init } = buildRequest(params, false);
+      const response = await fetchProvider(url, init, llmParams.allowLocalHttpForTests === true);
+      await assertOkResponse(response);
+      const data = (await response.json()) as GeminiJsonResponse;
+      return parseGeminiJsonResponse(data, params.messages.length, false);
+    },
+
+    async streamToolTurn(params, onEvent): Promise<SwarmToolTurnResult> {
+      const { url, init } = buildRequest(params, true);
+      return executeStreamingToolRequest<GeminiJsonResponse>({
+        signal: params.signal,
+        onEvent,
+        fetchResponse: () => fetchProvider(url, init, llmParams.allowLocalHttpForTests === true),
+        assertOk: assertOkResponse,
+        parseJsonFallback: (data) => parseGeminiJsonResponse(data, params.messages.length, true),
+        consumeSse: async (response) => {
+          let text = "";
+          const toolCalls: SwarmToolCall[] = [];
+          let partCounter = 0;
+          let finishReason: unknown;
+          let inputTokens: number | undefined;
+          let outputTokens: number | undefined;
+          let totalTokens: number | undefined;
+          let cachedTokens: number | undefined;
+          let lastUsage: SwarmToolTurnUsage | null = null;
+
+          const { aborted } = await consumeSseFrames(response, params.signal, (frame) => {
+            if (!frame.data || frame.data === "[DONE]") return;
+            const { payload, error } = parseSseJsonPayload(frame.data, frame.event);
+            if (error) {
+              const prefix = error.status !== undefined ? ` (${error.status})` : "";
+              throw new Error(
+                `Provider API error${prefix}: ${redactSecretsString(error.message || response.statusText)}`
+              );
+            }
+            if (!isPlainRecord(payload)) return;
+
+            const candidates = Array.isArray(payload["candidates"])
+              ? payload["candidates"]
+              : undefined;
+            const candidate =
+              candidates && isPlainRecord(candidates[0]) ? candidates[0] : undefined;
+            if (candidate) {
+              if (candidate["finishReason"] !== undefined) {
+                finishReason = candidate["finishReason"];
+              }
+              const content = isPlainRecord(candidate["content"])
+                ? candidate["content"]
+                : undefined;
+              const parts = content && Array.isArray(content["parts"]) ? content["parts"] : [];
+              for (const part of parts) {
+                const currentPartIndex = partCounter;
+                partCounter += 1;
+                if (!isPlainRecord(part)) continue;
+                if (typeof part["text"] === "string" && part["text"].length > 0) {
+                  text += part["text"];
+                  onEvent({ type: "text_delta", delta: part["text"] });
+                }
+                const call = isPlainRecord(part["functionCall"]) ? part["functionCall"] : undefined;
+                if (call && typeof call["name"] === "string") {
+                  const id =
+                    typeof call["id"] === "string" && call["id"].length > 0
+                      ? call["id"]
+                      : `gemini_synth_${params.messages.length}_${currentPartIndex}`;
+                  const parsedArgs = parseGeminiArgs(call["args"]);
+                  const toolCall: SwarmToolCall = {
+                    id,
+                    name: call["name"],
+                    input: parsedArgs.input,
+                    ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
+                  };
+                  onEvent({ type: "tool_call_start", id: toolCall.id, name: toolCall.name });
+                  toolCalls.push(toolCall);
+                  onEvent({ type: "tool_call_ready", toolCall });
+                }
+              }
+            }
+
+            const usageMeta = isPlainRecord(payload["usageMetadata"])
+              ? payload["usageMetadata"]
+              : undefined;
+            if (usageMeta) {
+              const inTok = usageMeta["promptTokenCount"];
+              const outTok = usageMeta["candidatesTokenCount"];
+              const totTok = usageMeta["totalTokenCount"];
+              const cacheTok = usageMeta["cachedContentTokenCount"];
+              if (typeof inTok === "number" && Number.isFinite(inTok) && inTok >= 0) {
+                inputTokens = inTok;
+              }
+              if (typeof outTok === "number" && Number.isFinite(outTok) && outTok >= 0) {
+                outputTokens = outTok;
+              }
+              if (typeof totTok === "number" && Number.isFinite(totTok) && totTok >= 0) {
+                totalTokens = totTok;
+              }
+              if (typeof cacheTok === "number" && Number.isFinite(cacheTok) && cacheTok >= 0) {
+                cachedTokens = cacheTok;
+              }
+              const nextUsage = normalizeSwarmUsage(
+                inputTokens,
+                outputTokens,
+                totalTokens,
+                cachedTokens
+              );
+              if (nextUsage && !swarmUsageEquals(lastUsage, nextUsage)) {
+                lastUsage = nextUsage;
+                onEvent({ type: "usage", usage: nextUsage });
+              }
+            }
+          });
+
+          if (aborted || params.signal.aborted) {
+            const abortedResult = abortedToolTurnResult(text, toolCalls, lastUsage);
+            onEvent({ type: "finish", result: abortedResult });
+            return abortedResult;
+          }
+
+          const result: SwarmToolTurnResult = {
+            text,
+            toolCalls,
+            stopReason: toolCalls.length
+              ? "tool_use"
+              : finishReason === "MAX_TOKENS"
+                ? "max_tokens"
+                : "end_turn",
+            usage: lastUsage,
           };
-          finishReason?: unknown;
-        }>;
-        usageMetadata?: { promptTokenCount?: unknown; candidatesTokenCount?: unknown };
-      };
-      const parts = data.candidates?.[0]?.content?.parts ?? [];
-      const toolCalls = parts.flatMap((part, index) => {
-        const call = part.functionCall;
-        if (!call || typeof call.name !== "string") return [];
-        return [
-          {
-            id:
-              typeof call.id === "string" && call.id.length > 0
-                ? call.id
-                : `gemini_synth_${params.messages.length}_${index}`,
-            name: call.name,
-            input:
-              call.args && typeof call.args === "object" && !Array.isArray(call.args)
-                ? (call.args as Record<string, unknown>)
-                : {},
-          },
-        ];
+          onEvent({ type: "finish", result });
+          return result;
+        },
       });
-      const inputTokens = data.usageMetadata?.promptTokenCount;
-      const outputTokens = data.usageMetadata?.candidatesTokenCount;
-      const usage =
-        typeof inputTokens === "number" &&
-        Number.isFinite(inputTokens) &&
-        typeof outputTokens === "number" &&
-        Number.isFinite(outputTokens)
-          ? { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens }
-          : null;
-      const finish = data.candidates?.[0]?.finishReason;
-      return {
-        text: parts
-          .flatMap((part) => (typeof part.text === "string" ? [part.text] : []))
-          .join("\n"),
-        toolCalls,
-        stopReason: toolCalls.length
-          ? "tool_use"
-          : finish === "MAX_TOKENS"
-            ? "max_tokens"
-            : "end_turn",
-        usage,
-      };
     },
   };
 }

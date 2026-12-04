@@ -30,7 +30,7 @@ import {
   type SwarmToolCoalescer,
   type SwarmToolDefinition,
 } from "./swarmWorkspaceTools.js";
-import type { SwarmSessionExtraTool } from "./swarmToolSession.js";
+import type { SwarmSessionExtraTool, SwarmToolSessionBudgetLimits } from "./swarmToolSession.js";
 import {
   buildSwarmDigest,
   formatSpecialistProjectFiles,
@@ -738,6 +738,19 @@ export interface DynamicLeadTelemetry {
   };
 }
 
+export function deriveSpecialistBudgetLimits(remainingMs: number): {
+  maxToolSteps: number;
+  maxToolCallsTotal: number;
+} {
+  if (remainingMs > 35_000) {
+    return { maxToolSteps: 8, maxToolCallsTotal: 16 };
+  }
+  if (remainingMs > 20_000) {
+    return { maxToolSteps: 5, maxToolCallsTotal: 10 };
+  }
+  return { maxToolSteps: 3, maxToolCallsTotal: 6 };
+}
+
 export interface DynamicLeadOrchestratorParams {
   adapter: SwarmToolTurnAdapter;
   payload: ChatRequest;
@@ -766,6 +779,7 @@ export interface DynamicLeadOrchestratorParams {
     params: LlmGenerateParams;
     signal: AbortSignal;
     remainingBudgetMs: () => number;
+    budgetLimits?: SwarmToolSessionBudgetLimits | undefined;
     onModelCall?: (usage: NonNullable<LlmGenerateResult["usage"]> | null) => void;
     onToolEvent?: (event: {
       toolCallId: string;
@@ -1036,7 +1050,10 @@ export async function runDynamicLeadOrchestrator(
     for (const id of [...new Set(agentIds)]) {
       const thread = threads.get(id);
       if (!thread || id === targetId) return null;
-      if ((thread.node.status === "idle" || thread.node.status === "closed") && thread.latestEnvelope) {
+      if (
+        (thread.node.status === "idle" || thread.node.status === "closed") &&
+        thread.latestEnvelope
+      ) {
         selected.push(thread);
       } else if (allowPartial) {
         unavailable.push(`${thread.node.name} (${thread.node.status})`);
@@ -1317,6 +1334,9 @@ export async function runDynamicLeadOrchestrator(
             params: callParams,
             signal: thread.controller.signal,
             remainingBudgetMs: () => params.budgetClock.remainingPreSynthesisMs(),
+            budgetLimits: deriveSpecialistBudgetLimits(
+              params.budgetClock.remainingPreSynthesisMs()
+            ),
             onModelCall: (usage) => {
               sessionModelCallsRecorded += 1;
               params.telemetry.totalModelCalls += 1;
@@ -1457,7 +1477,10 @@ export async function runDynamicLeadOrchestrator(
         hint: "Synthesize directly using available settled findings",
       };
     const requestedHandoffs = Array.isArray(input.handoffFrom)
-      ? [...new Set(input.handoffFrom.filter((id): id is string => typeof id === "string"))].slice(0, 4)
+      ? [...new Set(input.handoffFrom.filter((id): id is string => typeof id === "string"))].slice(
+          0,
+          4
+        )
       : [];
     const allowPartialHandoff = input.allowPartialHandoff === true;
     const nextAgentId = `${params.swarmId}-dynamic-${spawnCount + 1}`;
@@ -1515,7 +1538,8 @@ export async function runDynamicLeadOrchestrator(
     const rejection =
       params.budgetClock.remainingPreSynthesisMs() < MIN_SPAWN_BUDGET_MS
         ? "budget_reserve"
-        : hasInvalidHandoff || (!hasPendingHandoffs && requestedHandoffs.length > 0 && context === null)
+        : hasInvalidHandoff ||
+            (!hasPendingHandoffs && requestedHandoffs.length > 0 && context === null)
           ? "invalid_handoff_source"
           : !hasPendingHandoffs && activeCount >= MAX_CONCURRENT_AGENTS
             ? "concurrency_limit"
@@ -1566,7 +1590,9 @@ export async function runDynamicLeadOrchestrator(
       allowedCapabilities: requestedTools ? ["workspace_files"] : [],
       status: initialStatus,
       ...(hasPendingHandoffs
-        ? { summary: `Queued behind ${handoffIds.length} upstream ${handoffIds.length === 1 ? "specialist" : "specialists"}.` }
+        ? {
+            summary: `Queued behind ${handoffIds.length} upstream ${handoffIds.length === 1 ? "specialist" : "specialists"}.`,
+          }
         : { startedAt: Date.now() }),
     };
     agents.push(agent);

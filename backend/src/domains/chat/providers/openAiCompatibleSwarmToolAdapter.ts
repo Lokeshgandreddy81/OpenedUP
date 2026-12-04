@@ -6,10 +6,20 @@ import {
   resolveProviderCredentials,
   type LlmGenerateParams,
 } from "./llm.service.js";
-import type {
-  SwarmToolTurnAdapter,
-  SwarmToolTurnMessage,
-  SwarmToolTurnResult,
+import {
+  abortedToolTurnResult,
+  consumeSseFrames,
+  executeStreamingToolRequest,
+  isPlainRecord,
+  normalizeSwarmUsage,
+  parseSseJsonPayload,
+  parseSwarmToolArguments,
+  type SwarmToolCall,
+  type SwarmToolTurnAdapter,
+  type SwarmToolTurnMessage,
+  type SwarmToolTurnParams,
+  type SwarmToolTurnResult,
+  type SwarmToolTurnUsage,
 } from "../application/swarmToolTurnAdapter.js";
 
 const OPENAI_COMPATIBLE_PROVIDERS = new Set<ProviderId>([
@@ -20,6 +30,91 @@ const OPENAI_COMPATIBLE_PROVIDERS = new Set<ProviderId>([
   "xai",
   "custom",
 ]);
+
+type OpenAiJsonResponse = {
+  choices?: Array<{
+    message?: {
+      content?: unknown;
+      tool_calls?: Array<{
+        id?: unknown;
+        function?: { name?: unknown; arguments?: unknown };
+      }>;
+    };
+    finish_reason?: unknown;
+  }>;
+  usage?: {
+    prompt_tokens?: unknown;
+    completion_tokens?: unknown;
+    total_tokens?: unknown;
+    cached_tokens?: unknown;
+    prompt_tokens_details?: { cached_tokens?: unknown };
+  };
+};
+
+interface TrackedOpenAiToolCall {
+  index: number;
+  id?: string;
+  name?: string;
+  arguments: string;
+  started: boolean;
+  finalized: boolean;
+}
+
+function extractOpenAiUsage(rawUsage: unknown): SwarmToolTurnUsage | null {
+  if (!isPlainRecord(rawUsage)) return null;
+  const details = isPlainRecord(rawUsage["prompt_tokens_details"])
+    ? rawUsage["prompt_tokens_details"]
+    : undefined;
+  return normalizeSwarmUsage(
+    rawUsage["prompt_tokens"],
+    rawUsage["completion_tokens"],
+    rawUsage["total_tokens"],
+    details?.["cached_tokens"] ?? rawUsage["cached_tokens"]
+  );
+}
+
+function parseOpenAiJsonResponse(
+  data: OpenAiJsonResponse,
+  messageCount: number
+): SwarmToolTurnResult {
+  const choice = data.choices?.[0];
+  const message = choice?.message;
+  const toolCalls: SwarmToolCall[] = (message?.tool_calls ?? []).flatMap((call, index) => {
+    if (typeof call.function?.name !== "string") return [];
+    const id =
+      typeof call.id === "string" && call.id.length > 0
+        ? call.id
+        : `openai_call_${messageCount}_${index}`;
+    const rawArguments = typeof call.function.arguments === "string" ? call.function.arguments : "";
+    const parsedArgs = parseSwarmToolArguments(rawArguments);
+    return [
+      {
+        id,
+        name: call.function.name,
+        input: parsedArgs.input,
+        ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
+      },
+    ];
+  });
+  const usage = extractOpenAiUsage(data.usage);
+  const finish = choice?.finish_reason;
+  return {
+    text: typeof message?.content === "string" ? message.content : "",
+    toolCalls,
+    stopReason: toolCalls.length > 0 ? "tool_use" : finish === "length" ? "max_tokens" : "end_turn",
+    usage,
+  };
+}
+
+function extractOpenAiDeltaText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => (isPlainRecord(part) && typeof part["text"] === "string" ? part["text"] : ""))
+      .join("");
+  }
+  return "";
+}
 
 export function createOpenAiCompatibleSwarmToolTurnAdapter(
   llmParams: Pick<
@@ -48,112 +143,231 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
     llmParams.allowLocalHttpForTests
   );
   if (credentials.provider !== provider) return null;
+
+  const buildRequest = (params: SwarmToolTurnParams, stream: boolean) => ({
+    url: `${credentials.baseUrl.replace(/\/+$/, "")}/chat/completions`,
+    init: {
+      method: "POST",
+      signal: params.signal,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${credentials.apiKey.replace(/[^\x21-\x7E]/g, "")}`,
+      },
+      body: JSON.stringify({
+        model: credentials.upstreamModelId,
+        [provider === "openai" ? "max_completion_tokens" : "max_tokens"]: Math.min(
+          model.maxOutputTokens ?? 8192,
+          params.maxOutputTokens ?? 8192
+        ),
+        messages: toOpenAiMessages(params.messages, params.systemPrompt),
+        ...(params.tools.length
+          ? {
+              tools: params.tools.map((tool) => ({
+                type: "function",
+                function: {
+                  name: tool.name,
+                  description: tool.description,
+                  parameters: tool.inputSchema,
+                },
+              })),
+              tool_choice: "auto",
+            }
+          : {}),
+        ...(stream
+          ? {
+              stream: true,
+              ...(provider === "openai" ? { stream_options: { include_usage: true } } : {}),
+            }
+          : {}),
+      }),
+    } satisfies RequestInit,
+  });
+
+  const assertOkResponse = async (response: Response) => {
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw new Error(
+        `Provider API error (${response.status}): ${redactSecretsString(body || response.statusText)}`
+      );
+    }
+  };
+
   return {
     providerId: provider,
     modelUsed: credentials.upstreamModelId,
     async runToolTurn(params): Promise<SwarmToolTurnResult> {
-      if (params.signal.aborted)
-        return { text: "", toolCalls: [], stopReason: "aborted", usage: null };
-      const response = await fetchProvider(
-        `${credentials.baseUrl.replace(/\/+$/, "")}/chat/completions`,
-        {
-          method: "POST",
-          signal: params.signal,
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${credentials.apiKey.replace(/[^\x21-\x7E]/g, "")}`,
-          },
-          body: JSON.stringify({
-            model: credentials.upstreamModelId,
-            [provider === "openai" ? "max_completion_tokens" : "max_tokens"]: Math.min(
-              model.maxOutputTokens ?? 8192,
-              params.maxOutputTokens ?? 8192
-            ),
-            messages: toOpenAiMessages(params.messages, params.systemPrompt),
-            ...(params.tools.length
-              ? {
-                  tools: params.tools.map((tool) => ({
-                    type: "function",
-                    function: {
-                      name: tool.name,
-                      description: tool.description,
-                      parameters: tool.inputSchema,
-                    },
-                  })),
-                  tool_choice: "auto",
-                }
-              : {}),
-          }),
-        },
-        llmParams.allowLocalHttpForTests === true
-      );
-      if (!response.ok) {
-        const body = await response.text().catch(() => "");
-        throw new Error(
-          `Provider API error (${response.status}): ${redactSecretsString(body || response.statusText)}`
-        );
+      if (params.signal.aborted) {
+        return abortedToolTurnResult();
       }
-      const data = (await response.json()) as {
-        choices?: Array<{
-          message?: {
-            content?: unknown;
-            tool_calls?: Array<{
-              id?: unknown;
-              function?: { name?: unknown; arguments?: unknown };
-            }>;
+      const { url, init } = buildRequest(params, false);
+      const response = await fetchProvider(url, init, llmParams.allowLocalHttpForTests === true);
+      await assertOkResponse(response);
+      const data = (await response.json()) as OpenAiJsonResponse;
+      return parseOpenAiJsonResponse(data, params.messages.length);
+    },
+
+    async streamToolTurn(params, onEvent): Promise<SwarmToolTurnResult> {
+      const { url, init } = buildRequest(params, true);
+      return executeStreamingToolRequest<OpenAiJsonResponse>({
+        signal: params.signal,
+        onEvent,
+        fetchResponse: () => fetchProvider(url, init, llmParams.allowLocalHttpForTests === true),
+        assertOk: assertOkResponse,
+        parseJsonFallback: (data) => parseOpenAiJsonResponse(data, params.messages.length),
+        consumeSse: async (response) => {
+          let text = "";
+          const toolCalls: SwarmToolCall[] = [];
+          const trackedCalls = new Map<number, TrackedOpenAiToolCall>();
+          let finishReason: unknown;
+          let lastUsage: SwarmToolTurnUsage | null = null;
+
+          const resolveCallId = (entry: TrackedOpenAiToolCall): string =>
+            entry.id && entry.id.length > 0
+              ? entry.id
+              : `openai_call_${params.messages.length}_${entry.index}`;
+
+          const finalizeEntry = (entry: TrackedOpenAiToolCall) => {
+            if (entry.finalized) return;
+            entry.finalized = true;
+            if (!entry.name) return;
+            const id = resolveCallId(entry);
+            if (!entry.started) {
+              entry.started = true;
+              onEvent({ type: "tool_call_start", id, name: entry.name });
+            }
+            const parsedArgs = parseSwarmToolArguments(entry.arguments);
+            const toolCall: SwarmToolCall = {
+              id,
+              name: entry.name,
+              input: parsedArgs.input,
+              ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
+            };
+            toolCalls.push(toolCall);
+            onEvent({ type: "tool_call_ready", toolCall });
           };
-          finish_reason?: unknown;
-        }>;
-        usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
-      };
-      const choice = data.choices?.[0];
-      const message = choice?.message;
-      const toolCalls = (message?.tool_calls ?? []).flatMap((call, index) => {
-        if (typeof call.function?.name !== "string") return [];
-        const id =
-          typeof call.id === "string" && call.id.length > 0
-            ? call.id
-            : `openai_call_${params.messages.length}_${index}`;
-        let malformedArguments = false;
-        let input: Record<string, unknown> = {};
-        try {
-          const rawArguments =
-            typeof call.function.arguments === "string" ? call.function.arguments.trim() : "";
-          const parsed: unknown = rawArguments ? JSON.parse(rawArguments) : {};
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-            input = parsed as Record<string, unknown>;
-          } else {
-            malformedArguments = true;
+
+          const finalizeEntriesBefore = (currentIndex: number) => {
+            for (const [idx, entry] of [...trackedCalls.entries()].sort((a, b) => a[0] - b[0])) {
+              if (idx < currentIndex) finalizeEntry(entry);
+            }
+          };
+
+          const finalizeAllPending = () => {
+            for (const [, entry] of [...trackedCalls.entries()].sort((a, b) => a[0] - b[0])) {
+              finalizeEntry(entry);
+            }
+          };
+
+          const { aborted } = await consumeSseFrames(response, params.signal, (frame) => {
+            if (!frame.data) return;
+            if (frame.data === "[DONE]") {
+              finalizeAllPending();
+              return;
+            }
+
+            const { payload, error } = parseSseJsonPayload(frame.data, frame.event);
+            if (error) {
+              const prefix = error.status !== undefined ? ` (${error.status})` : "";
+              throw new Error(
+                `Provider API error${prefix}: ${redactSecretsString(error.message || response.statusText)}`
+              );
+            }
+            if (!isPlainRecord(payload)) return;
+
+            const choices = Array.isArray(payload["choices"]) ? payload["choices"] : undefined;
+            const choice = choices && isPlainRecord(choices[0]) ? choices[0] : undefined;
+            if (choice) {
+              const delta = isPlainRecord(choice["delta"]) ? choice["delta"] : undefined;
+              if (delta) {
+                const textDelta = extractOpenAiDeltaText(delta["content"]);
+                if (textDelta.length > 0) {
+                  text += textDelta;
+                  onEvent({ type: "text_delta", delta: textDelta });
+                }
+
+                const deltaToolCalls = Array.isArray(delta["tool_calls"])
+                  ? delta["tool_calls"]
+                  : undefined;
+                if (deltaToolCalls) {
+                  for (const [arrayIdx, rawFragment] of deltaToolCalls.entries()) {
+                    if (!isPlainRecord(rawFragment)) continue;
+                    const index =
+                      typeof rawFragment["index"] === "number" ? rawFragment["index"] : arrayIdx;
+                    finalizeEntriesBefore(index);
+
+                    let entry = trackedCalls.get(index);
+                    if (!entry) {
+                      entry = {
+                        index,
+                        arguments: "",
+                        started: false,
+                        finalized: false,
+                      };
+                      trackedCalls.set(index, entry);
+                    }
+
+                    if (typeof rawFragment["id"] === "string" && rawFragment["id"].length > 0) {
+                      entry.id = rawFragment["id"];
+                    }
+                    const fn = isPlainRecord(rawFragment["function"])
+                      ? rawFragment["function"]
+                      : undefined;
+                    if (fn) {
+                      if (typeof fn["name"] === "string" && fn["name"].length > 0) {
+                        entry.name = entry.name ? `${entry.name}${fn["name"]}` : fn["name"];
+                      }
+                      if (typeof fn["arguments"] === "string") {
+                        entry.arguments += fn["arguments"];
+                      }
+                    }
+                    if (entry.name && !entry.started) {
+                      entry.started = true;
+                      onEvent({
+                        type: "tool_call_start",
+                        id: resolveCallId(entry),
+                        name: entry.name,
+                      });
+                    }
+                  }
+                }
+              }
+
+              if (choice["finish_reason"] !== undefined && choice["finish_reason"] !== null) {
+                finishReason = choice["finish_reason"];
+                finalizeAllPending();
+              }
+            }
+
+            const nextUsage = extractOpenAiUsage(payload["usage"]);
+            if (nextUsage) {
+              lastUsage = nextUsage;
+              onEvent({ type: "usage", usage: nextUsage });
+            }
+          });
+
+          if (aborted || params.signal.aborted) {
+            const abortedResult = abortedToolTurnResult(text, toolCalls, lastUsage);
+            onEvent({ type: "finish", result: abortedResult });
+            return abortedResult;
           }
-        } catch {
-          malformedArguments = true;
-        }
-        return [
-          {
-            id,
-            name: call.function.name,
-            input,
-            ...(malformedArguments ? { inputError: "invalid_arguments" as const } : {}),
-          },
-        ];
+
+          finalizeAllPending();
+
+          const result: SwarmToolTurnResult = {
+            text,
+            toolCalls,
+            stopReason:
+              toolCalls.length > 0
+                ? "tool_use"
+                : finishReason === "length"
+                  ? "max_tokens"
+                  : "end_turn",
+            usage: lastUsage,
+          };
+          onEvent({ type: "finish", result });
+          return result;
+        },
       });
-      const inputTokens = data.usage?.prompt_tokens;
-      const outputTokens = data.usage?.completion_tokens;
-      const usage =
-        typeof inputTokens === "number" &&
-        Number.isFinite(inputTokens) &&
-        typeof outputTokens === "number" &&
-        Number.isFinite(outputTokens)
-          ? { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens }
-          : null;
-      const finish = choice?.finish_reason;
-      return {
-        text: typeof message?.content === "string" ? message.content : "",
-        toolCalls,
-        stopReason:
-          toolCalls.length > 0 ? "tool_use" : finish === "length" ? "max_tokens" : "end_turn",
-        usage,
-      };
     },
   };
 }

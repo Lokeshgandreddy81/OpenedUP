@@ -2,16 +2,26 @@ import type { CapabilityId, ChatMessage } from "@charan-interiors/contracts";
 import type { LlmGenerateParams, LlmGenerateResult } from "../providers/llm.service.js";
 import {
   workspaceToolActivityLabel,
+  SwarmToolCoalescer,
   type SwarmToolDefinition,
   type SwarmToolExecutionResult,
 } from "./swarmWorkspaceTools.js";
-import { SwarmToolCoalescer } from "./swarmWorkspaceTools.js";
 import type { EvidenceLedger, EvidenceRecord } from "./evidenceLedger.js";
 import type {
   SwarmToolTurnAdapter,
   SwarmToolTurnDefinition,
   SwarmToolTurnMessage,
 } from "./swarmToolTurnAdapter.js";
+import { createDoomLoopGuard } from "./doomLoopGuard.js";
+import { spillOversizedToolOutput } from "./toolOutputSpill.js";
+import type { RunPermissionCoordinator } from "./toolPermissionGate.js";
+import {
+  accumulateToolTurnUsage,
+  applyHistoryToolPruning,
+  compactHistoryOnContextOverflow,
+  runTurnWithResilience,
+  toAbortError,
+} from "./agentLoopResilience.js";
 
 export const SWARM_TOOL_SESSION_LIMITS = {
   maxToolSteps: 3,
@@ -20,6 +30,14 @@ export const SWARM_TOOL_SESSION_LIMITS = {
   wrapUpReserveMs: 10_000,
   maxOutputChars: 6_000,
 } as const;
+
+export interface SwarmToolSessionBudgetLimits {
+  maxToolSteps?: number | undefined;
+  maxToolCallsTotal?: number | undefined;
+  perToolTimeoutMs?: number | undefined;
+  wrapUpReserveMs?: number | undefined;
+  maxOutputChars?: number | undefined;
+}
 
 export interface SwarmSessionExtraTool {
   name: string;
@@ -42,6 +60,10 @@ export interface SwarmToolSessionRequest {
   signal: AbortSignal;
   evidenceLedger: EvidenceLedger;
   remainingBudgetMs: () => number;
+  budgetLimits?: SwarmToolSessionBudgetLimits | undefined;
+  workspaceDir?: string | undefined;
+  permissionCoordinator?: RunPermissionCoordinator | undefined;
+  sleep?: ((ms: number, signal?: AbortSignal) => Promise<void>) | undefined;
   onModelCall?: (usage: SwarmToolTurnResult["usage"]) => void;
   consumeSteeringNotes?: () => string[];
   onToolEvent?: (event: {
@@ -63,19 +85,27 @@ export interface SwarmToolSession {
   coalescer: SwarmToolCoalescer;
 }
 
-function usageWithTotals(usages: Array<SwarmToolTurnResult["usage"]>): LlmGenerateResult["usage"] {
-  const reported = usages.filter((usage): usage is NonNullable<typeof usage> => usage !== null);
-  if (reported.length === 0) return undefined;
-  const inputTokens = reported.reduce((sum, usage) => sum + usage.inputTokens, 0);
-  const outputTokens = reported.reduce((sum, usage) => sum + usage.outputTokens, 0);
-  return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens };
-}
-
-function abortError(signal: AbortSignal): Error {
-  if (signal.reason instanceof Error) return signal.reason;
-  const error = new Error(typeof signal.reason === "string" ? signal.reason : "Specialist aborted");
-  error.name = "AbortError";
-  return error;
+function extraToolSummary(toolName: string, phase: "running" | "completed"): string {
+  if (phase === "running") {
+    return toolName === "post_note"
+      ? "Sharing peer board update"
+      : toolName === "write_scratch"
+        ? "Saving agent scratch note"
+        : toolName === "read_scratch" || toolName === "list_scratch"
+          ? "Checking agent scratchpad"
+          : toolName === "read_skill"
+            ? "Loading conversation skill"
+            : "Reading peer message board";
+  }
+  return toolName === "post_note"
+    ? "Shared peer board update"
+    : toolName === "write_scratch"
+      ? "Saved agent scratch note"
+      : toolName === "read_scratch" || toolName === "list_scratch"
+        ? "Checked agent scratchpad"
+        : toolName === "read_skill"
+          ? "Loaded conversation skill"
+          : "Read peer message board";
 }
 
 function safeToolMessage(result: SwarmToolExecutionResult, evidenceId: string): string {
@@ -125,6 +155,17 @@ export function createSwarmToolSession(params: {
   return {
     coalescer,
     async run(request) {
+      const limits = {
+        maxToolSteps: request.budgetLimits?.maxToolSteps ?? SWARM_TOOL_SESSION_LIMITS.maxToolSteps,
+        maxToolCallsTotal:
+          request.budgetLimits?.maxToolCallsTotal ?? SWARM_TOOL_SESSION_LIMITS.maxToolCallsTotal,
+        perToolTimeoutMs:
+          request.budgetLimits?.perToolTimeoutMs ?? SWARM_TOOL_SESSION_LIMITS.perToolTimeoutMs,
+        wrapUpReserveMs:
+          request.budgetLimits?.wrapUpReserveMs ?? SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs,
+        maxOutputChars:
+          request.budgetLimits?.maxOutputChars ?? SWARM_TOOL_SESSION_LIMITS.maxOutputChars,
+      };
       const allowed = new Set(request.allowedCapabilities);
       const allowedTools = params.tools.filter((tool) => allowed.has(tool.capabilityId));
       const extraToolByName = new Map<string, SwarmSessionExtraTool>(
@@ -136,6 +177,7 @@ export function createSwarmToolSession(params: {
         content: message.content,
       }));
       const turnUsages: Array<SwarmToolTurnResult["usage"]> = [];
+      const doomLoopGuard = createDoomLoopGuard();
       let callsMade = 0;
       let toolSteps = 0;
       let requestedTools = false;
@@ -144,18 +186,42 @@ export function createSwarmToolSession(params: {
       let finalText = "";
       let finalStopReason: SwarmToolTurnResult["stopReason"] = "end_turn";
 
-      const invoke = async (turn: {
-        messages: SwarmToolTurnMessage[];
-        systemPrompt: string;
-        tools: SwarmToolTurnDefinition[];
-      }): Promise<SwarmToolTurnResult> => {
-        if (request.signal.aborted) throw abortError(request.signal);
+      const invoke = async (
+        turn: {
+          messages: SwarmToolTurnMessage[];
+          systemPrompt: string;
+          tools: SwarmToolTurnDefinition[];
+        },
+        allowOverflowRecovery: boolean
+      ): Promise<SwarmToolTurnResult> => {
+        if (request.signal.aborted) throw toAbortError(request.signal, "Specialist aborted");
         let result: SwarmToolTurnResult | undefined;
         try {
-          result = await params.adapter.runToolTurn({
-            ...turn,
+          result = await runTurnWithResilience({
             signal: request.signal,
-            maxOutputTokens: 2_048,
+            sleep: request.sleep,
+            ...(allowOverflowRecovery
+              ? {
+                  onContextOverflow: async () => {
+                    const recovered = await compactHistoryOnContextOverflow({
+                      history: conversation,
+                    });
+                    if (recovered.recovered) {
+                      conversation.splice(0, conversation.length, ...recovered.history);
+                      return true;
+                    }
+                    return false;
+                  },
+                }
+              : {}),
+            invoke: () =>
+              params.adapter.runToolTurn({
+                messages: allowOverflowRecovery ? [...conversation] : turn.messages,
+                systemPrompt: turn.systemPrompt,
+                tools: turn.tools,
+                signal: request.signal,
+                maxOutputTokens: 2_048,
+              }),
           });
           finalText = result.text || finalText;
           finalStopReason = result.stopReason;
@@ -167,7 +233,7 @@ export function createSwarmToolSession(params: {
       };
 
       while (true) {
-        if (request.signal.aborted) throw abortError(request.signal);
+        if (request.signal.aborted) throw toAbortError(request.signal, "Specialist aborted");
         const steeringNotes = request.consumeSteeringNotes?.() ?? [];
         if (steeringNotes.length > 0) {
           conversation.push({
@@ -175,23 +241,32 @@ export function createSwarmToolSession(params: {
             content: `[Mid-turn guidance from user]:\n${steeringNotes.join("\n\n")}`,
           });
         }
-        if (request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs) {
+        if (request.remainingBudgetMs() <= limits.wrapUpReserveMs) {
           if (requestedTools) forcedWrapUpReason = "wrap_up_reserve";
           break;
         }
-        const turn = await invoke({
-          messages: conversation,
-          systemPrompt: request.systemPrompt,
-          tools: sessionTools,
-        });
-        if (request.signal.aborted) throw abortError(request.signal);
+
+        const pruned = applyHistoryToolPruning(conversation, { keepRecentTurns: 2 });
+        if (pruned.changed) {
+          conversation.splice(0, conversation.length, ...pruned.history);
+        }
+
+        const turn = await invoke(
+          {
+            messages: conversation,
+            systemPrompt: request.systemPrompt,
+            tools: sessionTools,
+          },
+          true
+        );
+        if (request.signal.aborted) throw toAbortError(request.signal, "Specialist aborted");
         if (turn.stopReason !== "tool_use" || turn.toolCalls.length === 0) {
           if (!requestedTools) {
             return {
               text: turn.text,
               modelUsed: params.adapter.modelUsed,
               providerUsed: params.adapter.providerId,
-              usage: usageWithTotals(turnUsages),
+              usage: accumulateToolTurnUsage(turnUsages),
               finishReason: turn.stopReason,
             };
           }
@@ -199,18 +274,18 @@ export function createSwarmToolSession(params: {
         }
         requestedTools = true;
 
-        if (request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs) {
+        if (request.remainingBudgetMs() <= limits.wrapUpReserveMs) {
           forcedWrapUpReason = "wrap_up_reserve";
           break;
         }
 
         toolSteps += 1;
-        const callsRemaining = SWARM_TOOL_SESSION_LIMITS.maxToolCallsTotal - callsMade;
+        const callsRemaining = limits.maxToolCallsTotal - callsMade;
         const dispatched = turn.toolCalls.slice(0, Math.max(0, callsRemaining));
         callsMade += turn.toolCalls.length;
         const toolResults = await Promise.all(
           dispatched.map(async (toolCall) => {
-            if (request.signal.aborted) throw abortError(request.signal);
+            if (request.signal.aborted) throw toAbortError(request.signal, "Specialist aborted");
             const extraTool = !toolCall.inputError ? extraToolByName.get(toolCall.name) : undefined;
             if (extraTool) {
               const start = params.now?.() ?? Date.now();
@@ -218,42 +293,83 @@ export function createSwarmToolSession(params: {
                 toolCallId: toolCall.id,
                 toolName: extraTool.name,
                 status: "running",
-                summary:
-                  extraTool.name === "post_note"
-                    ? "Sharing peer board update"
-                    : extraTool.name === "write_scratch"
-                      ? "Saving agent scratch note"
-                      : extraTool.name === "read_scratch" || extraTool.name === "list_scratch"
-                        ? "Checking agent scratchpad"
-                        : extraTool.name === "read_skill"
-                          ? "Loading conversation skill"
-                          : "Reading peer message board",
+                summary: extraToolSummary(extraTool.name, "running"),
               });
+
+              const loopCheck = doomLoopGuard.checkBeforeExecute(extraTool.name, toolCall.input);
+              if (loopCheck.blocked) {
+                request.onToolEvent?.({
+                  toolCallId: toolCall.id,
+                  toolName: extraTool.name,
+                  status: "failed",
+                  summary: "Blocked repetitive tool call",
+                  durationMs: 0,
+                });
+                return {
+                  type: "tool_result",
+                  tool_use_id: toolCall.id,
+                  content: JSON.stringify({
+                    status: "failed",
+                    errorCode: "doom_loop_blocked",
+                    error: loopCheck.reason ?? "Blocked repetitive tool call",
+                  }),
+                  is_error: true,
+                };
+              }
+
+              if (request.permissionCoordinator) {
+                const decision = await request.permissionCoordinator.evaluateToolCall(
+                  extraTool.name,
+                  toolCall.input,
+                  { signal: request.signal }
+                );
+                if (decision.decision === "deny") {
+                  const durationMs = Math.max(0, (params.now?.() ?? Date.now()) - start);
+                  request.onToolEvent?.({
+                    toolCallId: toolCall.id,
+                    toolName: extraTool.name,
+                    status: "failed",
+                    summary: "Permission denied",
+                    durationMs,
+                  });
+                  return {
+                    type: "tool_result",
+                    tool_use_id: toolCall.id,
+                    content: JSON.stringify({
+                      status: "failed",
+                      errorCode: "permission_denied",
+                      error: decision.reason,
+                    }),
+                    is_error: true,
+                  };
+                }
+              }
+
               try {
                 const output = await extraTool.execute(toolCall.input, {
                   signal: request.signal,
                   runId: request.runId,
                   slotIndex: request.slotIndex,
                 });
+                doomLoopGuard.recordResult(extraTool.name, toolCall.input, false);
                 const durationMs = Math.max(0, (params.now?.() ?? Date.now()) - start);
                 request.onToolEvent?.({
                   toolCallId: toolCall.id,
                   toolName: extraTool.name,
                   status: "completed",
-                  summary:
-                    extraTool.name === "post_note"
-                      ? "Shared peer board update"
-                      : extraTool.name === "write_scratch"
-                        ? "Saved agent scratch note"
-                        : extraTool.name === "read_scratch" || extraTool.name === "list_scratch"
-                          ? "Checked agent scratchpad"
-                          : extraTool.name === "read_skill"
-                            ? "Loaded conversation skill"
-                            : "Read peer message board",
+                  summary: extraToolSummary(extraTool.name, "completed"),
                   durationMs,
                 });
-                const serializedOutput =
-                  typeof output === "string" ? output : JSON.stringify(output);
+                let serializedOutput = typeof output === "string" ? output : JSON.stringify(output);
+                if (request.workspaceDir?.trim()) {
+                  const spilled = await spillOversizedToolOutput({
+                    toolName: extraTool.name,
+                    output: serializedOutput,
+                    workspaceDir: request.workspaceDir,
+                    maxChars: limits.maxOutputChars,
+                  });
+                  serializedOutput = spilled.content;
+                }
                 if (extraToolNotes.length < 8) {
                   extraToolNotes.push(`[${extraTool.name}] ${serializedOutput.slice(0, 300)}`);
                 }
@@ -263,6 +379,7 @@ export function createSwarmToolSession(params: {
                   content: serializedOutput,
                 };
               } catch {
+                doomLoopGuard.recordResult(extraTool.name, toolCall.input, true);
                 const durationMs = Math.max(0, (params.now?.() ?? Date.now()) - start);
                 request.onToolEvent?.({
                   toolCallId: toolCall.id,
@@ -326,49 +443,119 @@ export function createSwarmToolSession(params: {
               status: "running",
               summary: workspaceToolActivityLabel(tool.name, toolCall.input),
             });
+
+            const loopCheck = doomLoopGuard.checkBeforeExecute(tool.name, toolCall.input);
+            if (loopCheck.blocked) {
+              request.onToolEvent?.({
+                toolCallId: toolCall.id,
+                toolName: tool.name,
+                status: "failed",
+                summary: "Blocked repetitive workspace lookup",
+                resultStatus: "failed",
+                coalescedHit: false,
+                durationMs: 0,
+              });
+              return {
+                type: "tool_result",
+                tool_use_id: toolCall.id,
+                content: JSON.stringify({
+                  status: "failed",
+                  errorCode: "doom_loop_blocked",
+                  error: loopCheck.reason ?? "Blocked repetitive tool call",
+                }),
+                is_error: true,
+              };
+            }
+
+            if (request.permissionCoordinator) {
+              const decision = await request.permissionCoordinator.evaluateToolCall(
+                tool.name,
+                toolCall.input,
+                { signal: request.signal }
+              );
+              if (decision.decision === "deny") {
+                const durationMs = Math.max(0, (params.now?.() ?? Date.now()) - start);
+                request.onToolEvent?.({
+                  toolCallId: toolCall.id,
+                  toolName: tool.name,
+                  status: "failed",
+                  summary: "Workspace permission denied",
+                  resultStatus: "failed",
+                  coalescedHit: false,
+                  durationMs,
+                });
+                return {
+                  type: "tool_result",
+                  tool_use_id: toolCall.id,
+                  content: JSON.stringify({
+                    status: "failed",
+                    errorCode: "permission_denied",
+                    error: decision.reason,
+                  }),
+                  is_error: true,
+                };
+              }
+            }
+
             const outcome = await coalescer.execute({
               tool,
               input: toolCall.input,
               specialistSignal: request.signal,
-              perToolTimeoutMs: SWARM_TOOL_SESSION_LIMITS.perToolTimeoutMs,
+              perToolTimeoutMs: limits.perToolTimeoutMs,
               runId: request.runId,
               slotIndex: request.slotIndex,
-              maxOutputChars: SWARM_TOOL_SESSION_LIMITS.maxOutputChars,
+              maxOutputChars: limits.maxOutputChars,
             });
+            const isError =
+              outcome.result.status === "failed" || outcome.result.status === "aborted";
+            doomLoopGuard.recordResult(tool.name, toolCall.input, isError);
+
+            let resultForMessage = outcome.result;
+            if (request.workspaceDir?.trim() && outcome.result.excerpt) {
+              const spilled = await spillOversizedToolOutput({
+                toolName: tool.name,
+                output: outcome.result.excerpt,
+                workspaceDir: request.workspaceDir,
+                maxChars: limits.maxOutputChars,
+              });
+              if (spilled.spilled) {
+                resultForMessage = {
+                  ...outcome.result,
+                  excerpt: spilled.content,
+                  truncated: true,
+                };
+              }
+            }
+
             const record = request.evidenceLedger.register({
               toolName: tool.name,
               slotIndex: request.slotIndex,
               capabilityId: tool.capabilityId,
-              sourceLabel: outcome.result.sourceLabel,
-              excerpt: outcome.result.excerpt,
-              status: outcome.result.status,
+              sourceLabel: resultForMessage.sourceLabel,
+              excerpt: resultForMessage.excerpt,
+              status: resultForMessage.status,
             });
             request.onToolEvent?.({
               toolCallId: toolCall.id,
               toolName: tool.name,
-              status:
-                outcome.result.status === "failed" || outcome.result.status === "aborted"
-                  ? "failed"
-                  : "completed",
+              status: isError ? "failed" : "completed",
               summary:
-                outcome.result.status === "ok"
+                resultForMessage.status === "ok"
                   ? "Workspace lookup completed"
-                  : outcome.result.status === "empty"
+                  : resultForMessage.status === "empty"
                     ? "No matching workspace content"
-                    : outcome.result.status === "aborted"
+                    : resultForMessage.status === "aborted"
                       ? "Workspace lookup stopped"
                       : "Workspace lookup failed",
-              resultStatus: outcome.result.status,
+              resultStatus: resultForMessage.status,
               coalescedHit: outcome.coalescedHit,
               durationMs: outcome.elapsedMs || Math.max(0, (params.now?.() ?? Date.now()) - start),
             });
             return {
               type: "tool_result",
               tool_use_id: toolCall.id,
-              content: safeToolMessage(outcome.result, record.id),
-              ...(outcome.result.status === "failed" || outcome.result.status === "aborted"
-                ? { is_error: true }
-                : {}),
+              content: safeToolMessage(resultForMessage, record.id),
+              ...(isError ? { is_error: true } : {}),
             };
           })
         );
@@ -395,23 +582,23 @@ export function createSwarmToolSession(params: {
 
         if (
           request.signal.aborted ||
-          callsMade >= SWARM_TOOL_SESSION_LIMITS.maxToolCallsTotal ||
-          toolSteps >= SWARM_TOOL_SESSION_LIMITS.maxToolSteps ||
-          request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs
+          callsMade >= limits.maxToolCallsTotal ||
+          toolSteps >= limits.maxToolSteps ||
+          request.remainingBudgetMs() <= limits.wrapUpReserveMs
         ) {
-          if (request.signal.aborted) throw abortError(request.signal);
-          if (callsMade >= SWARM_TOOL_SESSION_LIMITS.maxToolCallsTotal) {
+          if (request.signal.aborted) throw toAbortError(request.signal, "Specialist aborted");
+          if (callsMade >= limits.maxToolCallsTotal) {
             forcedWrapUpReason = "call_limit";
-          } else if (toolSteps >= SWARM_TOOL_SESSION_LIMITS.maxToolSteps) {
+          } else if (toolSteps >= limits.maxToolSteps) {
             forcedWrapUpReason = "step_limit";
-          } else if (request.remainingBudgetMs() <= SWARM_TOOL_SESSION_LIMITS.wrapUpReserveMs) {
+          } else if (request.remainingBudgetMs() <= limits.wrapUpReserveMs) {
             forcedWrapUpReason = "wrap_up_reserve";
           }
           break;
         }
       }
 
-      if (request.signal.aborted) throw abortError(request.signal);
+      if (request.signal.aborted) throw toAbortError(request.signal, "Specialist aborted");
       const slotEvidence = request.evidenceLedger.forSlot(request.slotIndex);
       if (
         !requestedTools ||
@@ -424,27 +611,30 @@ export function createSwarmToolSession(params: {
           text: finalText,
           modelUsed: params.adapter.modelUsed,
           providerUsed: params.adapter.providerId,
-          usage: usageWithTotals(turnUsages),
+          usage: accumulateToolTurnUsage(turnUsages),
           finishReason: finalStopReason,
         };
       }
 
       if (forcedWrapUpReason) request.onWrapUp?.(forcedWrapUpReason);
-      const wrapUp = await invoke({
-        messages: [
-          {
-            role: "user",
-            content: wrapUpSystemPrompt(request, slotEvidence, extraToolNotes),
-          },
-        ],
-        systemPrompt: "Format the completed bounded assignment as a specialist envelope.",
-        tools: [],
-      });
+      const wrapUp = await invoke(
+        {
+          messages: [
+            {
+              role: "user",
+              content: wrapUpSystemPrompt(request, slotEvidence, extraToolNotes),
+            },
+          ],
+          systemPrompt: "Format the completed bounded assignment as a specialist envelope.",
+          tools: [],
+        },
+        false
+      );
       return {
         text: wrapUp.text,
         modelUsed: params.adapter.modelUsed,
         providerUsed: params.adapter.providerId,
-        usage: usageWithTotals(turnUsages),
+        usage: accumulateToolTurnUsage(turnUsages),
         finishReason: wrapUp.stopReason,
       };
     },

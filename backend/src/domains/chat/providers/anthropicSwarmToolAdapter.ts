@@ -1,9 +1,4 @@
-import {
-  getModelMeta,
-  PROVIDER_CATALOG,
-  resolveLiveModelId,
-  type ProviderId,
-} from "@charan-interiors/contracts";
+import { getModelMeta, PROVIDER_CATALOG, resolveLiveModelId } from "@charan-interiors/contracts";
 import { isValidApiKey } from "../../../platform/config/index.js";
 import { redactSecretsString } from "../../../platform/observability/logger.js";
 import {
@@ -11,10 +6,83 @@ import {
   resolveProviderCredentials,
   type LlmGenerateParams,
 } from "./llm.service.js";
-import type {
-  SwarmToolTurnAdapter,
-  SwarmToolTurnResult,
+import {
+  abortedToolTurnResult,
+  consumeSseFrames,
+  executeStreamingToolRequest,
+  isPlainRecord,
+  normalizeSwarmUsage,
+  parseSseJsonPayload,
+  parseSwarmToolArguments,
+  swarmUsageEquals,
+  type SwarmToolCall,
+  type SwarmToolTurnAdapter,
+  type SwarmToolTurnParams,
+  type SwarmToolTurnResult,
+  type SwarmToolTurnUsage,
 } from "../application/swarmToolTurnAdapter.js";
+
+type AnthropicJsonResponse = {
+  content?: Array<{
+    type?: string;
+    id?: string;
+    name?: string;
+    text?: string;
+    input?: unknown;
+  }>;
+  stop_reason?: unknown;
+  usage?: {
+    input_tokens?: unknown;
+    output_tokens?: unknown;
+    cache_read_input_tokens?: unknown;
+  };
+};
+
+type ActiveAnthropicBlock =
+  | { type: "text" }
+  | {
+      type: "tool_use";
+      id: string;
+      name: string;
+      initialInput: unknown;
+      partialJson: string;
+      readyEmitted: boolean;
+    };
+
+function parseAnthropicJsonResponse(data: AnthropicJsonResponse): SwarmToolTurnResult {
+  const blocks = Array.isArray(data.content) ? data.content : [];
+  const toolCalls: SwarmToolCall[] = blocks.flatMap((block) => {
+    if (
+      block.type !== "tool_use" ||
+      typeof block.id !== "string" ||
+      typeof block.name !== "string"
+    ) {
+      return [];
+    }
+    const input = isPlainRecord(block.input) ? block.input : {};
+    return [{ id: block.id, name: block.name, input }];
+  });
+  const usage = normalizeSwarmUsage(
+    data.usage?.input_tokens,
+    data.usage?.output_tokens,
+    undefined,
+    data.usage?.cache_read_input_tokens
+  );
+  const stopReason =
+    data.stop_reason === "tool_use" || data.stop_reason === "max_tokens"
+      ? data.stop_reason
+      : "end_turn";
+
+  return {
+    text: blocks
+      .filter((block) => block.type === "text" && typeof block.text === "string")
+      .map((block) => block.text!)
+      .join("\n"),
+    toolCalls,
+    stopReason,
+    usage,
+  };
+}
 
 export function createAnthropicSwarmToolTurnAdapter(
   llmParams: Pick<
@@ -51,98 +119,234 @@ export function createAnthropicSwarmToolTurnAdapter(
   const modelMaxTokens =
     getModelMeta(resolveLiveModelId(llmParams.modelId)).maxOutputTokens ?? 8192;
 
+  const buildRequest = (params: SwarmToolTurnParams, stream: boolean) => ({
+    url: `${credentials.baseUrl.replace(/\/+$/, "")}/messages`,
+    init: {
+      method: "POST",
+      signal: params.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": credentials.apiKey.replace(/[^\x21-\x7E]/g, ""),
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: credentials.upstreamModelId,
+        max_tokens: Math.min(modelMaxTokens, params.maxOutputTokens ?? modelMaxTokens),
+        system: params.systemPrompt,
+        messages: params.messages,
+        tools: params.tools.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          input_schema: tool.inputSchema,
+        })),
+        ...(stream ? { stream: true } : {}),
+      }),
+    } satisfies RequestInit,
+  });
+
+  const assertOkResponse = async (response: Response) => {
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw new Error(
+        `Anthropic API error (${response.status}): ${redactSecretsString(body || response.statusText)}`
+      );
+    }
+  };
+
   return {
     providerId: "anthropic",
     modelUsed: credentials.upstreamModelId,
     async runToolTurn(params) {
       if (params.signal.aborted) {
-        return {
-          text: "",
-          toolCalls: [],
-          stopReason: "aborted",
-          usage: null,
-        };
+        return abortedToolTurnResult();
       }
-      const tools = params.tools.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        input_schema: tool.inputSchema,
-      }));
-      const response = await fetchProvider(
-        `${credentials.baseUrl.replace(/\/+$/, "")}/messages`,
-        {
-          method: "POST",
-          signal: params.signal,
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": credentials.apiKey.replace(/[^\x21-\x7E]/g, ""),
-            "anthropic-version": "2023-06-01",
-          },
-          body: JSON.stringify({
-            model: credentials.upstreamModelId,
-            max_tokens: Math.min(modelMaxTokens, params.maxOutputTokens ?? modelMaxTokens),
-            system: params.systemPrompt,
-            messages: params.messages,
-            tools,
-          }),
+      const { url, init } = buildRequest(params, false);
+      const response = await fetchProvider(url, init, llmParams.allowLocalHttpForTests === true);
+      await assertOkResponse(response);
+      const data = (await response.json()) as AnthropicJsonResponse;
+      return parseAnthropicJsonResponse(data);
+    },
+
+    async streamToolTurn(params, onEvent) {
+      const { url, init } = buildRequest(params, true);
+      return executeStreamingToolRequest<AnthropicJsonResponse>({
+        signal: params.signal,
+        onEvent,
+        fetchResponse: () => fetchProvider(url, init, llmParams.allowLocalHttpForTests === true),
+        assertOk: assertOkResponse,
+        parseJsonFallback: parseAnthropicJsonResponse,
+        consumeSse: async (response) => {
+          let text = "";
+          const toolCalls: SwarmToolCall[] = [];
+          const activeBlocks = new Map<number, ActiveAnthropicBlock>();
+          let rawStopReason: unknown;
+          let inputTokens: number | undefined;
+          let outputTokens: number | undefined;
+          let cachedTokens: number | undefined;
+          let lastUsage: SwarmToolTurnUsage | null = null;
+
+          const updateUsage = (sourceUsage: unknown) => {
+            if (!isPlainRecord(sourceUsage)) return;
+            const inTok = sourceUsage["input_tokens"];
+            const outTok = sourceUsage["output_tokens"];
+            const cacheTok = sourceUsage["cache_read_input_tokens"];
+            if (typeof inTok === "number" && Number.isFinite(inTok) && inTok >= 0) {
+              inputTokens = inTok;
+            }
+            if (typeof outTok === "number" && Number.isFinite(outTok) && outTok >= 0) {
+              outputTokens = outTok;
+            }
+            if (typeof cacheTok === "number" && Number.isFinite(cacheTok) && cacheTok >= 0) {
+              cachedTokens = cacheTok;
+            }
+            const nextUsage = normalizeSwarmUsage(
+              inputTokens,
+              outputTokens,
+              undefined,
+              cachedTokens
+            );
+            if (nextUsage && !swarmUsageEquals(lastUsage, nextUsage)) {
+              lastUsage = nextUsage;
+              onEvent({ type: "usage", usage: nextUsage });
+            }
+          };
+
+          const finalizeToolBlock = (block: ActiveAnthropicBlock) => {
+            if (block.type !== "tool_use" || block.readyEmitted) return;
+            block.readyEmitted = true;
+            const parsedArgs =
+              block.partialJson.trim().length > 0
+                ? parseSwarmToolArguments(block.partialJson)
+                : block.initialInput !== undefined
+                  ? isPlainRecord(block.initialInput)
+                    ? { input: block.initialInput }
+                    : { input: {}, inputError: "invalid_arguments" as const }
+                  : { input: {} };
+            const toolCall: SwarmToolCall = {
+              id: block.id,
+              name: block.name,
+              input: parsedArgs.input,
+              ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
+            };
+            toolCalls.push(toolCall);
+            onEvent({ type: "tool_call_ready", toolCall });
+          };
+
+          const { aborted } = await consumeSseFrames(response, params.signal, (frame) => {
+            if (!frame.data || frame.data === "[DONE]") return;
+            const { payload, error } = parseSseJsonPayload(frame.data, frame.event);
+            if (error) {
+              const prefix = error.status !== undefined ? ` (${error.status})` : "";
+              throw new Error(
+                `Anthropic API error${prefix}: ${redactSecretsString(error.message || response.statusText)}`
+              );
+            }
+            if (!isPlainRecord(payload)) return;
+
+            const eventType = typeof payload["type"] === "string" ? payload["type"] : frame.event;
+            if (eventType === "message_start") {
+              const message = isPlainRecord(payload["message"]) ? payload["message"] : undefined;
+              if (message) updateUsage(message["usage"]);
+              return;
+            }
+
+            if (eventType === "content_block_start") {
+              const index =
+                typeof payload["index"] === "number" ? payload["index"] : activeBlocks.size;
+              const block = isPlainRecord(payload["content_block"])
+                ? payload["content_block"]
+                : undefined;
+              if (!block) return;
+              if (block["type"] === "text") {
+                activeBlocks.set(index, { type: "text" });
+                if (typeof block["text"] === "string" && block["text"].length > 0) {
+                  text += block["text"];
+                  onEvent({ type: "text_delta", delta: block["text"] });
+                }
+              } else if (
+                block["type"] === "tool_use" &&
+                typeof block["id"] === "string" &&
+                typeof block["name"] === "string"
+              ) {
+                activeBlocks.set(index, {
+                  type: "tool_use",
+                  id: block["id"],
+                  name: block["name"],
+                  initialInput: block["input"],
+                  partialJson: "",
+                  readyEmitted: false,
+                });
+                onEvent({ type: "tool_call_start", id: block["id"], name: block["name"] });
+              }
+              return;
+            }
+
+            if (eventType === "content_block_delta") {
+              const index = typeof payload["index"] === "number" ? payload["index"] : 0;
+              const delta = isPlainRecord(payload["delta"]) ? payload["delta"] : undefined;
+              if (!delta) return;
+              if (
+                delta["type"] === "text_delta" &&
+                typeof delta["text"] === "string" &&
+                delta["text"].length > 0
+              ) {
+                text += delta["text"];
+                onEvent({ type: "text_delta", delta: delta["text"] });
+              } else if (
+                delta["type"] === "input_json_delta" &&
+                typeof delta["partial_json"] === "string"
+              ) {
+                const active = activeBlocks.get(index);
+                if (active?.type === "tool_use") {
+                  active.partialJson += delta["partial_json"];
+                }
+              }
+              return;
+            }
+
+            if (eventType === "content_block_stop") {
+              const index = typeof payload["index"] === "number" ? payload["index"] : 0;
+              const active = activeBlocks.get(index);
+              if (active) finalizeToolBlock(active);
+              return;
+            }
+
+            if (eventType === "message_delta") {
+              const delta = isPlainRecord(payload["delta"]) ? payload["delta"] : undefined;
+              if (delta && delta["stop_reason"] !== undefined) {
+                rawStopReason = delta["stop_reason"];
+              }
+              updateUsage(payload["usage"]);
+            }
+          });
+
+          if (aborted || params.signal.aborted) {
+            const abortedResult = abortedToolTurnResult(text, toolCalls, lastUsage);
+            onEvent({ type: "finish", result: abortedResult });
+            return abortedResult;
+          }
+
+          for (const [, block] of [...activeBlocks.entries()].sort((a, b) => a[0] - b[0])) {
+            finalizeToolBlock(block);
+          }
+
+          const stopReason =
+            rawStopReason === "tool_use" || rawStopReason === "max_tokens"
+              ? rawStopReason
+              : toolCalls.length > 0
+                ? "tool_use"
+                : "end_turn";
+
+          const result: SwarmToolTurnResult = {
+            text,
+            toolCalls,
+            stopReason,
+            usage: lastUsage,
+          };
+          onEvent({ type: "finish", result });
+          return result;
         },
-        llmParams.allowLocalHttpForTests === true
-      );
-      if (!response.ok) {
-        const body = await response.text().catch(() => "");
-        throw new Error(
-          `Anthropic API error (${response.status}): ${redactSecretsString(body || response.statusText)}`
-        );
-      }
-
-      const data = (await response.json()) as {
-        content?: Array<{
-          type?: string;
-          id?: string;
-          name?: string;
-          text?: string;
-          input?: unknown;
-        }>;
-        stop_reason?: unknown;
-        usage?: { input_tokens?: unknown; output_tokens?: unknown };
-      };
-      const blocks = Array.isArray(data.content) ? data.content : [];
-      const toolCalls = blocks.flatMap((block) => {
-        if (
-          block.type !== "tool_use" ||
-          typeof block.id !== "string" ||
-          typeof block.name !== "string"
-        )
-          return [];
-        const input =
-          block.input && typeof block.input === "object" && !Array.isArray(block.input)
-            ? (block.input as Record<string, unknown>)
-            : {};
-        return [{ id: block.id, name: block.name, input }];
       });
-      const inputTokens = data.usage?.input_tokens;
-      const outputTokens = data.usage?.output_tokens;
-      const usage =
-        typeof inputTokens === "number" &&
-        Number.isFinite(inputTokens) &&
-        typeof outputTokens === "number" &&
-        Number.isFinite(outputTokens)
-          ? { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens }
-          : null;
-      const stopReason =
-        data.stop_reason === "tool_use" || data.stop_reason === "max_tokens"
-          ? data.stop_reason
-          : "end_turn";
-
-      return {
-        text: blocks
-          .filter((block) => block.type === "text" && typeof block.text === "string")
-          .map((block) => block.text!)
-          .join("\n"),
-        toolCalls,
-        stopReason,
-        usage,
-      };
     },
   };
 }

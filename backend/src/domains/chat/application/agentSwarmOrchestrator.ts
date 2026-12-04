@@ -37,6 +37,7 @@ import { createSwarmTelemetrySink } from "./swarmTelemetrySink.js";
 import { parseVerificationAudit } from "./verificationAudit.js";
 import { evaluateVerificationTrigger } from "./verificationGate.js";
 import {
+  deriveSpecialistBudgetLimits,
   runDynamicLeadOrchestrator,
   type PriorSwarmThreadSnapshot,
 } from "./dynamicLeadOrchestrator.js";
@@ -49,7 +50,7 @@ import {
 } from "./swarmModelTier.js";
 import type { SwarmToolTurnAdapter } from "./swarmToolTurnAdapter.js";
 import type { SwarmToolCoalescer, SwarmToolDefinition } from "./swarmWorkspaceTools.js";
-import type { SwarmSessionExtraTool } from "./swarmToolSession.js";
+import type { SwarmSessionExtraTool, SwarmToolSessionBudgetLimits } from "./swarmToolSession.js";
 
 const MAX_SPECIALIST_AGENTS = 4;
 const MIN_SPECIALIST_AGENTS = 2;
@@ -294,6 +295,7 @@ export interface AgentSessionRequest {
   params: LlmGenerateParams;
   signal?: AbortSignal | undefined;
   remainingBudgetMs: () => number;
+  budgetLimits?: SwarmToolSessionBudgetLimits | undefined;
   onModelCall?: ((usage: NonNullable<LlmGenerateResult["usage"]> | null) => void) | undefined;
   onDelta?: ((delta: string) => void) | undefined;
   onToolEvent?: ((event: AgentSessionToolActivity) => void) | undefined;
@@ -1295,6 +1297,7 @@ async function runAgentSwarmOrchestrationInternal(
                   params: specialistParams,
                   signal: agentControllers.get(agent.id)?.controller.signal,
                   remainingBudgetMs: specialistLease.remainingMs,
+                  budgetLimits: deriveSpecialistBudgetLimits(specialistLease.remainingMs()),
                   onModelCall,
                   ...(params.onDelta ? { onDelta: onAgentDelta } : {}),
                   onToolEvent,

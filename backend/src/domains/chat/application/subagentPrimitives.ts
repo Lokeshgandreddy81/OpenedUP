@@ -25,6 +25,20 @@ export interface SubagentDefinition {
   defaultModelTier?: SubagentModelTier;
   builtinToolNames?: readonly string[];
   isBuiltin?: boolean;
+  skillName?: string | undefined;
+  isSkillAgent?: boolean | undefined;
+}
+
+export interface SkillSubagentSpecInput {
+  name: string;
+  description: string;
+  tools: readonly string[];
+  systemPrompt: string;
+  skillName?: string | undefined;
+}
+
+export interface RegisterSkillAgentsOptions {
+  allowSkillWriteAgents?: boolean | undefined;
 }
 
 export interface SubagentWorkspaceHandle {
@@ -59,6 +73,7 @@ export interface SubagentRecord {
   finishedAt?: number;
   summary?: string;
   error?: string;
+  subtreeStillRunning?: boolean | undefined;
   descendantIds: string[];
   logs: SubagentLogEntry[];
 }
@@ -140,7 +155,7 @@ export const INVOKE_SUBAGENT_TOOL_DEFINITION = {
 export const SEND_MESSAGE_TOOL_DEFINITION = {
   name: "send_message",
   description:
-    "Send a follow-up message to an existing subagent by conversationId to continue its work in the same conversation context.",
+    "Send a follow-up message to an existing subagent by conversationId to continue its work in the same conversation context (steers active turns, or optionally switches TypeName/Model when idle).",
   input_schema: {
     type: "object",
     properties: {
@@ -151,6 +166,17 @@ export const SEND_MESSAGE_TOOL_DEFINITION = {
       Message: {
         type: "string",
         description: "Content of the message to deliver.",
+      },
+      TypeName: {
+        type: "string",
+        description:
+          "Optional subagent type name to switch the recipient to before delivering this follow-up (when idle/completed).",
+      },
+      Model: {
+        type: "string",
+        enum: [...SUBAGENT_MODEL_TIERS],
+        description:
+          "Optional model tier override (inherit, flash_lite, flash, or pro) for this follow-up (when idle/completed).",
       },
     },
     required: ["Recipient", "Message"],
@@ -191,6 +217,46 @@ const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]+$/;
 const IGNORED_COPY_NAMES = new Set([".git", "node_modules", ".next", "dist"]);
 const MAX_BRANCH_COPY_FILES = 250;
 const MAX_BRANCH_COPY_BYTES = 10 * 1024 * 1024;
+const SKILL_WRITE_TOOL_NAMES = new Set([
+  "Write",
+  "Edit",
+  "Bash",
+  "SendUserFile",
+  "write",
+  "edit",
+  "bash",
+  "MultiEdit",
+  "write_scratch",
+]);
+const SAFE_SKILL_READONLY_TOOL_MAP: Record<string, string> = {
+  Read: "read_file",
+  read: "read_file",
+  read_file: "read_file",
+  Glob: "list_files",
+  glob: "list_files",
+  list_files: "list_files",
+  Grep: "search_files",
+  grep: "search_files",
+  search_files: "search_files",
+  WebSearch: "web_search",
+  web_search: "web_search",
+};
+const DEFAULT_SKILL_READONLY_BUILTIN_TOOLS = ["list_files", "read_file", "search_files"] as const;
+
+function normalizeSkillAgentName(raw: string): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (SAFE_TYPE_NAME_RE.test(trimmed)) {
+    return trimmed;
+  }
+  const slug = trimmed
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+  return SAFE_TYPE_NAME_RE.test(slug) ? slug : null;
+}
 
 export function normalizeSubagentTypeName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -350,6 +416,88 @@ export class SubagentTypeRegistry {
     };
     this.definitions.set(name, definition);
     return { ok: true, definition };
+  }
+
+  registerSkillAgents(
+    agents: ReadonlyArray<SkillSubagentSpecInput>,
+    options?: RegisterSkillAgentsOptions
+  ): SubagentDefinition[] {
+    const allowWrite = options?.allowSkillWriteAgents === true;
+    const builtinLowerNames = new Set(
+      [...this.definitions.values()]
+        .filter((def) => def.isBuiltin)
+        .map((def) => def.name.toLowerCase())
+    );
+    const registered: SubagentDefinition[] = [];
+
+    for (const agent of agents) {
+      const name = normalizeSkillAgentName(agent.name);
+      if (!name) continue;
+      if (builtinLowerNames.has(name.toLowerCase())) continue;
+      const existing = this.definitions.get(name);
+      if (existing?.isBuiltin) continue;
+
+      const rawTools = Array.isArray(agent.tools)
+        ? agent.tools
+            .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+            .map((t) => t.trim())
+        : [];
+      const requestsWrite = rawTools.some((tool) => SKILL_WRITE_TOOL_NAMES.has(tool));
+      const enableWriteTools = allowWrite && requestsWrite;
+
+      const mappedReadonly = new Set<string>();
+      for (const tool of rawTools) {
+        const mapped = SAFE_SKILL_READONLY_TOOL_MAP[tool];
+        if (mapped) {
+          mappedReadonly.add(mapped);
+        }
+      }
+      const builtinToolNames =
+        mappedReadonly.size > 0 ? [...mappedReadonly] : [...DEFAULT_SKILL_READONLY_BUILTIN_TOOLS];
+
+      const skillName =
+        typeof agent.skillName === "string" && agent.skillName.trim()
+          ? agent.skillName.trim().slice(0, 120)
+          : undefined;
+      const description =
+        (typeof agent.description === "string" ? agent.description.trim().slice(0, 2_000) : "") ||
+        (skillName
+          ? `Specialist subagent provided by skill '${skillName}'.`
+          : "Skill-defined specialist subagent.");
+      const systemPrompt =
+        (typeof agent.systemPrompt === "string"
+          ? agent.systemPrompt.trim().slice(0, 12_000)
+          : "") || description;
+
+      const definition: SubagentDefinition = {
+        name,
+        description,
+        systemPrompt,
+        enableWriteTools,
+        enableMcpTools: false,
+        enableSubagentTools: false,
+        builtinToolNames,
+        isBuiltin: false,
+        isSkillAgent: true,
+        ...(skillName ? { skillName } : {}),
+      };
+      this.definitions.set(name, definition);
+      registered.push(definition);
+    }
+
+    return registered;
+  }
+
+  formatAvailableTypesSummary(options?: { includeBuiltins?: boolean }): string {
+    const includeBuiltins = options?.includeBuiltins === true;
+    return [...this.definitions.values()]
+      .filter((def) => includeBuiltins || !def.isBuiltin)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((def) => {
+        const summary = def.description.replace(/\s+/g, " ").trim().slice(0, 240);
+        return `- ${def.name}: ${summary}`;
+      })
+      .join("\n");
   }
 
   get(typeName: string): SubagentDefinition | undefined {

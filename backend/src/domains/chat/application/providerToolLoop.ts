@@ -1,8 +1,22 @@
-import type { ProviderId } from "@charan-interiors/contracts";
+import type { ChatAgentToolEvent, ProviderId } from "@charan-interiors/contracts";
+import { createDoomLoopGuard, type DoomLoopGuard } from "./doomLoopGuard.js";
+import { spillOversizedToolOutput } from "./toolOutputSpill.js";
+import type { RunPermissionCoordinator } from "./toolPermissionGate.js";
+import {
+  accumulateToolTurnUsage,
+  applyHistoryToolPruning,
+  compactHistoryOnContextOverflow,
+  runTurnWithResilience,
+  toAbortError,
+} from "./agentLoopResilience.js";
 import type {
+  SwarmToolCall,
+  SwarmToolStreamEvent,
   SwarmToolTurnAdapter,
   SwarmToolTurnDefinition,
   SwarmToolTurnMessage,
+  SwarmToolTurnResult,
+  SwarmToolTurnUsage,
 } from "./swarmToolTurnAdapter.js";
 
 export interface ProviderToolTrace {
@@ -23,6 +37,21 @@ export interface ProviderToolLoopOptions {
   signal?: AbortSignal;
   preloadSkills?: Array<{ name: string; body: string }>;
   onActivity?: (summary: string) => void;
+  onDelta?: ((delta: string) => void) | undefined;
+  onToolEvent?: ((event: ChatAgentToolEvent) => void) | undefined;
+  stream?: boolean | undefined;
+  agentId?: string | undefined;
+  workspaceDir?: string | undefined;
+  permissionCoordinator?: RunPermissionCoordinator | undefined;
+  doomLoopGuard?: DoomLoopGuard | undefined;
+  disableDoomLoopGuard?: boolean | undefined;
+  onContextOverflowCompact?:
+    ((history: SwarmToolTurnMessage[]) => Promise<SwarmToolTurnMessage[] | null>) | undefined;
+  disableAutoContinue?: boolean | undefined;
+  disableToolPruning?: boolean | undefined;
+  pruneKeepRecentTurns?: number | undefined;
+  maxOutputContinuations?: number | undefined;
+  sleep?: ((ms: number, signal?: AbortSignal) => Promise<void>) | undefined;
   consumeSteeringNotes?: () => string[];
   consumePendingNotifications?: () => string[];
   waitForPendingWakeup?: (signal?: AbortSignal) => Promise<string[] | null>;
@@ -42,6 +71,39 @@ export interface ProviderToolLoopResult {
   stopReason: string;
   modelUsed: string;
   providerUsed: ProviderId;
+  usage?: SwarmToolTurnUsage;
+  streamedDelta?: boolean;
+}
+
+interface SettledToolOutcome {
+  trace: ProviderToolTrace;
+  result: Record<string, unknown>;
+}
+
+const DEFAULT_MAX_OUTPUT_CONTINUATIONS = 2;
+const DEFAULT_PRUNE_KEEP_RECENT_TURNS = 2;
+const AUTO_CONTINUE_PROMPT =
+  "Your previous response reached the output token limit. Continue directly from where you stopped without repeating earlier sections.";
+
+function buildToolOutcome(
+  call: SwarmToolCall,
+  content: string,
+  isError: boolean
+): SettledToolOutcome {
+  return {
+    trace: {
+      toolName: call.name,
+      input: call.input,
+      output: content,
+      isError,
+    },
+    result: {
+      type: "tool_result",
+      tool_use_id: call.id,
+      content,
+      ...(isError ? { is_error: true } : {}),
+    },
+  };
 }
 
 function toTurnDefinitions(tools: readonly unknown[]): SwarmToolTurnDefinition[] {
@@ -76,16 +138,27 @@ function normalizeTurnMessages(
 
 /**
  * Provider-neutral tool loop powered by SwarmToolTurnAdapter (Anthropic, Gemini, OpenAI-compatible).
- * Supports parallel tool execution, steering notes, live history accessor, and reactive wakeup.
+ * Supports streaming with early tool dispatch, permission/doom-loop guards, output spilling,
+ * context-overflow pruning/compaction, transient retries, auto-continuation, steering notes,
+ * live history accessor, and reactive wakeup.
  */
 export async function runProviderToolLoop(
   options: ProviderToolLoopOptions
 ): Promise<ProviderToolLoopResult> {
   const maxIterations = options.maxIterations ?? 20;
   const maxOutputTokens = options.maxTokens ?? 4_096;
+  const maxOutputContinuations = Math.max(
+    0,
+    Math.floor(options.maxOutputContinuations ?? DEFAULT_MAX_OUTPUT_CONTINUATIONS)
+  );
+  const agentId = options.agentId ?? "lead";
+  const doomLoopGuard = options.disableDoomLoopGuard
+    ? null
+    : (options.doomLoopGuard ?? createDoomLoopGuard());
   const turnTools = toTurnDefinitions(options.tools);
   const conversationHistory = normalizeTurnMessages(options.messages);
   const toolTraces: ProviderToolTrace[] = [];
+  const turnUsages: Array<SwarmToolTurnUsage | null> = [];
 
   if (options.preloadSkills?.length) {
     for (const [idx, skill] of options.preloadSkills.entries()) {
@@ -113,9 +186,100 @@ export async function runProviderToolLoop(
     conversationHistory.map(({ role, content }) => ({ role, content }))
   );
 
+  const executeSingleToolCall = async (
+    call: SwarmToolCall,
+    startedToolIds: Set<string>
+  ): Promise<SettledToolOutcome> => {
+    if (!startedToolIds.has(call.id)) {
+      startedToolIds.add(call.id);
+      options.onToolEvent?.({
+        id: call.id,
+        agentId,
+        toolName: call.name,
+        status: "running",
+        summary: `Running ${call.name}`,
+      });
+    }
+    const startedAt = Date.now();
+    const emitTerminal = (status: "completed" | "failed", summary: string) => {
+      options.onToolEvent?.({
+        id: call.id,
+        agentId,
+        toolName: call.name,
+        status,
+        summary,
+        durationMs: Math.max(0, Date.now() - startedAt),
+      });
+    };
+
+    if (options.signal?.aborted) {
+      emitTerminal("failed", `${call.name} cancelled`);
+      return buildToolOutcome(call, "Error: Tool execution was cancelled.", true);
+    }
+
+    if (call.inputError === "invalid_arguments") {
+      emitTerminal("failed", `Invalid arguments for ${call.name}`);
+      return buildToolOutcome(call, "Error: Invalid JSON arguments for tool call.", true);
+    }
+
+    if (doomLoopGuard) {
+      const loopCheck = doomLoopGuard.checkBeforeExecute(call.name, call.input);
+      if (loopCheck.blocked) {
+        const msg = `Error: ${loopCheck.reason ?? `Blocked repetitive call to "${call.name}".`}`;
+        emitTerminal("failed", `Blocked repetitive ${call.name} call`);
+        return buildToolOutcome(call, msg, true);
+      }
+    }
+
+    if (options.permissionCoordinator) {
+      const decision = await options.permissionCoordinator.evaluateToolCall(
+        call.name,
+        call.input,
+        options.signal ? { signal: options.signal } : undefined
+      );
+      if (decision.decision === "deny") {
+        emitTerminal("failed", `Permission denied for ${call.name}`);
+        return buildToolOutcome(call, `Error: ${decision.reason}`, true);
+      }
+    }
+
+    options.onActivity?.(`Executing ${call.name}`);
+    let result: { content: string; isError?: boolean };
+    try {
+      result = await options.executeCustomTool(call.name, call.input);
+    } catch (err) {
+      result = {
+        content: `Error: ${err instanceof Error ? err.message : "Tool execution failed."}`,
+        isError: true,
+      };
+    }
+
+    const isError = Boolean(result.isError);
+    doomLoopGuard?.recordResult(call.name, call.input, isError);
+
+    let finalContent = result.content;
+    if (options.workspaceDir?.trim()) {
+      const spilled = await spillOversizedToolOutput({
+        toolName: call.name,
+        output: result.content,
+        workspaceDir: options.workspaceDir,
+      });
+      finalContent = spilled.content;
+    }
+
+    emitTerminal(
+      isError ? "failed" : "completed",
+      isError ? `${call.name} failed` : `Completed ${call.name}`
+    );
+    return buildToolOutcome(call, finalContent, isError);
+  };
+
   let iteration = 0;
   let finalText = "";
   let lastStopReason = "end_turn";
+  let didStreamDelta = false;
+  let continuationsUsed = 0;
+  const continuationParts: string[] = [];
 
   while (iteration < maxIterations) {
     if (options.signal?.aborted) break;
@@ -139,21 +303,141 @@ export async function runProviderToolLoop(
       });
     }
 
+    if (!options.disableToolPruning) {
+      const pruned = applyHistoryToolPruning(conversationHistory, {
+        keepRecentTurns: options.pruneKeepRecentTurns ?? DEFAULT_PRUNE_KEEP_RECENT_TURNS,
+      });
+      if (pruned.changed) {
+        conversationHistory.splice(0, conversationHistory.length, ...pruned.history);
+      }
+    }
+
     iteration += 1;
-    const turn = await options.adapter.runToolTurn({
-      messages: conversationHistory,
-      systemPrompt: options.systemInstruction,
-      tools: turnTools,
-      signal: options.signal ?? new AbortController().signal,
-      maxOutputTokens,
+
+    let attemptEmittedOutput = false;
+    let attemptStreamedText = false;
+    let dispatchedInAttempt: Array<{ callId: string; promise: Promise<SettledToolOutcome> }> = [];
+    let startedToolIdsInAttempt = new Set<string>();
+
+    const turn = await runTurnWithResilience({
+      signal: options.signal,
+      sleep: options.sleep,
+      hasEmittedOutput: () => attemptEmittedOutput || dispatchedInAttempt.length > 0,
+      onContextOverflow: async () => {
+        const recovered = await compactHistoryOnContextOverflow({
+          history: conversationHistory,
+          onCompact: options.onContextOverflowCompact,
+        });
+        if (recovered.recovered) {
+          conversationHistory.splice(0, conversationHistory.length, ...recovered.history);
+          return true;
+        }
+        return false;
+      },
+      invoke: async (): Promise<SwarmToolTurnResult> => {
+        attemptEmittedOutput = false;
+        attemptStreamedText = false;
+        dispatchedInAttempt = [];
+        startedToolIdsInAttempt = new Set<string>();
+
+        const turnParams = {
+          messages: [...conversationHistory],
+          systemPrompt: options.systemInstruction,
+          tools: turnTools,
+          signal: options.signal ?? new AbortController().signal,
+          maxOutputTokens,
+        };
+
+        const shouldStream = Boolean(
+          options.adapter.streamToolTurn &&
+          options.stream !== false &&
+          (options.stream === true || options.onDelta || options.onToolEvent)
+        );
+        if (shouldStream && options.adapter.streamToolTurn) {
+          try {
+            return await options.adapter.streamToolTurn(
+              turnParams,
+              (event: SwarmToolStreamEvent) => {
+                if (event.type === "text_delta") {
+                  if (event.delta.length > 0) {
+                    attemptEmittedOutput = true;
+                    attemptStreamedText = true;
+                    didStreamDelta = true;
+                    options.onDelta?.(event.delta);
+                  }
+                } else if (event.type === "tool_call_start") {
+                  startedToolIdsInAttempt.add(event.id);
+                  options.onToolEvent?.({
+                    id: event.id,
+                    agentId,
+                    toolName: event.name,
+                    status: "running",
+                    summary: `Running ${event.name}`,
+                  });
+                } else if (event.type === "tool_call_ready") {
+                  const promise = executeSingleToolCall(event.toolCall, startedToolIdsInAttempt);
+                  dispatchedInAttempt.push({ callId: event.toolCall.id, promise });
+                }
+              }
+            );
+          } catch (err) {
+            if (dispatchedInAttempt.length > 0) {
+              await Promise.allSettled(dispatchedInAttempt.map((entry) => entry.promise));
+            }
+            throw err;
+          }
+        }
+
+        return options.adapter.runToolTurn(turnParams);
+      },
     });
 
+    turnUsages.push(turn.usage);
     lastStopReason = turn.stopReason;
-    if (turn.text) {
-      finalText = turn.text;
+
+    if (options.signal?.aborted || turn.stopReason === "aborted") {
+      if (dispatchedInAttempt.length > 0) {
+        await Promise.allSettled(dispatchedInAttempt.map((entry) => entry.promise));
+      }
+      break;
+    }
+
+    if (
+      turn.toolCalls.length === 0 &&
+      !attemptStreamedText &&
+      turn.text.length > 0 &&
+      options.onDelta
+    ) {
+      didStreamDelta = true;
+      options.onDelta(turn.text);
     }
 
     if (turn.stopReason !== "tool_use" || turn.toolCalls.length === 0) {
+      if (
+        turn.stopReason === "max_tokens" &&
+        !options.disableAutoContinue &&
+        continuationsUsed < maxOutputContinuations &&
+        !options.signal?.aborted
+      ) {
+        if (turn.text) {
+          continuationParts.push(turn.text);
+        }
+        finalText = continuationParts.join("");
+        continuationsUsed += 1;
+        conversationHistory.push({ role: "assistant", content: turn.text });
+        conversationHistory.push({ role: "user", content: AUTO_CONTINUE_PROMPT });
+        continue;
+      }
+
+      if (continuationParts.length > 0) {
+        if (turn.text) {
+          continuationParts.push(turn.text);
+        }
+        finalText = continuationParts.join("");
+      } else if (turn.text) {
+        finalText = turn.text;
+      }
+
       const wakeupNotifications = options.waitForPendingWakeup
         ? await options.waitForPendingWakeup(options.signal)
         : null;
@@ -165,9 +449,15 @@ export async function runProviderToolLoop(
           role: "user",
           content: wakeupNotifications.join("\n\n"),
         });
+        continuationParts.length = 0;
+        continuationsUsed = 0;
         continue;
       }
       break;
+    }
+
+    if (turn.text) {
+      finalText = turn.text;
     }
 
     const assistantBlocks: Array<Record<string, unknown>> = [];
@@ -184,57 +474,25 @@ export async function runProviderToolLoop(
     }
     conversationHistory.push({ role: "assistant", content: assistantBlocks });
 
-    const settledTools = await Promise.all(
-      turn.toolCalls.map(async (call) => {
-        if (options.signal?.aborted) {
-          return {
-            trace: {
-              toolName: call.name,
-              input: call.input,
-              output: "Error: Tool execution was cancelled.",
-              isError: true,
-            },
-            result: {
-              type: "tool_result",
-              tool_use_id: call.id,
-              content: "Error: Tool execution was cancelled.",
-              is_error: true,
-            },
-          };
-        }
-        if (call.inputError === "invalid_arguments") {
-          const errMsg = "Error: Invalid JSON arguments for tool call.";
-          return {
-            trace: { toolName: call.name, input: call.input, output: errMsg, isError: true },
-            result: { type: "tool_result", tool_use_id: call.id, content: errMsg, is_error: true },
-          };
-        }
-        options.onActivity?.(`Executing ${call.name}`);
-        let result: { content: string; isError?: boolean };
-        try {
-          result = await options.executeCustomTool(call.name, call.input);
-        } catch (err) {
-          result = {
-            content: `Error: ${err instanceof Error ? err.message : "Tool execution failed."}`,
-            isError: true,
-          };
-        }
-        return {
-          trace: {
-            toolName: call.name,
-            input: call.input,
-            output: result.content,
-            isError: Boolean(result.isError),
-          },
-          result: {
-            type: "tool_result",
-            tool_use_id: call.id,
-            content: result.content,
-            ...(result.isError ? { is_error: true } : {}),
-          },
-        };
-      })
-    );
+    const byCallId = new Map<string, Array<Promise<SettledToolOutcome>>>();
+    for (const entry of dispatchedInAttempt) {
+      const queue = byCallId.get(entry.callId);
+      if (queue) {
+        queue.push(entry.promise);
+      } else {
+        byCallId.set(entry.callId, [entry.promise]);
+      }
+    }
+
+    const orderedPromises = turn.toolCalls.map((call) => {
+      const alreadyDispatched = byCallId.get(call.id)?.shift();
+      if (alreadyDispatched) {
+        return alreadyDispatched;
+      }
+      return executeSingleToolCall(call, startedToolIdsInAttempt);
+    });
+
+    const settledTools = await Promise.all(orderedPromises);
 
     const toolResultBlocks: Array<Record<string, unknown>> = [];
     for (const entry of settledTools) {
@@ -245,10 +503,10 @@ export async function runProviderToolLoop(
   }
 
   if (options.signal?.aborted) {
-    throw options.signal.reason instanceof Error
-      ? options.signal.reason
-      : new DOMException("The operation was aborted.", "AbortError");
+    throw toAbortError(options.signal);
   }
+
+  const totalUsage = accumulateToolTurnUsage(turnUsages);
 
   return {
     finalText: finalText || "Task completed.",
@@ -257,5 +515,7 @@ export async function runProviderToolLoop(
     stopReason: lastStopReason,
     modelUsed: options.adapter.modelUsed,
     providerUsed: options.adapter.providerId,
+    ...(totalUsage ? { usage: totalUsage } : {}),
+    streamedDelta: didStreamDelta,
   };
 }

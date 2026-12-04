@@ -9,7 +9,10 @@ import {
   handleChat,
   handleChatStream,
   handleSteerActiveRun,
+  handleResolvePermission,
   handleCancelSwarmAgent,
+  handleListSubagentRuns,
+  handleMessageSubagentRun,
   handleChapterChat,
   handleChapterChatStream,
   handleGetChatPreferences,
@@ -44,14 +47,26 @@ chatRouter.post(
   validateBody(ChatRequestSchema),
   asyncHandler(handleChatStream)
 );
+chatRouter.post("/chat/runs/:runId/steer", chatRateLimiter, asyncHandler(handleSteerActiveRun));
 chatRouter.post(
-  "/chat/runs/:runId/steer",
+  "/chat/runs/:runId/permissions/:permissionId",
   chatRateLimiter,
-  asyncHandler(handleSteerActiveRun)
+  asyncHandler(handleResolvePermission)
 );
 chatRouter.post(
   "/chat/swarm/:swarmId/agents/:agentId/cancel",
   asyncHandler(handleCancelSwarmAgent)
+);
+chatRouter.get(
+  "/chat/conversations/:conversationId/subagents",
+  requireSupabaseUser,
+  asyncHandler(handleListSubagentRuns)
+);
+chatRouter.post(
+  "/chat/conversations/:conversationId/subagents/:subagentId/message",
+  requireSupabaseUser,
+  chatRateLimiter,
+  asyncHandler(handleMessageSubagentRun)
 );
 chatRouter.post(
   "/chat/chapter",
@@ -67,11 +82,7 @@ chatRouter.post(
   asyncHandler(handleChapterChatStream)
 );
 chatRouter.get("/chat/skills", handleGetSkills);
-chatRouter.get(
-  "/chat/preferences",
-  requireSupabaseUser,
-  asyncHandler(handleGetChatPreferences)
-);
+chatRouter.get("/chat/preferences", requireSupabaseUser, asyncHandler(handleGetChatPreferences));
 chatRouter.put(
   "/chat/preferences",
   requireSupabaseUser,

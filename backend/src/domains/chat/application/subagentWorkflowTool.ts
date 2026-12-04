@@ -5,11 +5,12 @@ import path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { ChatProgressEvent } from "@charan-interiors/contracts";
+import { classifyProviderFailure } from "../providers/providerErrors.js";
 
 export const RUN_WORKFLOW_TOOL_DEFINITION = {
   name: "run_workflow",
   description:
-    "Run a Python workflow script that orchestrates multiple agents and tool calls with agent(), parallel(), pipeline(), phase(), call_tool(), and args.",
+    "Run a Python workflow script that orchestrates agents, direct LLM calls, and tool calls with agent(), llm(), parallel(), pipeline(), phase(), call_tool(), and args (agent() and llm() support schema= JSON Schema validation and retries=).",
   input_schema: {
     type: "object",
     properties: {
@@ -72,7 +73,21 @@ export interface CreateWorkflowToolExecutorParams {
     model: string;
     workspace: string;
     signal: AbortSignal;
-  }) => Promise<{ ok: boolean; conversationId?: string; text: string; error?: string }>;
+  }) => Promise<{
+    ok: boolean;
+    conversationId?: string;
+    text: string;
+    error?: string;
+    limit?: boolean;
+  }>;
+  runLlmTask?:
+    | ((params: {
+        prompt: string;
+        system?: string;
+        model?: string;
+        signal: AbortSignal;
+      }) => Promise<{ ok: boolean; text: string; error?: string; limit?: boolean }>)
+    | undefined;
   callWorkflowTool: (
     toolName: string,
     input: Record<string, unknown>,
@@ -95,6 +110,7 @@ import contextlib
 import concurrent.futures
 import json
 import os
+import re
 import urllib.request
 
 _BRIDGE_URL = os.environ["SARA_WORKFLOW_BRIDGE_URL"]
@@ -116,17 +132,235 @@ def _rpc(endpoint, payload):
     with urllib.request.urlopen(req, timeout=120) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
-def agent(prompt, role="Workflow Worker", type_name="self", model="inherit", workspace="inherit"):
-    res = _rpc("/agent", {
-        "prompt": str(prompt),
-        "role": str(role),
-        "typeName": str(type_name),
-        "model": str(model),
-        "workspace": str(workspace),
-    })
-    if not res.get("ok"):
-        raise RuntimeError(res.get("error") or "Workflow agent execution failed")
-    return res.get("text", "")
+def _extract_json_value(raw_text):
+    text = (raw_text if isinstance(raw_text, str) else str(raw_text or "")).strip()
+    if not text:
+        raise ValueError("Empty output; expected valid JSON.")
+    try:
+        return json.loads(text)
+    except Exception:
+        pass
+    last_err = None
+    if text.startswith("\`\`\`") and text.endswith("\`\`\`"):
+        stripped = re.sub(r"^\`\`\`(?:json|JSON)?\\s*", "", text)
+        stripped = re.sub(r"\\s*\`\`\`$", "", stripped).strip()
+        if stripped:
+            try:
+                return json.loads(stripped)
+            except Exception as exc:
+                last_err = exc
+    candidates = re.findall(
+        r"(?m)^\`\`\`(?:json|JSON)?[ \\t]*\\r?\\n([\\s\\S]*?)^[ \\t]*\`\`\`[ \\t]*$",
+        text,
+    )
+    candidates.extend(re.findall(r"\`\`\`(?:json|JSON)?\\s*([\\s\\S]*?)\`\`\`", text))
+    for block in candidates:
+        candidate = block.strip()
+        if not candidate:
+            continue
+        try:
+            return json.loads(candidate)
+        except Exception as exc:
+            last_err = exc
+    if last_err is not None:
+        raise last_err
+    raise ValueError(f"Output is not valid JSON: {text[:160]}")
+
+def _json_type_name(value):
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int):
+        return "integer"
+    if isinstance(value, float):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, list):
+        return "array"
+    if isinstance(value, dict):
+        return "object"
+    return type(value).__name__
+
+def _matches_json_type(value, expected_type):
+    if expected_type == "null":
+        return value is None
+    if expected_type == "boolean":
+        return isinstance(value, bool)
+    if expected_type == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected_type == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected_type == "string":
+        return isinstance(value, str)
+    if expected_type == "array":
+        return isinstance(value, list)
+    if expected_type == "object":
+        return isinstance(value, dict)
+    return True
+
+def _json_equal(a, b):
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a == b
+    if isinstance(a, dict) and isinstance(b, dict):
+        if set(a.keys()) != set(b.keys()):
+            return False
+        return all(_json_equal(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_json_equal(x, y) for x, y in zip(a, b))
+    return a == b
+
+def _validate_schema(value, schema, path="root"):
+    if not isinstance(schema, dict):
+        return [f"{path}: invalid schema definition"]
+    errors = []
+    expected_type = schema.get("type")
+    if expected_type is not None:
+        allowed_types = expected_type if isinstance(expected_type, list) else [expected_type]
+        if not any(_matches_json_type(value, t) for t in allowed_types):
+            expected_label = " | ".join(str(t) for t in allowed_types)
+            return [f"{path}: expected {expected_label}, got {_json_type_name(value)}"]
+
+    if "enum" in schema and isinstance(schema["enum"], list):
+        enum_vals = schema["enum"]
+        if not any(_json_equal(value, opt) for opt in enum_vals):
+            errors.append(f"{path}: value {json.dumps(value)} not in enum {json.dumps(enum_vals)}")
+
+    if isinstance(value, dict):
+        props = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+        required = schema.get("required") if isinstance(schema.get("required"), list) else []
+        for req_key in required:
+            if req_key not in value:
+                errors.append(f"{path}.{req_key}: missing required field")
+        for prop_key, prop_schema in props.items():
+            if prop_key in value and isinstance(prop_schema, dict):
+                errors.extend(_validate_schema(value[prop_key], prop_schema, f"{path}.{prop_key}"))
+        addl = schema.get("additionalProperties")
+        if addl is False:
+            for key in value:
+                if key not in props:
+                    errors.append(f"{path}.{key}: unexpected additional property")
+        elif isinstance(addl, dict):
+            for key, val in value.items():
+                if key not in props:
+                    errors.extend(_validate_schema(val, addl, f"{path}.{key}"))
+
+    if isinstance(value, list):
+        items_schema = schema.get("items")
+        if isinstance(items_schema, dict):
+            for idx, item in enumerate(value):
+                errors.extend(_validate_schema(item, items_schema, f"{path}[{idx}]"))
+        elif isinstance(items_schema, list):
+            for idx, item in enumerate(value):
+                if idx < len(items_schema) and isinstance(items_schema[idx], dict):
+                    errors.extend(_validate_schema(item, items_schema[idx], f"{path}[{idx}]"))
+
+    return errors
+
+def _clamp_retries(retries):
+    if retries is None or isinstance(retries, bool):
+        return 0
+    try:
+        return max(0, min(3, int(retries)))
+    except (TypeError, ValueError):
+        return 0
+
+def _run_with_resilience(rpc_fn, base_prompt, schema=None, retries=0, default_error="Workflow call failed"):
+    if schema is not None and not isinstance(schema, dict):
+        raise TypeError("schema must be a JSON Schema dict when provided")
+    max_retries = _clamp_retries(retries)
+    prompt_str = str(base_prompt)
+    if schema is not None:
+        current_prompt = (
+            f"{prompt_str}\\n\\n"
+            f"Respond ONLY with valid JSON matching this JSON Schema (no extra prose):\\n"
+            f"{json.dumps(schema)}"
+        )
+    else:
+        current_prompt = prompt_str
+
+    last_error = default_error
+    for attempt in range(max_retries + 1):
+        res = rpc_fn(current_prompt)
+        if not res.get("ok"):
+            last_error = res.get("error") or default_error
+            if res.get("limit"):
+                raise RuntimeError(last_error)
+            if attempt < max_retries:
+                continue
+            raise RuntimeError(last_error)
+
+        raw_text = "" if res.get("text") is None else res.get("text")
+        if schema is None:
+            return raw_text
+
+        try:
+            parsed_value = _extract_json_value(raw_text)
+            validation_errors = _validate_schema(parsed_value, schema, "root")
+        except Exception as exc:
+            validation_errors = [f"root: invalid JSON ({exc})"]
+
+        if not validation_errors:
+            return parsed_value
+
+        details = "; ".join(validation_errors[:8])
+        if len(validation_errors) > 8:
+            details += f"; ...and {len(validation_errors) - 8} more"
+        last_error = f"Schema validation failed: {details}"
+        if attempt < max_retries:
+            current_prompt = (
+                f"{prompt_str}\\n\\n"
+                f"Previous output failed JSON Schema validation: {details}\\n"
+                f"Required JSON Schema: {json.dumps(schema)}\\n"
+                f"Respond ONLY with corrected valid JSON."
+            )
+            continue
+        raise RuntimeError(last_error)
+
+    raise RuntimeError(last_error)
+
+def agent(
+    prompt,
+    role="Workflow Worker",
+    type_name="self",
+    model="inherit",
+    workspace="inherit",
+    schema=None,
+    retries=0,
+):
+    role_str = "Workflow Worker" if role is None else str(role)
+    type_str = "self" if type_name is None else str(type_name)
+    model_str = "inherit" if model is None else str(model)
+    workspace_str = "inherit" if workspace is None else str(workspace)
+    return _run_with_resilience(
+        lambda effective_prompt: _rpc("/agent", {
+            "prompt": effective_prompt,
+            "role": role_str,
+            "typeName": type_str,
+            "model": model_str,
+            "workspace": workspace_str,
+        }),
+        prompt,
+        schema=schema,
+        retries=retries,
+        default_error="Workflow agent execution failed",
+    )
+
+def llm(prompt, system="", model="inherit", schema=None, retries=0):
+    system_str = "" if system is None else str(system)
+    model_str = "inherit" if model is None else str(model)
+    return _run_with_resilience(
+        lambda effective_prompt: _rpc("/llm", {
+            "prompt": effective_prompt,
+            "system": system_str,
+            "model": model_str,
+        }),
+        prompt,
+        schema=schema,
+        retries=retries,
+        default_error="Workflow LLM execution failed",
+    )
 
 def call_tool(name, **kwargs):
     res = _rpc("/call_tool", {"name": str(name), "input": kwargs})
@@ -195,6 +429,7 @@ namespace = {
     "__file__": script_file,
     "args": agy_workflow.args,
     "agent": agy_workflow.agent,
+    "llm": agy_workflow.llm,
     "call_tool": agy_workflow.call_tool,
     "parallel": agy_workflow.parallel,
     "pipeline": agy_workflow.pipeline,
@@ -217,6 +452,13 @@ except Exception as exc:
     sys.stderr.write(tb)
     sys.exit(1)
 `;
+
+export function isLimitFailure(error?: string, limitFlag?: boolean): boolean {
+  if (limitFlag === true) return true;
+  if (!error) return false;
+  const category = classifyProviderFailure(error);
+  return category === "rate_limit" || category === "authentication";
+}
 
 function isInsideDir(root: string, target: string): boolean {
   const rel = path.relative(path.resolve(root), path.resolve(target));
@@ -366,6 +608,7 @@ export function createWorkflowToolExecutor(
     const combinedSignal = params.signal
       ? AbortSignal.any([runController.signal, params.signal, timeoutSignal])
       : AbortSignal.any([runController.signal, timeoutSignal]);
+    let circuitBreakerReason: string | null = null;
 
     const server = http.createServer(async (req, res) => {
       if (req.headers["x-workflow-token"] !== token || req.method !== "POST") {
@@ -373,19 +616,98 @@ export function createWorkflowToolExecutor(
         res.end(JSON.stringify({ ok: false, error: "Forbidden" }));
         return;
       }
+
+      const runWithCircuitBreaker = async (
+        exec: () => Promise<{
+          ok: boolean;
+          conversationId?: string;
+          text: string;
+          error?: string;
+          limit?: boolean;
+        }>
+      ): Promise<void> => {
+        if (circuitBreakerReason !== null) {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(
+            JSON.stringify({
+              ok: false,
+              limit: true,
+              error: `Circuit breaker tripped after earlier rate/auth limit: ${circuitBreakerReason}`,
+            })
+          );
+          return;
+        }
+
+        let out: {
+          ok: boolean;
+          conversationId?: string;
+          text: string;
+          error?: string;
+          limit?: boolean;
+        };
+        try {
+          out = await exec();
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          const limitFlag =
+            err &&
+            typeof err === "object" &&
+            "limit" in err &&
+            (err as { limit?: unknown }).limit === true;
+          out = { ok: false, text: "", error: message, ...(limitFlag ? { limit: true } : {}) };
+        }
+
+        if (!out.ok && isLimitFailure(out.error, out.limit)) {
+          circuitBreakerReason ??= out.error?.trim() || "Rate/auth limit encountered";
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ...out, limit: true }));
+          return;
+        }
+
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(out));
+      };
+
       try {
         const body = await readJsonBody(req);
         if (req.url === "/agent") {
-          const out = await params.runAgentTask({
-            prompt: String(body["prompt"] ?? ""),
-            role: String(body["role"] ?? "Workflow Worker"),
-            typeName: String(body["typeName"] ?? "self"),
-            model: String(body["model"] ?? "inherit"),
-            workspace: String(body["workspace"] ?? "inherit"),
-            signal: combinedSignal,
+          await runWithCircuitBreaker(() =>
+            params.runAgentTask({
+              prompt: String(body["prompt"] ?? ""),
+              role: String(body["role"] ?? "Workflow Worker"),
+              typeName: String(body["typeName"] ?? "self"),
+              model: String(body["model"] ?? "inherit"),
+              workspace: String(body["workspace"] ?? "inherit"),
+              signal: combinedSignal,
+            })
+          );
+          return;
+        }
+        if (req.url === "/llm") {
+          const prompt = String(body["prompt"] ?? "");
+          const rawSystem = typeof body["system"] === "string" ? body["system"] : "";
+          const system = rawSystem.trim() ? rawSystem : undefined;
+          const rawModel = typeof body["model"] === "string" ? body["model"].trim() : "";
+          const model = rawModel || "inherit";
+          await runWithCircuitBreaker(() => {
+            if (params.runLlmTask) {
+              return params.runLlmTask({
+                prompt,
+                ...(system !== undefined ? { system } : {}),
+                model,
+                signal: combinedSignal,
+              });
+            }
+            const fallbackPrompt = system !== undefined ? `${system}\n\n${prompt}` : prompt;
+            return params.runAgentTask({
+              prompt: fallbackPrompt,
+              role: "Workflow LLM",
+              typeName: "research",
+              model,
+              workspace: "inherit",
+              signal: combinedSignal,
+            });
           });
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(out));
           return;
         }
         if (req.url === "/call_tool") {
