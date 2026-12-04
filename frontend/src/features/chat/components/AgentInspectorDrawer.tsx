@@ -37,10 +37,11 @@ function formatToolDuration(durationMs?: number): string | null {
   return durationMs < 1_000 ? `${Math.round(durationMs)}ms` : `${(durationMs / 1_000).toFixed(1)}s`;
 }
 
-function toolEventStatusBadgeClass(status: ChatAgentToolEvent["status"]): string {
-  return status === "running"
-    ? "border-[#0047ff]/15 bg-[#ebf2ff] text-[#5c5c5c]"
-    : "border-black/[0.08] bg-[#f5f5f5] text-[#5c5c5c]";
+function formatToolName(toolName: string): string {
+  return toolName
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim();
 }
 
 function mergeAgentToolEvents(
@@ -540,29 +541,35 @@ export function AgentInspectorDrawer({
             </section>
           ) : null}
           {displayedToolEvents.length > 0 && (
-            <section aria-label="Tool activity" className="space-y-1.5">
-              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Tool activity</h3>
-              <ul className="space-y-1.5">
+            <section aria-label="Recent agent activity" className="space-y-2">
+              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
+                Recent activity
+              </h3>
+              <ul className="divide-y divide-neutral-100 border-y border-neutral-100">
                 {displayedToolEvents.map((event) => {
                   const durationLabel = formatToolDuration(event.durationMs);
+                  const statusLabel = event.status === "completed" ? "Done" : event.status;
                   return (
                     <li
                       key={event.id}
-                      className="flex items-start justify-between gap-3 rounded-lg bg-[#fafafa] px-3 py-2 text-[13px] leading-5 text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                      className="flex items-start justify-between gap-3 py-2.5 text-[13px] leading-5 text-[#161616]"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-[12px] font-medium text-neutral-900">
-                            {event.toolName}
-                          </span>
+                        <div className="flex min-w-0 items-center gap-2">
                           <span
-                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${toolEventStatusBadgeClass(event.status)}`}
-                          >
-                            {event.status}
+                            role="img"
+                            aria-label={`Activity ${statusLabel}`}
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${event.status === "running" ? "bg-[#0047ff]" : event.status === "failed" ? "bg-neutral-500" : "bg-neutral-300"}`}
+                          />
+                          <span className="truncate font-medium text-neutral-900">
+                            {formatToolName(event.toolName)}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-neutral-500">
+                            {statusLabel}
                           </span>
                         </div>
                         {event.summary ? (
-                          <p className="mt-0.5 break-words text-[12px] leading-4 text-[#5c5c5c]">
+                          <p className="mt-0.5 break-words pl-3.5 text-[12px] leading-4 text-[#5c5c5c]">
                             {event.summary}
                           </p>
                         ) : null}

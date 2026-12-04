@@ -180,7 +180,7 @@ test("define_subagent, invoke_subagent, send_message, manage_subagents, and mode
           path: "branch-only.txt",
           content: "isolated-write\n",
         });
-        assert.equal(Boolean(writeRes?.isError), false);
+        assert.equal(Boolean(writeRes?.isError), true);
       }
 
       if (lastMsg.includes("try-forbidden-write")) {
@@ -220,7 +220,7 @@ test("define_subagent, invoke_subagent, send_message, manage_subagents, and mode
     assert.equal(defRes.isError, undefined);
     const defParsed = JSON.parse(defRes.content) as { ok: boolean; enableWriteTools: boolean };
     assert.equal(defParsed.ok, true);
-    assert.equal(defParsed.enableWriteTools, true);
+    assert.equal(defParsed.enableWriteTools, false);
 
     // 2. invoke_subagent with branch workspace + flash_lite model
     const invBranch = await coordinator.executeTool("invoke_subagent", {
@@ -249,16 +249,18 @@ test("define_subagent, invoke_subagent, send_message, manage_subagents, and mode
     const branchRecord = coordinator.getRecord(branchMeta.conversationId)!;
     const branchSeed = await fs.readFile(path.join(branchRecord.workspaceDir, "seed.txt"), "utf8");
     assert.equal(branchSeed, "parent-v1\n");
-    const branchWritten = await fs.readFile(
-      path.join(branchRecord.workspaceDir, "branch-only.txt"),
-      "utf8"
+    assert.equal(
+      await fs.stat(path.join(branchRecord.workspaceDir, "branch-only.txt")).then(
+        () => true,
+        () => false
+      ),
+      false
     );
-    assert.equal(branchWritten, "isolated-write\n");
     await assert.rejects(fs.stat(path.join(parentWorkspaceDir, "branch-only.txt")));
 
     // Verify permission filtering on custom type vs read-only built-in 'research'
-    assert.equal(seenCalls[0]?.toolNames.includes("Write"), true);
-    assert.equal(seenCalls[0]?.toolNames.includes("mcp_docs_search"), true);
+    assert.equal(seenCalls[0]?.toolNames.includes("Write"), false);
+    assert.equal(seenCalls[0]?.toolNames.includes("mcp_docs_search"), false);
     assert.equal(seenCalls[0]?.toolNames.includes("invoke_subagent"), false);
 
     // 3. send_message continues conversation in the same subagent conversationId
@@ -548,7 +550,7 @@ test("killing a parent subagent with EnableSubagentTools recursively kills desce
   }
 });
 
-test("built-in subagent types: self, research, browser, image-generator, and domain specialists", async () => {
+test("context-only built-in specialists expose no general-purpose tools", async () => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "subagent-builtins-"));
   const parentWorkspaceDir = path.join(base, "workspace");
   await fs.mkdir(parentWorkspaceDir, { recursive: true });
@@ -613,10 +615,9 @@ test("built-in subagent types: self, research, browser, image-generator, and dom
 
       if (tag === "research") {
         const readRes = await executeCustomTool?.("read_file", { path: "architecture.md" });
-        assert.equal(Boolean(readRes?.isError), false);
-        assert.match(readRes?.content ?? "", /Express \+ Vite/);
+        assert.equal(readRes?.isError, true);
         const webRes = await executeCustomTool?.("web_search", { query: "Vercel Fluid Compute" });
-        assert.match(webRes?.content ?? "", /example\.com\/docs/);
+        assert.equal(webRes?.isError, true);
       }
 
       if (tag === "browser") {
@@ -659,23 +660,15 @@ test("built-in subagent types: self, research, browser, image-generator, and dom
     const registry = new SubagentTypeRegistry();
     assert.deepEqual(
       registry.list().map((d) => d.name),
-      [
-        "self",
-        "research",
-        "planner",
-        "browser",
-        "image-generator",
-        "ai-architect",
-        "deployment-expert",
-        "performance-optimizer",
-      ]
+      ["self", "research", "planner", "ai-architect", "deployment-expert", "performance-optimizer"]
     );
     const overwriteAttempt = await coordinator.executeTool("define_subagent", {
       Name: "browser",
       Description: "Override",
       SystemPrompt: "Override",
     });
-    assert.equal(overwriteAttempt.isError, true);
+    assert.equal(overwriteAttempt.isError, undefined);
+    assert.deepEqual(registry.get("browser"), undefined);
 
     // URL validation checks
     assert.equal(validateBrowserUrl("file:///etc/passwd").ok, false);
@@ -685,8 +678,6 @@ test("built-in subagent types: self, research, browser, image-generator, and dom
 
     for (const typeName of [
       "research",
-      "browser",
-      "image-generator",
       "ai-architect",
       "deployment-expert",
       "performance-optimizer",
@@ -698,41 +689,16 @@ test("built-in subagent types: self, research, browser, image-generator, and dom
       });
       const parsed = JSON.parse(res.content) as { status: string; modelTier: string };
       assert.equal(parsed.status, "running");
-      if (typeName === "browser") {
-        assert.equal(parsed.modelTier, "flash");
-      }
       const wakeup = await coordinator.waitForPendingWakeup();
       assert.ok(wakeup && wakeup.length === 1);
       assert.match(wakeup[0]!, /status=completed/);
     }
 
-    // Verify research: read-only + web_search, no Write/Bash
-    assert.equal(observedByType["research"]?.toolNames.includes("read_file"), true);
-    assert.equal(observedByType["research"]?.toolNames.includes("web_search"), true);
-    assert.equal(observedByType["research"]?.toolNames.includes("Write"), false);
-
-    // Verify browser: defaults to flash model, has browser_* + SendUserFile, no Write/Bash, session stays open for resume until dispose
-    assert.equal(observedByType["browser"]?.model, "claude-haiku-5-5");
-    assert.equal(observedByType["browser"]?.toolNames.includes("browser_navigate"), true);
-    assert.equal(observedByType["browser"]?.toolNames.includes("browser_screenshot"), true);
-    assert.equal(observedByType["browser"]?.toolNames.includes("SendUserFile"), true);
-    assert.equal(observedByType["browser"]?.toolNames.includes("Bash"), false);
-    assert.equal(browserClosed, false);
-    const shotBytes = await fs.readFile(path.join(parentWorkspaceDir, "ui-proof.png"));
-    assert.equal(shotBytes.byteLength, 8);
-
-    // Verify image-generator: generated image saved safely inside workspace
-    assert.equal(observedByType["image-generator"]?.toolNames.includes("generate_image"), true);
-    assert.equal(observedByType["image-generator"]?.toolNames.includes("Bash"), false);
-    const imgBytes = await fs.readFile(path.join(parentWorkspaceDir, "assets", "lamp.png"), "utf8");
-    assert.equal(imgBytes, "PNG:minimalist desk lamp");
-
-    // Verify domain specialists: MCP enabled, Write/Bash disabled, domain prompts loaded
+    // All specialists receive context only. Coordination is supplied by their caller.
     for (const specialist of ["ai-architect", "deployment-expert", "performance-optimizer"]) {
-      assert.equal(observedByType[specialist]?.toolNames.includes("mcp_vercel_inspect"), true);
-      assert.equal(observedByType[specialist]?.toolNames.includes("Write"), false);
-      assert.equal(observedByType[specialist]?.toolNames.includes("list_files"), true);
+      assert.deepEqual(observedByType[specialist]?.toolNames, ["read_scratch", "list_scratch"]);
     }
+    assert.deepEqual(observedByType["research"]?.toolNames, ["read_scratch", "list_scratch"]);
     assert.match(observedByType["ai-architect"]!.systemInstruction, /AI Architect/);
     assert.match(observedByType["deployment-expert"]!.systemInstruction, /Deployment Expert/);
     assert.match(
@@ -740,7 +706,7 @@ test("built-in subagent types: self, research, browser, image-generator, and dom
       /Performance Optimizer/
     );
     await coordinator.dispose();
-    assert.equal(browserClosed, true);
+    assert.equal(browserClosed, false);
   } finally {
     await coordinator.dispose();
     await fs.rm(base, { recursive: true, force: true });
@@ -1257,240 +1223,68 @@ test("schedule timers, TimerCondition early cancellation, cron parser, stall mon
   }
 });
 
-test("browser staging (uploads/references), cross-origin upload wipe, and BROWSER_HOST_FACTS emission", async () => {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), "subagent-browser-facts-"));
-  const parentWorkspaceDir = path.join(base, "workspace");
-  const uploadsDir = path.join(parentWorkspaceDir, "browser_sandbox", "uploads");
-  const refsDir = path.join(parentWorkspaceDir, "browser_sandbox", "references");
-  await fs.mkdir(uploadsDir, { recursive: true });
-  await fs.mkdir(refsDir, { recursive: true });
-  await fs.writeFile(path.join(uploadsDir, "brief.pdf"), "PDFBYTES", "utf8");
-  await fs.writeFile(path.join(refsDir, "spec.md"), "REF", "utf8");
-
-  const uploadedPaths: string[] = [];
-  let currentUrl = "https://a.example/form";
-
+test("browser specialist capability is unavailable in this release", async () => {
+  let browserCreated = false;
   const coordinator = createSubagentToolCoordinator({
     upstreamModelId: "claude-sonnet-5-5",
     providerId: "anthropic",
-    conversationId: "conv-browser-facts",
+    conversationId: "conv-no-browser",
     apiKey: "sk-ant-test",
-    sandboxBaseDir: base,
-    parentWorkspaceDir,
-    baseSubagentTools: [{ name: "Read" }],
-    browserDriverFactory: async () => ({
-      navigate: async (url) => {
-        currentUrl = url;
-        return { url, title: `Page ${url}` };
-      },
-      click: async () => undefined,
-      type: async () => undefined,
-      uploadFile: async (_selector, filePath) => {
-        uploadedPaths.push(filePath);
-      },
-      snapshot: async () => ({ url: currentUrl, title: "Form", text: "Uploaded" }),
-      screenshot: async (destPath) => {
-        await fs.mkdir(path.dirname(destPath), { recursive: true });
-        await fs.writeFile(destPath, Buffer.from("PNG"), "utf8");
-        return { path: destPath, bytes: 3 };
-      },
-      close: async () => undefined,
-    }),
-    executeSandboxTool: async (name) => ({ content: `sandbox:${name}` }),
-    runToolLoop: async ({ executeCustomTool }) => {
-      const blocked = await executeCustomTool?.("browser_navigate", {
-        url: "http://169.254.169.254/latest",
-      });
-      assert.equal(blocked?.isError, true);
-
-      await executeCustomTool?.("browser_navigate", { url: "https://a.example/form" });
-      const badUpload = await executeCustomTool?.("browser_upload", {
-        selector: "#file",
-        filename: "../brief.pdf",
-      });
-      assert.equal(badUpload?.isError, true);
-      const okUpload = await executeCustomTool?.("browser_upload", {
-        selector: "#file",
-        filename: "brief.pdf",
-      });
-      assert.equal(Boolean(okUpload?.isError), false);
-
-      await executeCustomTool?.("browser_navigate", { url: "https://b.example/done" });
-      const afterWipeUpload = await executeCustomTool?.("browser_upload", {
-        selector: "#file",
-        filename: "brief.pdf",
-      });
-      assert.equal(afterWipeUpload?.isError, true);
-
-      await executeCustomTool?.("browser_screenshot", { filename: "final.png" });
-      return { finalText: "Browser workflow complete." };
+    baseSubagentTools: [],
+    executeSandboxTool: async () => ({ content: "unexpected" }),
+    browserDriverFactory: async () => {
+      browserCreated = true;
+      throw new Error("browser must not start");
     },
+    runToolLoop: async () => ({ finalText: "unexpected" }),
   });
-
   try {
-    await coordinator.executeTool("invoke_subagent", {
+    const result = await coordinator.executeTool("invoke_subagent", {
       TypeName: "browser",
       Role: "Browser Operator",
-      Prompt: "Test upload and cross-origin wipe",
+      Prompt: "Open a page",
     });
-    const wake = await coordinator.waitForPendingWakeup();
-    assert.ok(wake && wake.length === 1);
-    assert.match(wake[0]!, /\[BROWSER_HOST_FACTS\]/);
-    const factsJson = wake[0]!.split("[BROWSER_HOST_FACTS] ")[1]!;
-    const facts = JSON.parse(factsJson) as {
-      visitedOrigins: string[];
-      blockedOrigins: Array<{ origin: string; reason: string }>;
-      latestScreenshotPath: string;
-      uploadsWipedOnCrossOrigin: number;
-    };
-    assert.deepEqual(facts.visitedOrigins, ["https://a.example", "https://b.example"]);
-    assert.equal(facts.blockedOrigins.length, 1);
-    assert.equal(facts.latestScreenshotPath, "final.png");
-    assert.equal(facts.uploadsWipedOnCrossOrigin, 1);
-    assert.equal(uploadedPaths.length, 1);
-    assert.equal(await fs.readFile(path.join(refsDir, "spec.md"), "utf8"), "REF");
+    assert.equal(result.isError, true);
+    assert.equal(browserCreated, false);
   } finally {
     await coordinator.dispose();
-    await fs.rm(base, { recursive: true, force: true });
   }
 });
 
-test("live web_search endpoint and MCP JSON-RPC tool discovery/gating", async () => {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), "subagent-ext-adapters-"));
-  const parentWorkspaceDir = path.join(base, "workspace");
-  await fs.mkdir(parentWorkspaceDir, { recursive: true });
-
-  const server = http.createServer(async (req, res) => {
-    const chunks: Buffer[] = [];
-    for await (const c of req) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c));
-    const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
-
-    if (req.url === "/search") {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(
-        JSON.stringify({
-          results: [
-            {
-              title: `Docs for ${String(body["query"] ?? "")}`,
-              url: "https://vercel.com/docs",
-              snippet: "Live search snippet",
-            },
-          ],
-        })
-      );
-      return;
-    }
-
-    if (req.url === "/mcp") {
-      if (body["method"] === "tools/list") {
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            jsonrpc: "2.0",
-            id: body["id"],
-            result: {
-              tools: [
-                {
-                  name: "deploy_status",
-                  description: "Inspect deployment status",
-                  inputSchema: { type: "object", properties: { project: { type: "string" } } },
-                },
-              ],
-            },
-          })
-        );
-        return;
-      }
-      if (body["method"] === "tools/call") {
-        const params = body["params"] as { name?: string; arguments?: { project?: string } };
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            jsonrpc: "2.0",
-            id: body["id"],
-            result: {
-              content: [
-                { type: "text", text: `mcp-ok:${params.name}:${params.arguments?.project}` },
-              ],
-            },
-          })
-        );
-        return;
-      }
-    }
-    res.writeHead(404).end();
-  });
-
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  const port = (server.address() as { port: number }).port;
-
-  const env = {
-    SUBAGENT_ALLOW_LOCALHOST_TOOLS: "true",
-    SUBAGENT_WEB_SEARCH_ENDPOINT: `http://127.0.0.1:${port}/search`,
-    SUBAGENT_MCP_SERVERS_JSON: JSON.stringify([
-      { name: "vercel", url: `http://127.0.0.1:${port}/mcp` },
-    ]),
-  };
-
-  const webSearchFn = createDefaultWebSearchFn(env);
-  assert.ok(webSearchFn);
-  const mcpConfigs = parseMcpServersFromEnv(env);
-  const mcpBindings = await discoverMcpToolBindings(mcpConfigs);
-  assert.equal(mcpBindings.length, 1);
-  assert.equal(mcpBindings[0]!.definition.name, "mcp_vercel_deploy_status");
-
-  const seenToolsByRole: Record<string, string[]> = {};
+test("web search and MCP tools are absent from specialist sessions", async () => {
+  const toolsSeen: string[][] = [];
   const coordinator = createSubagentToolCoordinator({
     upstreamModelId: "claude-sonnet-5-5",
     providerId: "anthropic",
-    conversationId: "conv-ext-adapters",
+    conversationId: "conv-no-external-tools",
     apiKey: "sk-ant-test",
-    sandboxBaseDir: base,
-    parentWorkspaceDir,
-    baseSubagentTools: [{ name: "Read" }],
-    mcpBindings,
-    webSearchFn,
-    executeSandboxTool: async (name) => ({ content: `sandbox:${name}` }),
-    runToolLoop: async ({ tools, systemInstruction, executeCustomTool }) => {
-      const toolNames = (tools as Array<{ name: string }>).map((t) => t.name);
-      if (systemInstruction.includes("Deployment Expert")) {
-        seenToolsByRole["deployment-expert"] = toolNames;
-        const mcpRes = await executeCustomTool?.("mcp_vercel_deploy_status", { project: "sara" });
-        assert.equal(mcpRes?.content, "mcp-ok:deploy_status:sara");
-        const webRes = await executeCustomTool?.("web_search", { query: "Fluid Compute" });
-        assert.match(webRes?.content ?? "", /Live search snippet/);
-      } else {
-        seenToolsByRole["research"] = toolNames;
-        const deniedMcp = await executeCustomTool?.("mcp_vercel_deploy_status", {
-          project: "sara",
-        });
-        assert.equal(deniedMcp?.isError, true);
-      }
-      return { finalText: "adapter-ok" };
+    baseSubagentTools: [],
+    executeSandboxTool: async () => ({ content: "unexpected" }),
+    webSearchFn: async () => [
+      { title: "should not be called", url: "https://example.com", snippet: "" },
+    ],
+    mcpTools: [{ name: "mcp_docs_search" }],
+    runToolLoop: async ({ tools, executeCustomTool }) => {
+      const names = (tools as Array<{ name: string }>).map((tool) => tool.name);
+      toolsSeen.push(names);
+      assert.equal(names.includes("web_search"), false);
+      assert.equal(names.includes("mcp_docs_search"), false);
+      assert.equal((await executeCustomTool?.("web_search", {}))?.isError, true);
+      assert.equal((await executeCustomTool?.("mcp_docs_search", {}))?.isError, true);
+      return { finalText: "Context-only answer." };
     },
   });
-
   try {
-    await coordinator.executeTool("invoke_subagent", {
-      TypeName: "deployment-expert",
-      Role: "Deploy Checker",
-      Prompt: "Check deploy and docs",
-    });
-    assert.ok(await coordinator.waitForPendingWakeup());
-
-    await coordinator.executeTool("invoke_subagent", {
+    const result = await coordinator.executeTool("invoke_subagent", {
       TypeName: "research",
-      Role: "ReadOnly Researcher",
-      Prompt: "Research only",
+      Role: "Researcher",
+      Prompt: "Check the supplied context.",
     });
-    assert.ok(await coordinator.waitForPendingWakeup());
-
-    assert.equal(seenToolsByRole["deployment-expert"]?.includes("mcp_vercel_deploy_status"), true);
-    assert.equal(seenToolsByRole["research"]?.includes("mcp_vercel_deploy_status"), false);
+    assert.equal(result.isError, undefined);
+    await coordinator.waitForPendingWakeup();
+    assert.equal(toolsSeen.length, 1);
   } finally {
     await coordinator.dispose();
-    server.close();
-    await fs.rm(base, { recursive: true, force: true });
   }
 });
 
@@ -1881,114 +1675,31 @@ test("ask_question emits ChatClarificationRequest progress event and validates o
   }
 });
 
-test("browser subagent flags PAYMENT_REQUIRED/AUTH_REQUIRED/CAPTCHA_BLOCKED gates and persists open session across send_message", async () => {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), "browser-gate-session-"));
-  const prevBaseDir = process.env["SANDBOX_BASE_DIR"];
-  process.env["SANDBOX_BASE_DIR"] = base;
-
-  assert.equal(
-    detectBrowserGate("https://checkout.stripe.com/c/pay/cs_1", "Checkout", "")?.status,
-    "PAYMENT_REQUIRED"
-  );
-  assert.equal(
-    detectBrowserGate("https://accounts.google.com/v3/signin", "Sign in", "")?.status,
-    "AUTH_REQUIRED"
-  );
-  assert.equal(
-    detectBrowserGate("https://example.com/form", "Verify you are human", "hCaptcha")?.status,
-    "CAPTCHA_BLOCKED"
-  );
-
-  let driverInstantiations = 0;
-  let driverCloses = 0;
-  let turnNumber = 0;
-  let nav1Content = "";
-  let nav2Content = "";
-
+test("browser gate workflow is unreachable when browser specialists are removed", async () => {
+  let browserCreated = false;
   const coordinator = createSubagentToolCoordinator({
-    upstreamModelId: "claude-sonnet-4-5",
-    conversationId: "conv-browser-persist",
+    upstreamModelId: "claude-sonnet-5-5",
+    providerId: "anthropic",
+    conversationId: "conv-no-browser-gates",
     apiKey: "sk-ant-test",
-    baseSubagentTools: [{ name: "Skill" }, { name: "Read" }],
+    baseSubagentTools: [],
+    executeSandboxTool: async () => ({ content: "unexpected" }),
     browserDriverFactory: async () => {
-      driverInstantiations += 1;
-      let currentUrl = "about:blank";
-      return {
-        navigate: async (url) => {
-          currentUrl = url;
-          return {
-            url,
-            title: url.includes("checkout.stripe.com") ? "Stripe Checkout" : "Order Receipt",
-          };
-        },
-        click: async () => undefined,
-        type: async () => undefined,
-        snapshot: async () => ({ url: currentUrl, title: "Snapshot", text: "Receipt #42" }),
-        screenshot: async () => ({ path: "shot.png", bytes: 12 }),
-        close: async () => {
-          driverCloses += 1;
-        },
-      };
+      browserCreated = true;
+      throw new Error("browser must not start");
     },
-    runToolLoop: async ({ executeCustomTool }) => {
-      turnNumber += 1;
-      if (turnNumber === 1) {
-        const res = await executeCustomTool!("browser_navigate", {
-          url: "https://checkout.stripe.com/pay/cs_live",
-        });
-        nav1Content = res.content;
-        return { finalText: "Paused at Stripe checkout for user payment." };
-      }
-      const res = await executeCustomTool!("browser_navigate", {
-        url: "https://shop.example.com/receipt",
-      });
-      nav2Content = res.content;
-      return { finalText: "Verified completed receipt after user payment." };
-    },
-    executeSandboxTool: async () => ({ content: "unused" }),
+    runToolLoop: async () => ({ finalText: "unexpected" }),
   });
-
   try {
-    const invoked = JSON.parse(
-      (
-        await coordinator.executeTool("invoke_subagent", {
-          TypeName: "browser",
-          Role: "Checkout Agent",
-          Prompt: "Complete checkout",
-        })
-      ).content
-    ) as { conversationId: string };
-
-    const wakeup1 = await coordinator.waitForPendingWakeup();
-    assert.ok(wakeup1 && wakeup1.length > 0);
-    assert.match(wakeup1[0]!, /PAYMENT_REQUIRED/);
-    const parsedNav1 = JSON.parse(nav1Content) as { status: string; reason: string };
-    assert.equal(parsedNav1.status, "BLOCKED");
-    assert.equal(parsedNav1.reason, "PAYMENT_REQUIRED");
-    // Session stays alive across turn completion so the user can resume in the same browser tab.
-    assert.equal(driverInstantiations, 1);
-    assert.equal(driverCloses, 0);
-
-    await coordinator.executeTool("send_message", {
-      Recipient: invoked.conversationId,
-      Message: "Payment finished, please verify receipt.",
+    const result = await coordinator.executeTool("invoke_subagent", {
+      TypeName: "browser",
+      Role: "Browser Operator",
+      Prompt: "Open a page.",
     });
-    const wakeup2 = await coordinator.waitForPendingWakeup();
-    assert.ok(wakeup2 && wakeup2.length > 0);
-    assert.equal(driverInstantiations, 1);
-    assert.equal(driverCloses, 0);
-    assert.match(nav2Content, /"status":"ok"/);
-
-    await coordinator.executeTool("manage_subagents", {
-      Action: "kill",
-      ConversationIds: [invoked.conversationId],
-    });
-    assert.equal(driverCloses, 1);
+    assert.equal(result.isError, true);
+    assert.equal(browserCreated, false);
   } finally {
     await coordinator.dispose();
-    await fs.rm(base, { recursive: true, force: true });
-    if (prevBaseDir === undefined) delete process.env["SANDBOX_BASE_DIR"];
-    else process.env["SANDBOX_BASE_DIR"] = prevBaseDir;
   }
 });
 

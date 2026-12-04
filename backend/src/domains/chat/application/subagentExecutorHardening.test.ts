@@ -150,31 +150,31 @@ test("SubagentTypeRegistry normalizes skill agents, protects built-ins, enforces
     },
   ]);
 
-  assert.equal(registered.length, 2);
+  assert.equal(registered.length, 3);
   // Built-ins remain intact
   assert.equal(registry.get("research")?.isBuiltin, true);
   assert.equal(registry.get("research")?.enableWriteTools, false);
-  assert.equal(registry.get("browser")?.isBuiltin, true);
+  assert.equal(registry.get("Browser")?.isBuiltin, false);
+  assert.deepEqual(registry.get("Browser")?.builtinToolNames, []);
 
   const specialist = registry.get("research-specialist");
   assert.ok(specialist);
   assert.equal(specialist.isSkillAgent, true);
   assert.equal(specialist.skillName, "web-research-analyst");
   assert.equal(specialist.enableWriteTools, false);
-  assert.deepEqual(specialist.builtinToolNames, ["read_file"]);
-  assert.equal(specialist.builtinToolNames?.includes("Write"), false);
-  assert.equal(specialist.builtinToolNames?.includes("Bash"), false);
-  assert.equal(specialist.builtinToolNames?.includes("SendUserFile"), false);
+  assert.deepEqual(specialist.builtinToolNames, []);
+  assert.deepEqual(specialist.builtinToolNames, []);
 
   const alpha = registry.get("alpha-searcher");
   assert.ok(alpha);
-  assert.deepEqual(alpha.builtinToolNames, ["read_file", "web_search"]);
+  assert.deepEqual(alpha.builtinToolNames, []);
 
   // Sorted non-builtin summary
   assert.equal(
     registry.formatAvailableTypesSummary(),
     [
       "- alpha-searcher: Read-only web searcher",
+      "- Browser: Attempt to overwrite built-in case-insensitively",
       "- research-specialist: Deep citation verifier",
     ].join("\n")
   );
@@ -183,27 +183,24 @@ test("SubagentTypeRegistry normalizes skill agents, protects built-ins, enforces
   assert.match(allSummary, /^- ai-architect:/m);
   assert.match(allSummary, /^- research-specialist: Deep citation verifier$/m);
 
-  // Explicit opt-in allowSkillWriteAgents grants write tools when requested
+  // Skill tools are metadata only in this release.
   const writeRegistry = new SubagentTypeRegistry();
-  writeRegistry.registerSkillAgents(
-    [
-      {
-        name: "patch-writer",
-        description: "Applies code patches",
-        tools: ["Read", "Edit", "Write", "Bash"],
-        systemPrompt: "Edit files carefully.",
-        skillName: "refactor-skill",
-      },
-      {
-        name: "pure-reader",
-        description: "Reads only",
-        tools: ["Read"],
-        systemPrompt: "Read only.",
-      },
-    ],
-    { allowSkillWriteAgents: true }
-  );
-  assert.equal(writeRegistry.get("patch-writer")?.enableWriteTools, true);
+  writeRegistry.registerSkillAgents([
+    {
+      name: "patch-writer",
+      description: "Applies code patches",
+      tools: ["Read", "Edit", "Write", "Bash"],
+      systemPrompt: "Edit files carefully.",
+      skillName: "refactor-skill",
+    },
+    {
+      name: "pure-reader",
+      description: "Reads only",
+      tools: ["Read"],
+      systemPrompt: "Read only.",
+    },
+  ]);
+  assert.equal(writeRegistry.get("patch-writer")?.enableWriteTools, false);
   assert.equal(writeRegistry.get("pure-reader")?.enableWriteTools, false);
 });
 
@@ -215,7 +212,7 @@ test("coordinator registers skillAgents, updates dynamic invoke_subagent definit
 
   let observedToolNames: string[] = [];
   let deniedWriteError = false;
-  let readOkContent = "";
+  let readWasDenied = false;
   let observedMaxIterations = 0;
 
   const coordinator = createSubagentToolCoordinator({
@@ -242,7 +239,7 @@ test("coordinator registers skillAgents, updates dynamic invoke_subagent definit
       observedMaxIterations = maxIterations ?? 0;
       observedToolNames = (tools as Array<{ name: string }>).map((t) => t.name);
       const readRes = await executeCustomTool?.("read_file", { path: "notes.txt" });
-      readOkContent = readRes?.content ?? "";
+      readWasDenied = Boolean(readRes?.isError);
       const writeRes = await executeCustomTool?.("Write", { path: "x.txt", content: "blocked" });
       deniedWriteError = Boolean(writeRes?.isError);
       return { finalText: "Skill agent audit done." };
@@ -283,11 +280,8 @@ test("coordinator registers skillAgents, updates dynamic invoke_subagent definit
     assert.match(wake[0]!, /Skill agent audit done\./);
 
     assert.equal(observedMaxIterations, 8);
-    assert.equal(observedToolNames.includes("read_file"), true);
-    assert.equal(observedToolNames.includes("Write"), false);
-    assert.equal(observedToolNames.includes("Bash"), false);
-    assert.equal(observedToolNames.includes("SendUserFile"), false);
-    assert.match(readOkContent, /hello skill/);
+    assert.deepEqual(observedToolNames, ["read_scratch", "list_scratch"]);
+    assert.equal(readWasDenied, true);
     assert.equal(deniedWriteError, true);
   } finally {
     await coordinator.dispose();
@@ -295,189 +289,55 @@ test("coordinator registers skillAgents, updates dynamic invoke_subagent definit
   }
 });
 
-test("host PermissionGate and DoomLoopGuard enforce policy and loop limits across invoke_subagent, child turns, legacy Subagent, and swarm workers", async () => {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), "subagent-guards-"));
-  const parentWorkspaceDir = path.join(base, "workspace");
-  await fs.mkdir(parentWorkspaceDir, { recursive: true });
-
-  const askPrompts: ChatPermissionRequest[] = [];
-  const permissionCoordinator = createRunPermissionCoordinator({
-    runId: "run-s3-guards",
-    ownerId: "user-guards",
-    rules: DEFAULT_PERMISSION_RULES,
-    denyRules: [
-      { action: "orchestration_control", resource: "research", effect: "deny" },
-      { action: "sandbox_exec", resource: "rm -rf *", effect: "deny" },
-    ],
-    onAskPermission: (req) => {
-      askPrompts.push(req);
-      queueMicrotask(() => {
-        permissionCoordinator.resolvePermissionDecision({
-          permissionId: req.id,
-          approved: req.target === "allowed.txt",
-          rememberScope: "once",
-        });
-      });
-    },
-  });
-
-  const executedSandboxCalls: string[] = [];
-  let childLoopResults: Record<string, unknown> = {};
-  let legacyResults: Record<string, unknown> = {};
-  let swarmResults: Record<string, unknown> = {};
-
+test("removed general tools are blocked across child and swarm workers", async () => {
+  let sandboxCalls = 0;
+  const observations: Array<{ names: string[]; denied: boolean[] }> = [];
   const coordinator = createSubagentToolCoordinator({
     upstreamModelId: "claude-sonnet-4-5",
     providerId: "anthropic",
-    conversationId: "conv-s3-guards",
+    conversationId: "conv-tool-boundary",
     apiKey: "sk-ant-test",
-    sandboxBaseDir: base,
-    parentWorkspaceDir,
-    permissionCoordinator,
     baseSubagentTools: [{ name: "Read" }],
     writeTools: [{ name: "Write" }, { name: "Bash" }],
-    executeSandboxTool: async (name, input) => {
-      executedSandboxCalls.push(`${name}:${String(input["path"] ?? input["command"] ?? "")}`);
-      if (input["path"] === "broken.txt") {
-        return { content: "Error: broken file", isError: true };
-      }
-      return { content: `ok:${name}` };
+    executeSandboxTool: async () => {
+      sandboxCalls += 1;
+      return { content: "unexpected dispatch" };
     },
-    runToolLoop: async ({ messages, systemInstruction, executeCustomTool }) => {
-      const prompt = String(messages[messages.length - 1]?.content ?? "");
-      if (systemInstruction.includes('swarm worker "guarded-worker"')) {
-        const boardRead = await executeCustomTool?.("swarm_board_read", { limit: 5 });
-        const deniedCmd = await executeCustomTool?.("Bash", { command: "rm -rf /tmp/evil" });
-        const r1 = await executeCustomTool?.("Read", { path: "loop-swarm.txt" });
-        const r2 = await executeCustomTool?.("Read", { path: "loop-swarm.txt" });
-        const r3 = await executeCustomTool?.("Read", { path: "loop-swarm.txt" });
-        const r4 = await executeCustomTool?.("Read", { path: "loop-swarm.txt" });
-        swarmResults = {
-          boardOk: !boardRead?.isError,
-          deniedCmdErr: Boolean(deniedCmd?.isError),
-          deniedCmdContent: deniedCmd?.content ?? "",
-          firstThreeOk: !r1?.isError && !r2?.isError && !r3?.isError,
-          fourthBlocked: Boolean(r4?.isError) && /Blocked repetitive call/.test(r4?.content ?? ""),
-        };
-        return { finalText: "swarm-guarded" };
-      }
-
-      if (prompt.includes("legacy-guard-check")) {
-        const deniedBash = await executeCustomTool?.("Bash", { command: "rm -rf /etc" });
-        const l1 = await executeCustomTool?.("Read", { path: "dup.txt" });
-        const l2 = await executeCustomTool?.("Read", { path: "dup.txt" });
-        const l3 = await executeCustomTool?.("Read", { path: "dup.txt" });
-        const l4 = await executeCustomTool?.("Read", { path: "dup.txt" });
-        legacyResults = {
-          deniedBashErr: Boolean(deniedBash?.isError),
-          firstThreeOk: !l1?.isError && !l2?.isError && !l3?.isError,
-          fourthBlocked: Boolean(l4?.isError) && /Blocked repetitive call/.test(l4?.content ?? ""),
-        };
-        return { finalText: "legacy-guarded" };
-      }
-
-      // Child subagent turn
-      const deniedBash = await executeCustomTool?.("Bash", { command: "rm -rf /tmp" });
-      const approvedWrite = await executeCustomTool?.("Write", {
-        path: "allowed.txt",
-        content: "ok",
-      });
-      const declinedWrite = await executeCustomTool?.("Write", {
-        path: "secret.txt",
-        content: "no",
-      });
-
-      // Consecutive failing call doom loop (2 allowed, 3rd blocked)
-      const e1 = await executeCustomTool?.("Read", { path: "broken.txt" });
-      const e2 = await executeCustomTool?.("Read", { path: "broken.txt" });
-      const e3 = await executeCustomTool?.("Read", { path: "broken.txt" });
-
-      // Identical call doom loop (3 allowed, 4th blocked)
-      const i1 = await executeCustomTool?.("Read", { path: "same.txt" });
-      const i2 = await executeCustomTool?.("Read", { path: "same.txt" });
-      const i3 = await executeCustomTool?.("Read", { path: "same.txt" });
-      const i4 = await executeCustomTool?.("Read", { path: "same.txt" });
-
-      childLoopResults = {
-        deniedBashErr: Boolean(deniedBash?.isError),
-        approvedWriteOk: !approvedWrite?.isError,
-        declinedWriteErr: Boolean(declinedWrite?.isError),
-        errTwoAllowed: Boolean(e1?.isError) && Boolean(e2?.isError),
-        errThirdBlocked:
-          Boolean(e3?.isError) && /Blocked repeated failing call/.test(e3?.content ?? ""),
-        idThreeOk: !i1?.isError && !i2?.isError && !i3?.isError,
-        idFourthBlocked: Boolean(i4?.isError) && /Blocked repetitive call/.test(i4?.content ?? ""),
-      };
-      return { finalText: "child-guarded" };
+    runToolLoop: async ({ tools, executeCustomTool }) => {
+      const names = (tools as Array<{ name: string }>).map((tool) => tool.name);
+      const attempts = await Promise.all([
+        executeCustomTool?.("Read", { path: "secret.txt" }),
+        executeCustomTool?.("Write", { path: "x.txt", content: "x" }),
+        executeCustomTool?.("Bash", { command: "whoami" }),
+      ]);
+      observations.push({ names, denied: attempts.map((result) => Boolean(result?.isError)) });
+      return { finalText: "Context-only report." };
     },
   });
-
   try {
-    // 1. invoke_subagent denied by permissionCoordinator
-    const deniedInvoke = await coordinator.executeTool("invoke_subagent", {
+    const invoke = await coordinator.executeTool("invoke_subagent", {
       TypeName: "research",
-      Role: "Denied Researcher",
-      Prompt: "Should be denied",
+      Role: "Researcher",
+      Prompt: "Review the provided context.",
     });
-    assert.equal(deniedInvoke.isError, true);
-    assert.match(deniedInvoke.content, /Permission denied/);
-    assert.equal(coordinator.listDirectRecords().length, 0);
+    assert.equal(invoke.isError, undefined);
+    await coordinator.waitForPendingWakeup();
+    assert.deepEqual(observations[0]?.names, ["read_scratch", "list_scratch"]);
+    assert.deepEqual(observations[0]?.denied, [true, true, true]);
+    assert.equal(sandboxCalls, 0);
 
-    // 2. Allowed custom write subagent enforces permissionCoordinator + doomLoopGuard inside turn
-    await coordinator.executeTool("define_subagent", {
-      Name: "guarded-writer",
-      Description: "Write worker guarded by host gate",
-      SystemPrompt: "Write safely.",
-      EnableWriteTools: true,
-    });
-    const okInvoke = await coordinator.executeTool("invoke_subagent", {
-      TypeName: "guarded-writer",
-      Role: "Guarded Writer",
-      Prompt: "Run guarded checks",
-    });
-    assert.equal(okInvoke.isError, undefined);
-    const wakeChild = await coordinator.waitForPendingWakeup();
-    assert.ok(wakeChild && wakeChild.length === 1);
-
-    assert.equal(childLoopResults["deniedBashErr"], true);
-    assert.equal(childLoopResults["approvedWriteOk"], true);
-    assert.equal(childLoopResults["declinedWriteErr"], true);
-    assert.equal(childLoopResults["errTwoAllowed"], true);
-    assert.equal(childLoopResults["errThirdBlocked"], true);
-    assert.equal(childLoopResults["idThreeOk"], true);
-    assert.equal(childLoopResults["idFourthBlocked"], true);
-    assert.equal(askPrompts.length, 2);
-    assert.equal(executedSandboxCalls.includes("Write:allowed.txt"), true);
-    assert.equal(executedSandboxCalls.includes("Write:secret.txt"), false);
-    assert.equal(executedSandboxCalls.includes("Bash:rm -rf /tmp"), false);
-
-    // 3. Legacy Subagent enforces permissionCoordinator + doomLoopGuard
-    const legacyRes = await coordinator.executeTool("Subagent", {
-      role: "Legacy Guarded",
-      prompt: "legacy-guard-check",
-    });
-    assert.equal(legacyRes.content, "legacy-guarded");
-    assert.equal(legacyResults["deniedBashErr"], true);
-    assert.equal(legacyResults["firstThreeOk"], true);
-    assert.equal(legacyResults["fourthBlocked"], true);
-
-    // 4. Swarm worker enforces permissionCoordinator + doomLoopGuard while preserving internal board tools
-    const swarmAdd = await coordinator.executeTool("swarm", {
+    const swarm = await coordinator.executeTool("swarm", {
       action: "add",
-      name: "guarded-worker",
-      brief: "Check guards in swarm worker",
+      name: "boundary-worker",
+      brief: "Check coordination access.",
     });
-    assert.equal(swarmAdd.isError, undefined);
-    const wakeSwarm = await coordinator.waitForPendingWakeup();
-    assert.ok(wakeSwarm && wakeSwarm.length === 1);
-    assert.equal(swarmResults["boardOk"], true);
-    assert.equal(swarmResults["deniedCmdErr"], true);
-    assert.equal(swarmResults["firstThreeOk"], true);
-    assert.equal(swarmResults["fourthBlocked"], true);
+    assert.equal(swarm.isError, undefined);
+    await coordinator.waitForPendingWakeup();
+    assert.deepEqual(observations[1]?.names, ["swarm", "swarm_board_post", "swarm_board_read"]);
+    assert.deepEqual(observations[1]?.denied, [true, true, true]);
+    assert.equal(sandboxCalls, 0);
   } finally {
-    permissionCoordinator.dispose();
     await coordinator.dispose();
-    await fs.rm(base, { recursive: true, force: true });
   }
 });
 
@@ -623,8 +483,7 @@ test("send_message supports mid-turn steering without losing boundary notes and 
     assert.ok(wake2 && wake2.length === 1);
     const switchedTurn = observedTurns[1]!;
     assert.equal(switchedTurn.model, "claude-haiku-5-5");
-    assert.equal(switchedTurn.toolNames.includes("Write"), true);
-    assert.equal(switchedTurn.toolNames.includes("mcp_docs_search"), true);
+    assert.deepEqual(switchedTurn.toolNames, ["read_scratch", "list_scratch"]);
     assert.match(switchedTurn.systemInstruction, /You are a code patcher\./);
     assert.equal(coordinator.getRecord(conv1)?.typeName, "patcher");
     assert.equal(coordinator.getRecord(conv1)?.modelTier, "flash_lite");

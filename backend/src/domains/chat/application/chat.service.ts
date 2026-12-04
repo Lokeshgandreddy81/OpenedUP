@@ -33,16 +33,7 @@ import {
 import { runAnthropicToolLoop } from "../../skills/application/anthropicToolLoop.js";
 import type { PriorSwarmThreadSnapshot } from "./priorSwarmDigest.js";
 import { getSandboxBaseDir, initSandbox } from "../../skills/application/sandboxManager.js";
-import {
-  BASH_TOOL_DEFINITION,
-  EDIT_TOOL_DEFINITION,
-  GLOB_TOOL_DEFINITION,
-  READ_TOOL_DEFINITION,
-  SANDBOX_TOOLS,
-  SEND_USER_FILE_TOOL_DEFINITION,
-  WRITE_TOOL_DEFINITION,
-  executeSandboxTool,
-} from "../../skills/application/sandboxTools.js";
+import { SANDBOX_TOOLS, executeSandboxTool } from "../../skills/application/sandboxTools.js";
 import {
   handleSkillToolCall,
   SKILL_TOOL_DEFINITION,
@@ -52,8 +43,6 @@ import { resolveSubagentModel } from "./subagentPrimitives.js";
 import { TODO_WRITE_TOOL_DEFINITION, executeTodoWrite } from "./todoTool.js";
 import { classifyProviderFailure } from "../providers/providerErrors.js";
 import { SubagentRunRepository } from "../repositories/subagentRunRepository.js";
-import { WEB_SEARCH_TOOL_DEFINITION, generateImageWithGemini } from "./subagentBuiltinTypes.js";
-import { getProviderCredential } from "../../credentials/application/credentialVault.js";
 import {
   closeMcpBindings,
   createDefaultWebSearchFn,
@@ -61,7 +50,6 @@ import {
   parseMcpServersFromEnv,
 } from "./subagentExternalAdapters.js";
 import { runProviderToolLoop } from "./providerToolLoop.js";
-import type { SwarmSessionExtraTool } from "./swarmToolSession.js";
 import { createChatProgressDeltaHandler, stripChatProgressMetadata } from "./chatProgress.js";
 import {
   finalizePresentationResponse,
@@ -104,106 +92,19 @@ import { projectConversationContext, selectSubagentsForCompaction } from "./cont
 
 async function buildDynamicLeadOptions(params: {
   swarmRuntime: Awaited<ReturnType<typeof createSwarmRuntime>>;
-  conversationId?: string | undefined;
-  conversationSkills: Array<{ name: string }>;
   options?: ProcessChatOptions | undefined;
 }) {
   if (!isDynamicLeadEnabled() || !params.swarmRuntime.leadAdapter) return undefined;
-  const extraSpecialistTools: SwarmSessionExtraTool[] = [];
-
-  if (params.conversationSkills.length > 0 && params.conversationId) {
-    extraSpecialistTools.push({
-      name: "read_skill",
-      description: `Load instructions for an active conversation skill (${params.conversationSkills
-        .map((s) => s.name)
-        .slice(0, 8)
-        .join(", ")}).`,
-      inputSchema: {
-        type: "object",
-        properties: { skill: { type: "string" } },
-        required: ["skill"],
-      },
-      execute: async (input) => {
-        const skillName = typeof input["skill"] === "string" ? input["skill"] : "";
-        const res = await handleSkillToolCall(
-          skillName,
-          params.conversationId!,
-          params.options?.userId,
-          getSkillRepository(),
-          params.options?.orgId
-        );
-        return {
-          status: res.isError ? "failed" : "ok",
-          content: res.content.slice(0, 6_000),
-        };
-      },
-    });
-  }
-
-  const webSearchFn = createDefaultWebSearchFn();
-  if (webSearchFn) {
-    extraSpecialistTools.push({
-      name: WEB_SEARCH_TOOL_DEFINITION.name,
-      description: WEB_SEARCH_TOOL_DEFINITION.description,
-      inputSchema: WEB_SEARCH_TOOL_DEFINITION.input_schema,
-      execute: async (input) => {
-        const query = typeof input["query"] === "string" ? input["query"].trim().slice(0, 400) : "";
-        const maxResults =
-          typeof input["maxResults"] === "number"
-            ? Math.min(8, Math.max(1, Math.floor(input["maxResults"])))
-            : 5;
-        if (!query) {
-          return { status: "failed", content: "Error: Search query cannot be empty." };
-        }
-        try {
-          const results = await webSearchFn(
-            query,
-            maxResults,
-            params.options?.signal ?? new AbortController().signal
-          );
-          return { status: "ok", content: JSON.stringify({ status: "ok", query, results }) };
-        } catch (err) {
-          return {
-            status: "failed",
-            content: err instanceof Error ? err.message : "Web search failed.",
-          };
-        }
-      },
-    });
-  }
-
-  const mcpBindings = await discoverMcpToolBindings(
-    parseMcpServersFromEnv(),
-    params.options?.signal
-  );
-  for (const binding of mcpBindings) {
-    extraSpecialistTools.push({
-      name: binding.definition.name,
-      description: binding.definition.description,
-      inputSchema: binding.definition.input_schema,
-      execute: async (input) => {
-        const res = await binding.execute(
-          input,
-          params.options?.signal ?? new AbortController().signal
-        );
-        return {
-          status: res.isError ? "failed" : "ok",
-          content: res.content.slice(0, 6_000),
-        };
-      },
-    });
-  }
 
   return {
     dynamicLead: {
       adapter: params.swarmRuntime.leadAdapter,
-      workspaceTools: params.swarmRuntime.workspaceTools,
+      workspaceTools: [],
       coalescer: params.swarmRuntime.coalescer,
-      workspaceToolsEnabled: params.swarmRuntime.workspaceToolsEnabled,
+      workspaceToolsEnabled: false,
       ...(params.swarmRuntime.dynamicRunAgentSession
         ? { runAgentSession: params.swarmRuntime.dynamicRunAgentSession }
         : {}),
-      ...(extraSpecialistTools.length ? { extraSpecialistTools } : {}),
       ...(params.options?.priorSwarmDigest ? { priorDigest: params.options.priorSwarmDigest } : {}),
       ...(params.options?.priorSwarmThreads?.length
         ? { priorThreads: params.options.priorSwarmThreads }
@@ -212,7 +113,7 @@ async function buildDynamicLeadOptions(params: {
         ? { consumeSteeringNotes: params.options.consumeSteeringNotes }
         : {}),
     },
-    dispose: () => closeMcpBindings(mcpBindings),
+    dispose: () => undefined,
   };
 }
 
@@ -408,35 +309,10 @@ async function runAnthropicSkillsToolLoop(params: {
       permissionCoordinator,
       maxSubagentIterations: 8,
       skillRepo: params.skillRepo,
-      baseSubagentTools: [SKILL_TOOL_DEFINITION, READ_TOOL_DEFINITION, GLOB_TOOL_DEFINITION],
-      writeTools: [
-        WRITE_TOOL_DEFINITION,
-        EDIT_TOOL_DEFINITION,
-        BASH_TOOL_DEFINITION,
-        SEND_USER_FILE_TOOL_DEFINITION,
-      ],
+      baseSubagentTools: [],
+      writeTools: [],
       mcpBindings,
       webSearchFn,
-      imageGeneratorFn: async ({ prompt, aspectRatio, signal }) => {
-        let googleApiKey =
-          params.effectiveProvider === "google" ? params.options.injectedApiKey : undefined;
-        let googleBaseUrl =
-          params.effectiveProvider === "google" ? params.options.injectedBaseUrl : undefined;
-        if (!googleApiKey && params.options.userId) {
-          const savedGoogle = await getProviderCredential(params.options.userId, "google").catch(
-            () => null
-          );
-          googleApiKey = savedGoogle?.apiKey;
-          googleBaseUrl ??= savedGoogle?.baseUrl;
-        }
-        return generateImageWithGemini({
-          prompt,
-          ...(aspectRatio ? { aspectRatio } : {}),
-          signal,
-          apiKey: googleApiKey,
-          baseUrl: googleBaseUrl,
-        });
-      },
       sandboxBaseDir: params.sandboxPaths?.baseDir,
       parentWorkspaceDir: params.sandboxPaths?.workspaceDir,
       getCoordinatorMessages: () =>
@@ -1355,8 +1231,6 @@ export async function processChat(
     if (swarmRoute.mode === "swarm") {
       const leadResources = await buildDynamicLeadOptions({
         swarmRuntime,
-        conversationId: payload.conversationId,
-        conversationSkills,
         options,
       });
       const swarmResult = await (async () => {
@@ -1592,8 +1466,6 @@ export async function processChatStream(
     if (swarmRoute.mode === "swarm") {
       const leadResources = await buildDynamicLeadOptions({
         swarmRuntime,
-        conversationId: payload.conversationId,
-        conversationSkills,
         options,
       });
       const swarmResult = await (async () => {

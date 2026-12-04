@@ -75,9 +75,7 @@ function setup(options: {
   budgetClock?: SwarmBudgetClock;
   workspaceTools?: SwarmToolDefinition[];
   workspaceToolsEnabled?: boolean;
-  extraSpecialistTools?: Parameters<
-    typeof runDynamicLeadOrchestrator
-  >[0]["extraSpecialistTools"];
+  extraSpecialistTools?: Parameters<typeof runDynamicLeadOrchestrator>[0]["extraSpecialistTools"];
   runAgentSession?: Parameters<typeof runDynamicLeadOrchestrator>[0]["runAgentSession"];
   telemetry?: DynamicLeadTelemetry;
   priorDigest?: ChatSwarmDigest;
@@ -135,9 +133,7 @@ function setup(options: {
         return { text: "Final answer.", modelUsed: "gemini-3.8-flash", providerUsed: "google" };
       }),
     ...(options.runAgentSession ? { runAgentSession: options.runAgentSession } : {}),
-    ...(options.extraSpecialistTools
-      ? { extraSpecialistTools: options.extraSpecialistTools }
-      : {}),
+    ...(options.extraSpecialistTools ? { extraSpecialistTools: options.extraSpecialistTools } : {}),
     ...(options.events ? { onProgress: (event) => options.events!.push(event) } : {}),
     ...(options.onDelta ? { onDelta: options.onDelta } : {}),
     telemetry: options.telemetry ?? telemetry(),
@@ -426,9 +422,21 @@ test("provider failures preserve a running specialist and return its findings wh
       if (turnIndex === 1) {
         return turn({
           toolCalls: [
-            { id: "spawn-a", name: "spawn_agent", input: { title: "Quota failure A", objective: "Review A." } },
-            { id: "spawn-b", name: "spawn_agent", input: { title: "Quota failure B", objective: "Review B." } },
-            { id: "spawn-c", name: "spawn_agent", input: { title: "Surviving specialist", objective: "Review C." } },
+            {
+              id: "spawn-a",
+              name: "spawn_agent",
+              input: { title: "Quota failure A", objective: "Review A." },
+            },
+            {
+              id: "spawn-b",
+              name: "spawn_agent",
+              input: { title: "Quota failure B", objective: "Review B." },
+            },
+            {
+              id: "spawn-c",
+              name: "spawn_agent",
+              input: { title: "Surviving specialist", objective: "Review C." },
+            },
           ],
         });
       }
@@ -471,7 +479,14 @@ test("provider failures preserve a running specialist and return its findings wh
           hasBlockingGap: false,
           headline: "Rollback is ready.",
           conclusion: "The release has a tested rollback path.",
-          keyPoints: [{ claim: "Rollback is tested", basis: "tool_evidence", confidence: "high", evidenceRefs: [evidence.id] }],
+          keyPoints: [
+            {
+              claim: "Rollback is tested",
+              basis: "tool_evidence",
+              confidence: "high",
+              evidenceRefs: [evidence.id],
+            },
+          ],
           assumptions: [],
           gaps: [],
         }),
@@ -487,13 +502,26 @@ test("provider failures preserve a running specialist and return its findings wh
   });
 
   assert.equal(result.swarmState.phase, "completed");
-  assert.deepEqual(result.swarmState.agents.map(({ status }) => status), ["failed", "failed", "idle"]);
+  assert.deepEqual(
+    result.swarmState.agents.map(({ status }) => status),
+    ["failed", "failed", "idle"]
+  );
   assert.match(result.text, /could not finish Sara’s synthesis/);
   assert.match(result.text, /^Partial synthesis/);
   assert.match(result.text, /The release has a tested rollback path/);
   assert.equal(streamedDeltas.join(""), result.text);
-  assert.ok(events.some((event) => event.type === "swarm_agent_update" && event.agent.id.endsWith("-3") && event.agent.status === "idle"));
-  assert.equal(events.some((event) => event.type === "swarm_agent_update" && event.agent.status === "aborted"), false);
+  assert.ok(
+    events.some(
+      (event) =>
+        event.type === "swarm_agent_update" &&
+        event.agent.id.endsWith("-3") &&
+        event.agent.status === "idle"
+    )
+  );
+  assert.equal(
+    events.some((event) => event.type === "swarm_agent_update" && event.agent.status === "aborted"),
+    false
+  );
 });
 
 test("all five dynamic coordination schemas map through Gemini and OpenAI-compatible adapters", async (context) => {
@@ -2284,7 +2312,7 @@ test("send_input is rejected below the 15-second pre-synthesis launch threshold"
   });
   assert.equal(budgetRejected, true);
   assert.equal(result.swarmState.agents[0]?.status, "idle");
-  assert.deepEqual(childCapabilities, ["workspace_files"]);
+  assert.deepEqual(childCapabilities, []);
   assert.ok(
     !childRequestKeys.some((key) =>
       ["spawn_agent", "send_input", "wait_agent", "close_agent", "share_note", "tools"].includes(
@@ -2448,7 +2476,10 @@ test("queued handoff specialist waits for running upstream agent, wakes with han
   assert.match(downstreamPrompt, /\[Handoff Context\]/);
   assert.match(downstreamPrompt, /Primary constraint discovered/);
   assert.equal(result.swarmState.agents[1]?.status, "idle");
-  assert.equal(result.swarmState.agents[1]?.specialistResult?.headline, "Downstream recommendation ready");
+  assert.equal(
+    result.swarmState.agents[1]?.specialistResult?.headline,
+    "Downstream recommendation ready"
+  );
 });
 
 test("queued handoff specialist fails cleanly when upstream agent fails without envelope", async () => {
@@ -2560,7 +2591,11 @@ test("specialists exchange live peer board notes via post_note, read_board, and 
             to: "API Reviewer",
             kind: "decision",
           },
-          { signal: params.signal ?? new AbortController().signal, runId: "swarm-test", slotIndex: 0 }
+          {
+            signal: params.signal ?? new AbortController().signal,
+            runId: "swarm-test",
+            slotIndex: 0,
+          }
         );
         return {
           text: JSON.stringify({
@@ -2885,7 +2920,10 @@ test("cross-turn thread resume hydrates prior specialist context and rejects unk
           toolCalls: [{ id: "wait-all", name: "wait_agent", input: { mode: "all" } }],
         });
       }
-      return turn({ text: "Resumed specialist completed enterprise check.", stopReason: "end_turn" });
+      return turn({
+        text: "Resumed specialist completed enterprise check.",
+        stopReason: "end_turn",
+      });
     },
   };
 
@@ -2995,7 +3033,10 @@ test("queued handoff specialist reads upstream agent isolated scratch artifact v
           await new Promise((resolve) => setTimeout(resolve, 5));
           const writeScratch = extraTools?.find((t) => t.name === "write_scratch");
           assert.ok(writeScratch);
-          await writeScratch.execute({ path: "matrix.md", content: "| Row | Value |\n| A | 42 |\n" }, ctx);
+          await writeScratch.execute(
+            { path: "matrix.md", content: "| Row | Value |\n| A | 42 |\n" },
+            ctx
+          );
           return {
             text: JSON.stringify({
               confidence: "high",
@@ -3273,14 +3314,15 @@ test("lead inspects peer board notes and specialist scratch artifacts via wait_a
           runId: "swarm-test",
           slotIndex: 0,
         };
-        await extraTools?.find((t) => t.name === "post_note")?.execute(
-          { topic: "Coverage", content: "Matrix uploaded to scratchpad." },
-          ctx
-        );
-        await extraTools?.find((t) => t.name === "write_scratch")?.execute(
-          { path: "findings-table.md", content: "| Option | Score |\n| B | 95 |\n" },
-          ctx
-        );
+        await extraTools
+          ?.find((t) => t.name === "post_note")
+          ?.execute({ topic: "Coverage", content: "Matrix uploaded to scratchpad." }, ctx);
+        await extraTools
+          ?.find((t) => t.name === "write_scratch")
+          ?.execute(
+            { path: "findings-table.md", content: "| Option | Score |\n| B | 95 |\n" },
+            ctx
+          );
         return {
           text: JSON.stringify({
             confidence: "high",
@@ -3302,23 +3344,14 @@ test("lead inspects peer board notes and specialist scratch artifacts via wait_a
     assert.equal(leadToolNames.includes("list_scratch"), true);
     assert.equal(leadToolNames.includes("read_scratch"), true);
     assert.ok(waitPayload);
-    assert.equal(
-      JSON.stringify(waitPayload).includes("findings-table.md"),
-      true
-    );
-    assert.equal(
-      JSON.stringify(waitPayload).includes("Matrix uploaded to scratchpad."),
-      true
-    );
+    assert.equal(JSON.stringify(waitPayload).includes("findings-table.md"), true);
+    assert.equal(JSON.stringify(waitPayload).includes("Matrix uploaded to scratchpad."), true);
     assert.equal(leadInspectPayloads.length, 3);
     assert.equal(
       JSON.stringify(leadInspectPayloads[0]).includes("Matrix uploaded to scratchpad."),
       true
     );
-    assert.equal(
-      String(leadInspectPayloads[1]?.["excerpt"]).includes("findings-table.md"),
-      true
-    );
+    assert.equal(String(leadInspectPayloads[1]?.["excerpt"]).includes("findings-table.md"), true);
     assert.equal(String(leadInspectPayloads[2]?.["excerpt"]).includes("| B | 95 |"), true);
     assert.equal(result.text, "Inspected board and scratch table cleanly.");
   } finally {
@@ -3328,8 +3361,7 @@ test("lead inspects peer board notes and specialist scratch artifacts via wait_a
   }
 });
 
-test("dynamic lead passes extraSpecialistTools such as read_skill to specialist sessions", async () => {
-  let skillResponse: Record<string, unknown> | null = null;
+test("dynamic lead strips extra general-purpose tools from specialist sessions", async () => {
   let turnIndex = 0;
 
   const adapter: SwarmToolTurnAdapter = {
@@ -3368,13 +3400,11 @@ test("dynamic lead passes extraSpecialistTools such as read_skill to specialist 
         }),
       },
     ],
-    runAgentSession: async ({ extraTools, params }) => {
-      const readSkill = extraTools?.find((t) => t.name === "read_skill");
-      assert.ok(readSkill);
-      skillResponse = (await readSkill.execute(
-        { skill: "audit-rubric" },
-        { signal: params.signal ?? new AbortController().signal, runId: "r", slotIndex: 0 }
-      )) as Record<string, unknown>;
+    runAgentSession: async ({ extraTools }) => {
+      assert.equal(
+        extraTools?.some((tool) => tool.name === "read_skill"),
+        false
+      );
       return {
         text: JSON.stringify({
           confidence: "high",
@@ -3392,7 +3422,6 @@ test("dynamic lead passes extraSpecialistTools such as read_skill to specialist 
     },
   });
 
-  assert.equal(skillResponse?.["content"], "Loaded skill audit-rubric");
   assert.equal(result.text, "Skill checklist applied.");
 });
 
@@ -3481,7 +3510,9 @@ test("queued handoff specialist transitions cleanly out of queued state when can
 
   // Yield until queued specialists are registered on the active swarm.
   for (let i = 0; i < 20; i += 1) {
-    if (events.some((e) => e.type === "swarm_agent_update" && e.agent.id === "swarm-test-dynamic-2")) {
+    if (
+      events.some((e) => e.type === "swarm_agent_update" && e.agent.id === "swarm-test-dynamic-2")
+    ) {
       break;
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -3494,7 +3525,10 @@ test("queued handoff specialist transitions cleanly out of queued state when can
   const queuedClosed = result.swarmState.agents.find((a) => a.id === "swarm-test-dynamic-3");
   assert.equal(queuedCancelled?.status, "cancelled");
   assert.equal(queuedClosed?.status, "closed");
-  assert.equal(result.swarmState.agents.some((a) => a.status === "queued"), false);
+  assert.equal(
+    result.swarmState.agents.some((a) => a.status === "queued"),
+    false
+  );
   assert.equal(result.text, "Handled queued lifecycle.");
 });
 

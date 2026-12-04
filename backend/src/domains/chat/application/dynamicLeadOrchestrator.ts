@@ -23,6 +23,7 @@ import { EvidenceLedger } from "./evidenceLedger.js";
 import { SwarmBudgetClock } from "./swarmBudgetClock.js";
 import { resolveSwarmModelTier } from "./swarmModelTier.js";
 import { registerActiveSwarm } from "./activeSwarmRegistry.js";
+import { filterSpecialistCoordinationTools } from "./subagentToolPolicy.js";
 import { classifyProviderFailure } from "../providers/providerErrors.js";
 import {
   createAgentScratchTools,
@@ -106,7 +107,6 @@ const SPAWN_AGENT_TOOL: SwarmToolTurnDefinition = {
         required: ["axisId", "question", "allowedPositions"],
       },
       expectedReturn: { type: "string" },
-      useWorkspaceTools: { type: "boolean" },
       archetype: { type: "string", enum: [...ARCHETYPES] },
       resumeFromAgentId: {
         type: "string",
@@ -1312,13 +1312,12 @@ export async function runDynamicLeadOrchestrator(
                   }
             )
           : [];
-        const extraTools: SwarmSessionExtraTool[] = [
+        const extraTools: SwarmSessionExtraTool[] = filterSpecialistCoordinationTools([
           ...createPeerBoardTools(thread),
           ...scratchTools,
           ...(params.extraSpecialistTools ?? []),
-        ];
-        const allowedCapabilities: Array<"workspace_files"> =
-          thread.node.allowedCapabilities?.includes("workspace_files") ? ["workspace_files"] : [];
+        ]);
+        const allowedCapabilities: Array<"workspace_files"> = [];
         const executeSpecialist = async (callParams: LlmGenerateParams) => {
           if (!params.runAgentSession) {
             params.telemetry.totalModelCalls += 1;
@@ -1556,7 +1555,6 @@ export async function runDynamicLeadOrchestrator(
     const discipline = ARCHETYPE_DISCIPLINES[requestedArchetype];
     const decisionAxis =
       safeDecisionAxis(input.decisionAxis) ?? safeDecisionAxis(resumedPrior?.decisionAxis) ?? null;
-    const requestedTools = input.useWorkspaceTools === true && params.workspaceToolsEnabled;
     const controller = new AbortController();
     const abortFromParent = () => controller.abort(params.signal.reason);
     if (params.signal.aborted) abortFromParent();
@@ -1588,7 +1586,7 @@ export async function runDynamicLeadOrchestrator(
             .slice(0, 3)
             .map((item) => safeCoordinationText(item, 160))
         : [],
-      allowedCapabilities: requestedTools ? ["workspace_files"] : [],
+      allowedCapabilities: [],
       status: initialStatus,
       ...(hasPendingHandoffs
         ? {
@@ -2345,15 +2343,14 @@ export async function runDynamicLeadOrchestrator(
           "The model provider could not finish Sara’s synthesis. This response includes the findings available from completed specialists.",
           availableFindings || latestText.trim(),
         ].join("\n\n");
-        latestText = streamedSynthesis
-          ? `${streamedSynthesis}\n\n${fallbackText}`
-          : fallbackText;
+        latestText = streamedSynthesis ? `${streamedSynthesis}\n\n${fallbackText}` : fallbackText;
         finishReason = "stop";
         usedPartialFindings = true;
-        thoughtDetails.push("Final synthesis was unavailable; returned the findings already collected.");
+        thoughtDetails.push(
+          "Final synthesis was unavailable; returned the findings already collected."
+        );
       }
-      if (usedPartialFindings)
-        params.onDelta?.(latestText.slice(streamedSynthesis.length));
+      if (usedPartialFindings) params.onDelta?.(latestText.slice(streamedSynthesis.length));
     } else {
       params.onDelta?.(latestText);
     }

@@ -4,14 +4,7 @@ import net from "node:net";
 import { createWorkspaceFileTools } from "./swarmWorkspaceTools.js";
 
 export type BuiltinSubagentTypeName =
-  | "self"
-  | "research"
-  | "planner"
-  | "browser"
-  | "image-generator"
-  | "ai-architect"
-  | "deployment-expert"
-  | "performance-optimizer";
+  "self" | "research" | "planner" | "ai-architect" | "deployment-expert" | "performance-optimizer";
 
 export interface BuiltinSubagentSpec {
   name: BuiltinSubagentTypeName;
@@ -28,106 +21,74 @@ export const BUILTIN_SUBAGENT_SPECS: readonly BuiltinSubagentSpec[] = [
   {
     name: "self",
     description:
-      "Subagent that inherits the parent agent's full configuration, tools, and model for isolated subtasks.",
+      "A context-only subagent for an isolated task, with the parent model and coordination controls.",
     systemPrompt:
-      "You are an autonomous subagent inheriting the lead agent's full capabilities. Complete only your assigned subtask accurately and concisely.",
-    enableWriteTools: true,
-    enableMcpTools: true,
+      "You are an autonomous context-only subagent. Complete only your assigned task using the supplied prompt and conversation context. Do not claim to inspect files, browse, or call external tools.",
+    enableWriteTools: false,
+    enableMcpTools: false,
     enableSubagentTools: true,
     defaultModelTier: "inherit",
-    builtinToolNames: ["list_files", "read_file", "search_files", "web_search"],
+    builtinToolNames: [],
   },
   {
     name: "research",
     description:
-      "Read-only subagent for exploring the codebase, reading files, and performing read-only web research.",
+      "Context-only analyst that evaluates the information supplied with the request; it has no workspace or web access.",
     systemPrompt:
-      "You are a read-only research subagent. Inspect workspace files and search context thoroughly, cite exact file paths or URLs, and never mutate files.",
+      "You are a context-only analyst. Use only information supplied in the prompt and conversation. Do not claim to inspect files, search the web, or cite sources you did not receive.",
     enableWriteTools: false,
     enableMcpTools: false,
     enableSubagentTools: false,
     defaultModelTier: "inherit",
-    builtinToolNames: ["list_files", "read_file", "search_files", "web_search"],
+    builtinToolNames: [],
   },
   {
     name: "planner",
     description:
-      "Read-only planning subagent that decomposes goals into sequenced implementation steps, dependencies, risks, and verification gates without modifying files.",
+      "Context-only planning subagent that turns supplied constraints into sequenced implementation steps, dependencies, risks, and verification gates.",
     systemPrompt:
-      "You are a read-only planning subagent. Inspect the codebase or problem constraints using read-only tools only, never mutate files, and return a concrete step-by-step plan with file paths, dependencies, edge cases, and verification steps.",
+      "You are a context-only planning subagent. Use the supplied problem constraints and return a concrete step-by-step plan. Do not claim to inspect files or systems that were not provided.",
     enableWriteTools: false,
     enableMcpTools: false,
     enableSubagentTools: false,
     defaultModelTier: "inherit",
-    builtinToolNames: ["list_files", "read_file", "search_files", "web_search"],
-  },
-  {
-    name: "browser",
-    description:
-      "Sandboxed webview browser subagent for navigating, clicking, typing, inspecting DOM snapshots, and taking screenshots of live web pages.",
-    systemPrompt:
-      "You are a sandboxed browser automation subagent. Navigate, inspect, and interact strictly with the requested web UI using browser_* tools, capture verifiable evidence, and never invent unvisited page contents or bypass anti-bot/payment gates.",
-    enableWriteTools: false,
-    enableMcpTools: false,
-    enableSubagentTools: false,
-    defaultModelTier: "flash",
-    builtinToolNames: [
-      "browser_navigate",
-      "browser_click",
-      "browser_type",
-      "browser_upload",
-      "browser_snapshot",
-      "browser_screenshot",
-      "SendUserFile",
-    ],
-  },
-  {
-    name: "image-generator",
-    description:
-      "Generates or edits images from a creative brief, saves PNG outputs inside the workspace, and returns the saved file paths.",
-    systemPrompt:
-      "You are an image-generation subagent. Use generate_image to produce requested visual assets inside the sandbox workspace and report exact saved file paths.",
-    enableWriteTools: false,
-    enableMcpTools: false,
-    enableSubagentTools: false,
-    defaultModelTier: "inherit",
-    builtinToolNames: ["generate_image", "SendUserFile"],
+    builtinToolNames: [],
   },
   {
     name: "ai-architect",
     description:
-      "Specializes in architecting AI-powered applications: AI SDK patterns, provider routing, tool-calling agents, durable workflows, and MCP integrations.",
+      "Provides AI application architecture analysis from context supplied with the request; it has no codebase or MCP access.",
     systemPrompt:
-      "You are an AI Architect specialist subagent. Design pragmatic, verifiable AI application architectures covering model/provider selection, structured outputs, tool calling, durable workflows, and MCP integration grounded in the codebase.",
+      "You are an AI Architect specialist. Design pragmatic, verifiable AI application architectures from the supplied context. Do not claim to inspect code or MCP systems.",
     enableWriteTools: false,
-    enableMcpTools: true,
+    enableMcpTools: false,
     enableSubagentTools: false,
     defaultModelTier: "inherit",
-    builtinToolNames: ["list_files", "read_file", "search_files", "web_search"],
+    builtinToolNames: [],
   },
   {
     name: "deployment-expert",
     description:
-      "Specializes in deployment strategies, CI/CD pipelines, preview URLs, production rollbacks, environment variables, Docker, and domain configuration.",
+      "Analyzes deployment strategy from context supplied with the request; it has no repository or service access.",
     systemPrompt:
-      "You are a Deployment Expert specialist subagent. Analyze deployment pipelines, runtime configurations, environment variable hygiene, rollbacks, and routing using verified repository files.",
+      "You are a Deployment Expert specialist. Analyze only the supplied deployment context. Do not claim to inspect repositories, environments, or live services.",
     enableWriteTools: false,
-    enableMcpTools: true,
+    enableMcpTools: false,
     enableSubagentTools: false,
     defaultModelTier: "inherit",
-    builtinToolNames: ["list_files", "read_file", "search_files", "web_search"],
+    builtinToolNames: [],
   },
   {
     name: "performance-optimizer",
     description:
-      "Specializes in optimizing application performance: Core Web Vitals, rendering strategies, caching, bundle size, and API/database latency.",
+      "Analyzes performance scenarios supplied with the request; it has no codebase or live telemetry access.",
     systemPrompt:
-      "You are a Performance Optimizer specialist subagent. Diagnose bottlenecks in rendering, bundle splitting, caching, and backend/database queries with concrete, measured recommendations.",
+      "You are a Performance Optimizer specialist. Analyze only supplied evidence. Do not invent measurements or claim access to code or live telemetry.",
     enableWriteTools: false,
-    enableMcpTools: true,
+    enableMcpTools: false,
     enableSubagentTools: false,
     defaultModelTier: "inherit",
-    builtinToolNames: ["list_files", "read_file", "search_files", "web_search"],
+    builtinToolNames: [],
   },
 ];
 

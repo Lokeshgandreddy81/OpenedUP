@@ -346,7 +346,7 @@ test("interactive child-session composer and follow-ups render when onMessageAge
   assert.match(markup, /aria-label="Send message to Auth Auditor"/);
 });
 
-test("tool activity deduplicates swarm and hydrated toolEvents, caps at 12, and formats status and duration", () => {
+test("recent activity deduplicates events, caps at 12, and uses a compact status timeline", () => {
   const swarmEvents = Array.from({ length: 14 }, (_, idx) => ({
     id: `evt-${idx + 1}`,
     agentId: "worker-1",
@@ -415,16 +415,17 @@ test("tool activity deduplicates swarm and hydrated toolEvents, caps at 12, and 
     })
   );
 
-  assert.match(markup, /Tool activity/);
+  assert.match(markup, /Recent activity/);
+  assert.doesNotMatch(markup, /rounded-full border/);
   assert.doesNotMatch(markup, /OTHER_AGENT_ONLY_EVENT/);
   // Latest 12 of 15 unique events => evt-4 through evt-15 (Tool1..Tool3 trimmed)
   assert.doesNotMatch(markup, />Tool1</);
   assert.doesNotMatch(markup, />Tool3</);
   assert.match(markup, />Tool4</);
   assert.match(markup, />Tool14</);
-  assert.match(markup, />WritePatch</);
+  assert.match(markup, />Write Patch</);
   assert.match(markup, /Permission denied/);
-  assert.match(markup, />completed</);
+  assert.match(markup, />Done</);
   assert.match(markup, />failed</);
   assert.match(markup, /18ms/);
   assert.match(markup, /tabular-nums/);

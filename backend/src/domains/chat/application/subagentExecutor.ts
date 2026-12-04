@@ -37,6 +37,10 @@ import {
   type SubagentRecord,
 } from "./subagentPrimitives.js";
 import { createDoomLoopGuard, type DoomLoopGuard } from "./doomLoopGuard.js";
+import {
+  filterSpecialistCoordinationTools,
+  isSpecialistCoordinationTool,
+} from "./subagentToolPolicy.js";
 import type { RunPermissionCoordinator } from "./toolPermissionGate.js";
 import {
   createBuiltinSubagentToolkit,
@@ -254,7 +258,6 @@ export interface CreateAnthropicCustomToolExecutorParams {
   maxSubagentDepth?: number | undefined;
   maxSubagentIterations?: number | undefined;
   skillAgents?: ReadonlyArray<SkillSubagentSpecInput> | undefined;
-  allowSkillWriteAgents?: boolean | undefined;
   permissionCoordinator?: RunPermissionCoordinator | undefined;
   webSearchFn?: WebSearchFn | undefined;
   browserDriverFactory?: (() => Promise<BrowserSubagentDriver>) | undefined;
@@ -391,9 +394,7 @@ export function createSubagentToolCoordinator(
       : 4;
   const typeRegistry = new SubagentTypeRegistry();
   if (params.skillAgents && params.skillAgents.length > 0) {
-    typeRegistry.registerSkillAgents(params.skillAgents, {
-      allowSkillWriteAgents: params.allowSkillWriteAgents === true,
-    });
+    typeRegistry.registerSkillAgents(params.skillAgents);
   }
   const instances = new Map<string, ManagedSubagentInstance>();
   const rootNotificationQueue: string[] = [];
@@ -656,7 +657,7 @@ export function createSubagentToolCoordinator(
     const explicitlyAllowedWriteNames = new Set(definition.builtinToolNames ?? []);
     const addTool = (tool: unknown) => {
       const name = getToolName(tool);
-      if (!name || seenNames.has(name)) return;
+      if (!name || !isSpecialistCoordinationTool(name) || seenNames.has(name)) return;
       if (
         WRITE_TOOL_NAMES.has(name) &&
         !definition.enableWriteTools &&
@@ -840,7 +841,7 @@ export function createSubagentToolCoordinator(
       inst.record.depth,
       builtinToolkit.toolDefinitions
     );
-    const tools = [...baseTools, ...scratchToolDefinitions];
+    const tools = filterSpecialistCoordinationTools([...baseTools, ...scratchToolDefinitions]);
 
     const runPromise = (async () => {
       try {
@@ -886,6 +887,12 @@ export function createSubagentToolCoordinator(
             consumePendingNotifications: () => drainNotifications(inst.record.conversationId),
             waitForPendingWakeup: (sig) => waitForWakeup(inst.record.conversationId, sig),
             executeCustomTool: async (toolName, toolInput) => {
+              if (!isSpecialistCoordinationTool(toolName)) {
+                return {
+                  content: `Tool '${toolName}' is unavailable to specialists in this release.`,
+                  isError: true,
+                };
+              }
               if (CORE_SUBAGENT_TOOL_NAMES.has(toolName)) {
                 if (!inst.definition.enableSubagentTools || inst.record.depth >= maxDepth) {
                   return {
@@ -1169,41 +1176,57 @@ export function createSubagentToolCoordinator(
         conversationId: params.conversationId,
         userId: params.userId ?? "dev-user",
         orgId: params.orgId ?? null,
-        tools: [...params.baseSubagentTools, ...scratchToolDefinitions],
+        tools: filterSpecialistCoordinationTools([
+          ...params.baseSubagentTools,
+          ...scratchToolDefinitions,
+        ]),
         maxIterations: maxSubagentIterations,
         repo: params.skillRepo,
         signal: subagentSignal,
         workspaceDir: parentWorkspaceDir,
-        executeCustomTool: async (toolName, toolInput) =>
-          executeGuardedChildTool(doomLoopGuard, toolName, toolInput, subagentSignal, async () => {
-            const scratchTool = scratchByName.get(
-              toolName as "write_scratch" | "read_scratch" | "list_scratch"
-            );
-            if (scratchTool) {
-              const output = await scratchTool.execute(toolInput, {
-                signal: subagentSignal,
-                runId: activityId,
-                slotIndex: legacySubagentCounter - 1,
-              });
-              if (
-                scratchTool.name === "write_scratch" &&
-                output.status === "ok" &&
-                typeof output.path === "string" &&
-                !writtenScratchFiles.includes(output.path)
-              ) {
-                writtenScratchFiles.push(output.path);
+        executeCustomTool: async (toolName, toolInput) => {
+          if (!isSpecialistCoordinationTool(toolName)) {
+            return {
+              content: `Tool '${toolName}' is unavailable to specialists in this release.`,
+              isError: true,
+            };
+          }
+          return executeGuardedChildTool(
+            doomLoopGuard,
+            toolName,
+            toolInput,
+            subagentSignal,
+            async () => {
+              const scratchTool = scratchByName.get(
+                toolName as "write_scratch" | "read_scratch" | "list_scratch"
+              );
+              if (scratchTool) {
+                const output = await scratchTool.execute(toolInput, {
+                  signal: subagentSignal,
+                  runId: activityId,
+                  slotIndex: legacySubagentCounter - 1,
+                });
+                if (
+                  scratchTool.name === "write_scratch" &&
+                  output.status === "ok" &&
+                  typeof output.path === "string" &&
+                  !writtenScratchFiles.includes(output.path)
+                ) {
+                  writtenScratchFiles.push(output.path);
+                }
+                return {
+                  content: JSON.stringify(output),
+                  ...(output.status === "failed" ||
+                  output.status === "rejected" ||
+                  output.status === "aborted"
+                    ? { isError: true }
+                    : {}),
+                };
               }
-              return {
-                content: JSON.stringify(output),
-                ...(output.status === "failed" ||
-                output.status === "rejected" ||
-                output.status === "aborted"
-                  ? { isError: true }
-                  : {}),
-              };
+              return params.executeSandboxTool(toolName, toolInput);
             }
-            return params.executeSandboxTool(toolName, toolInput);
-          }),
+          );
+        },
       });
       params.onProgress?.({
         type: "activity",
@@ -1247,8 +1270,6 @@ export function createSubagentToolCoordinator(
         Name: input["Name"],
         Description: input["Description"],
         SystemPrompt: input["SystemPrompt"],
-        EnableWriteTools: input["EnableWriteTools"],
-        EnableMCPTools: input["EnableMCPTools"],
         EnableSubagentTools: input["EnableSubagentTools"],
       });
       if (!defined.ok) {
@@ -1258,8 +1279,8 @@ export function createSubagentToolCoordinator(
         content: JSON.stringify({
           ok: true,
           name: defined.definition.name,
-          enableWriteTools: defined.definition.enableWriteTools,
-          enableMcpTools: defined.definition.enableMcpTools,
+          enableWriteTools: false,
+          enableMcpTools: false,
           enableSubagentTools: defined.definition.enableSubagentTools,
         }),
       };
@@ -1856,11 +1877,11 @@ export function createSubagentToolCoordinator(
       if (!params.apiKey) {
         throw new Error("Provider API key is unavailable for swarm worker.");
       }
-      const workerTools = [
+      const workerTools = filterSpecialistCoordinationTools([
         ...params.baseSubagentTools,
         ...(params.writeTools ?? []),
         ...swarmToolsForWorker,
-      ];
+      ]);
       const doomLoopGuard = createDoomLoopGuard();
       const res = await params.runToolLoop({
         apiKey: params.apiKey,
@@ -1882,6 +1903,12 @@ export function createSubagentToolCoordinator(
             agentId: member.conversationId,
           }),
         executeCustomTool: async (toolName, toolInput) => {
+          if (!isSpecialistCoordinationTool(toolName)) {
+            return {
+              content: `Tool '${toolName}' is unavailable to specialists in this release.`,
+              isError: true,
+            };
+          }
           if (
             toolName === "swarm" ||
             toolName === "swarm_board_post" ||

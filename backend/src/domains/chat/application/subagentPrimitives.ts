@@ -37,10 +37,6 @@ export interface SkillSubagentSpecInput {
   skillName?: string | undefined;
 }
 
-export interface RegisterSkillAgentsOptions {
-  allowSkillWriteAgents?: boolean | undefined;
-}
-
 export interface SubagentWorkspaceHandle {
   mode: SubagentWorkspaceMode;
   workspaceDir: string;
@@ -98,14 +94,6 @@ export const DEFINE_SUBAGENT_TOOL_DEFINITION = {
         type: "string",
         description: "System prompt for the subagent.",
       },
-      EnableWriteTools: {
-        type: "boolean",
-        description: "Grant tools to create and edit files, and run commands.",
-      },
-      EnableMCPTools: {
-        type: "boolean",
-        description: "Grant access to MCP tools.",
-      },
       EnableSubagentTools: {
         type: "boolean",
         description: "Grant tools to define and invoke its own subagents.",
@@ -125,7 +113,7 @@ export const INVOKE_SUBAGENT_TOOL_DEFINITION = {
       TypeName: {
         type: "string",
         description:
-          "Type name of the subagent to invoke. Built-in types: self, research, browser, image-generator, ai-architect, deployment-expert, performance-optimizer (or any custom name from define_subagent).",
+          "Type name of the subagent to invoke. Built-in types: self, research, planner, ai-architect, deployment-expert, performance-optimizer (or any custom name from define_subagent).",
       },
       Role: {
         type: "string",
@@ -217,32 +205,6 @@ const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]+$/;
 const IGNORED_COPY_NAMES = new Set([".git", "node_modules", ".next", "dist"]);
 const MAX_BRANCH_COPY_FILES = 250;
 const MAX_BRANCH_COPY_BYTES = 10 * 1024 * 1024;
-const SKILL_WRITE_TOOL_NAMES = new Set([
-  "Write",
-  "Edit",
-  "Bash",
-  "SendUserFile",
-  "write",
-  "edit",
-  "bash",
-  "MultiEdit",
-  "write_scratch",
-]);
-const SAFE_SKILL_READONLY_TOOL_MAP: Record<string, string> = {
-  Read: "read_file",
-  read: "read_file",
-  read_file: "read_file",
-  Glob: "list_files",
-  glob: "list_files",
-  list_files: "list_files",
-  Grep: "search_files",
-  grep: "search_files",
-  search_files: "search_files",
-  WebSearch: "web_search",
-  web_search: "web_search",
-};
-const DEFAULT_SKILL_READONLY_BUILTIN_TOOLS = ["list_files", "read_file", "search_files"] as const;
-
 function normalizeSkillAgentName(raw: string): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -382,8 +344,6 @@ export class SubagentTypeRegistry {
     Name: unknown;
     Description: unknown;
     SystemPrompt: unknown;
-    EnableWriteTools?: unknown;
-    EnableMCPTools?: unknown;
     EnableSubagentTools?: unknown;
   }): { ok: true; definition: SubagentDefinition } | { ok: false; error: string } {
     const name = normalizeSubagentTypeName(input.Name);
@@ -409,8 +369,8 @@ export class SubagentTypeRegistry {
       name,
       description,
       systemPrompt,
-      enableWriteTools: input.EnableWriteTools === true,
-      enableMcpTools: input.EnableMCPTools === true,
+      enableWriteTools: false,
+      enableMcpTools: false,
       enableSubagentTools: input.EnableSubagentTools === true,
       isBuiltin: false,
     };
@@ -418,11 +378,7 @@ export class SubagentTypeRegistry {
     return { ok: true, definition };
   }
 
-  registerSkillAgents(
-    agents: ReadonlyArray<SkillSubagentSpecInput>,
-    options?: RegisterSkillAgentsOptions
-  ): SubagentDefinition[] {
-    const allowWrite = options?.allowSkillWriteAgents === true;
+  registerSkillAgents(agents: ReadonlyArray<SkillSubagentSpecInput>): SubagentDefinition[] {
     const builtinLowerNames = new Set(
       [...this.definitions.values()]
         .filter((def) => def.isBuiltin)
@@ -436,24 +392,6 @@ export class SubagentTypeRegistry {
       if (builtinLowerNames.has(name.toLowerCase())) continue;
       const existing = this.definitions.get(name);
       if (existing?.isBuiltin) continue;
-
-      const rawTools = Array.isArray(agent.tools)
-        ? agent.tools
-            .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
-            .map((t) => t.trim())
-        : [];
-      const requestsWrite = rawTools.some((tool) => SKILL_WRITE_TOOL_NAMES.has(tool));
-      const enableWriteTools = allowWrite && requestsWrite;
-
-      const mappedReadonly = new Set<string>();
-      for (const tool of rawTools) {
-        const mapped = SAFE_SKILL_READONLY_TOOL_MAP[tool];
-        if (mapped) {
-          mappedReadonly.add(mapped);
-        }
-      }
-      const builtinToolNames =
-        mappedReadonly.size > 0 ? [...mappedReadonly] : [...DEFAULT_SKILL_READONLY_BUILTIN_TOOLS];
 
       const skillName =
         typeof agent.skillName === "string" && agent.skillName.trim()
@@ -473,10 +411,10 @@ export class SubagentTypeRegistry {
         name,
         description,
         systemPrompt,
-        enableWriteTools,
+        enableWriteTools: false,
         enableMcpTools: false,
         enableSubagentTools: false,
-        builtinToolNames,
+        builtinToolNames: [],
         isBuiltin: false,
         isSkillAgent: true,
         ...(skillName ? { skillName } : {}),
