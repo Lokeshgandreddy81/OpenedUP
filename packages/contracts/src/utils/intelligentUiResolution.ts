@@ -44,17 +44,17 @@ export interface VisualIssue {
 
 export type IntelligentUiResolution =
   | {
-    status: "ready";
-    type: ResolvedVisualType;
-    payload: IntelligentUiPayload;
-    warnings: VisualIssue[];
-    schedule?: GanttSchedule;
-  }
+      status: "ready";
+      type: ResolvedVisualType;
+      payload: IntelligentUiPayload;
+      warnings: VisualIssue[];
+      schedule?: GanttSchedule;
+    }
   | {
-    status: "invalid";
-    type?: ResolvedVisualType;
-    issues: VisualIssue[];
-  }
+      status: "invalid";
+      type?: ResolvedVisualType;
+      issues: VisualIssue[];
+    }
   | { status: "not-visual" };
 
 type RecordValue = Record<string, unknown>;
@@ -232,7 +232,10 @@ function inferType(
     (typeof raw.title === "string" && /pipeline|execution/i.test(raw.title))
   )
     return "execution_pipeline";
-  if ((Array.isArray(raw.columns) || Array.isArray(raw.headers)) && Array.isArray(raw.rows))
+  if (
+    (Array.isArray(raw.columns) || Array.isArray(raw.headers) || Array.isArray(raw.criteria)) &&
+    Array.isArray(raw.rows)
+  )
     return "comparison_table";
   if (typeof raw.chart === "string" || typeof raw.code === "string") return "mermaid";
   return undefined;
@@ -294,19 +297,19 @@ function normalizeGantt(raw: RecordValue): unknown {
   });
   const normalizedTable = Array.isArray(raw.table)
     ? list(raw.table).map((value, index) => {
-      const row = record(value) ?? {};
-      return {
-        id: text(
-          first(row.id, row.name, row.process, row.processId),
-          processes[index]?.id ?? `P${index + 1}`
-        ),
-        arrivalTime: number(first(row.arrivalTime, row.arrival_time, row.arrival)),
-        burstTime: number(first(row.burstTime, row.burst_time, row.burst)),
-        completionTime: number(first(row.completionTime, row.completion_time, row.completion)),
-        turnaroundTime: number(first(row.turnaroundTime, row.turnaround_time, row.tat)),
-        waitingTime: number(first(row.waitingTime, row.waiting_time, row.wait)),
-      };
-    })
+        const row = record(value) ?? {};
+        return {
+          id: text(
+            first(row.id, row.name, row.process, row.processId),
+            processes[index]?.id ?? `P${index + 1}`
+          ),
+          arrivalTime: number(first(row.arrivalTime, row.arrival_time, row.arrival)),
+          burstTime: number(first(row.burstTime, row.burst_time, row.burst)),
+          completionTime: number(first(row.completionTime, row.completion_time, row.completion)),
+          turnaroundTime: number(first(row.turnaroundTime, row.turnaround_time, row.tat)),
+          waitingTime: number(first(row.waitingTime, row.waiting_time, row.wait)),
+        };
+      })
     : undefined;
   const table = normalizedTable?.every((row) =>
     [row.burstTime, row.completionTime, row.turnaroundTime, row.waitingTime].every(
@@ -419,8 +422,8 @@ function normalizeLifecycle(raw: RecordValue): unknown {
     ? list(rawStates)
     : record(rawStates)
       ? Object.entries(rawStates as RecordValue)
-        .slice(0, 101)
-        .map(([id, state]) => ({ id, ...(record(state) ?? { shortDesc: state }) }))
+          .slice(0, 101)
+          .map(([id, state]) => ({ id, ...(record(state) ?? { shortDesc: state }) }))
       : [];
   return {
     type: "process_lifecycle",
@@ -466,30 +469,30 @@ function normalizeLifecycle(raw: RecordValue): unknown {
         ),
         transitionsTo: Array.isArray(transitions)
           ? transitions.map((entry) => {
-            const transition = record(entry);
-            const target =
-              typeof entry === "string"
-                ? entry
-                : first(
-                  transition?.targetStateId,
-                  transition?.target_state_id,
-                  transition?.target,
-                  transition?.to,
-                  transition?.stateId,
-                  transition?.id
-                );
-            return {
-              targetStateId: text(target).toLowerCase(),
-              eventLabel: text(
-                first(
-                  transition?.eventLabel,
-                  transition?.event_label,
-                  transition?.event,
-                  transition?.label
-                )
-              ),
-            };
-          })
+              const transition = record(entry);
+              const target =
+                typeof entry === "string"
+                  ? entry
+                  : first(
+                      transition?.targetStateId,
+                      transition?.target_state_id,
+                      transition?.target,
+                      transition?.to,
+                      transition?.stateId,
+                      transition?.id
+                    );
+              return {
+                targetStateId: text(target).toLowerCase(),
+                eventLabel: text(
+                  first(
+                    transition?.eventLabel,
+                    transition?.event_label,
+                    transition?.event,
+                    transition?.label
+                  )
+                ),
+              };
+            })
           : transitions,
       };
     }),
@@ -530,9 +533,41 @@ function normalizePipeline(raw: RecordValue): unknown {
   };
 }
 
+const ROW_META_KEYS = new Set([
+  "criterion",
+  "feature",
+  "metric",
+  "label",
+  "optionname",
+  "option_name",
+  "title",
+  "name",
+  "option",
+  "optionid",
+  "option_id",
+  "id",
+  "key",
+  "isprimary",
+  "is_primary",
+  "scores",
+  "values",
+  "cells",
+]);
+
+function formatInferredColumnHeader(key: string): string {
+  const spaced = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!spaced) return "Value";
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 function normalizeTable(raw: RecordValue): unknown {
   const rawColumns = list(first(raw.columns, raw.headers));
   const rawCriteria = list(raw.criteria);
+  const rawRows = list(first(raw.rows, raw.options));
   const generatedCriterionIds = new Set<string>();
   const criteria = rawCriteria.map((value, index) => {
     const criterion = record(value) ?? {};
@@ -556,14 +591,57 @@ function normalizeTable(raw: RecordValue): unknown {
     generatedCriterionIds.add(id);
     return { ...criterion, id, name };
   });
+  const inferredColumnsFromRowsOrCells = (): Array<{ key: string; header: string }> => {
+    const seen = new Map<string, string>();
+    for (const rowValue of rawRows) {
+      const rowObj = record(rowValue);
+      if (!rowObj) continue;
+      for (const [key, cellValue] of Object.entries(rowObj)) {
+        if (ROW_META_KEYS.has(key.toLowerCase())) continue;
+        if (
+          typeof cellValue === "string" ||
+          typeof cellValue === "number" ||
+          typeof cellValue === "boolean" ||
+          record(cellValue)
+        ) {
+          if (!seen.has(key)) seen.set(key, formatInferredColumnHeader(key));
+        }
+      }
+    }
+    if (seen.size > 0) {
+      return [...seen.entries()].map(([key, header]) => ({ key, header }));
+    }
+    for (const cellValue of list(raw.cells)) {
+      const cell = record(cellValue);
+      if (!cell) continue;
+      const cid = text(
+        first(cell.criterionId, cell.criterion_id, cell.criterion, cell.criterionName, cell.metric)
+      );
+      if (cid && !seen.has(cid)) seen.set(cid, formatInferredColumnHeader(cid));
+    }
+    if (seen.size > 0) {
+      return [...seen.entries()].map(([key, header]) => ({ key, header }));
+    }
+    const maxTupleLen = rawRows.reduce<number>(
+      (max, item) => (Array.isArray(item) ? Math.max(max, item.length) : max),
+      0
+    );
+    if (maxTupleLen >= 2) {
+      return Array.from({ length: Math.min(maxTupleLen - 1, 30) }, (_, index) => ({
+        key: `column_${index + 1}`,
+        header: `Column ${index + 1}`,
+      }));
+    }
+    return [];
+  };
   const columnSource = rawColumns.length
     ? rawColumns
-    : criteria.map((criterion) => {
-        return {
+    : criteria.length
+      ? criteria.map((criterion) => ({
           key: criterion.id,
           header: criterion.name,
-        };
-      });
+        }))
+      : inferredColumnsFromRowsOrCells();
   const generatedColumnKeys = new Set<string>();
   const columns = columnSource.map((value, index) => {
     const column = record(value);
@@ -598,7 +676,6 @@ function normalizeTable(raw: RecordValue): unknown {
     }
     return text(cell, "");
   };
-  const rawRows = list(first(raw.rows, raw.options));
   const rows = rawRows.map((value, rowIndex) => {
     if (Array.isArray(value)) {
       const row: RecordValue = { criterion: text(value[0], `Feature ${rowIndex + 1}`) };
@@ -679,32 +756,33 @@ function normalizeTable(raw: RecordValue): unknown {
     }
     return text(first(...values));
   };
-  const cells = raw.cells === undefined
-    ? undefined
-    : list(raw.cells).map((value) => {
-        const cell = record(value) ?? {};
-        const optionAliases = [
-          cell.optionId,
-          cell.option_id,
-          cell.option,
-          cell.optionName,
-          cell.option_name,
-        ];
-        const criterionAliases = [
-          cell.criterionId,
-          cell.criterion_id,
-          cell.criterion,
-          cell.criterionName,
-          cell.criterion_name,
-          cell.metric
-        ];
-        return {
-          ...cell,
-          optionId: resolveReference(optionAliases, optionIdByAlias),
-          criterionId: resolveReference(criterionAliases, criterionIdByAlias),
-          value: first(cell.value, cell.displayValue, cell.display_value, cell.score),
-        };
-      });
+  const cells =
+    raw.cells === undefined
+      ? undefined
+      : list(raw.cells).map((value) => {
+          const cell = record(value) ?? {};
+          const optionAliases = [
+            cell.optionId,
+            cell.option_id,
+            cell.option,
+            cell.optionName,
+            cell.option_name,
+          ];
+          const criterionAliases = [
+            cell.criterionId,
+            cell.criterion_id,
+            cell.criterion,
+            cell.criterionName,
+            cell.criterion_name,
+            cell.metric,
+          ];
+          return {
+            ...cell,
+            optionId: resolveReference(optionAliases, optionIdByAlias),
+            criterionId: resolveReference(criterionAliases, criterionIdByAlias),
+            value: first(cell.value, cell.displayValue, cell.display_value, cell.score),
+          };
+        });
   const rawRecommendation = record(raw.recommendation);
   const recommendationAliases = rawRecommendation
     ? [
@@ -857,11 +935,15 @@ function normalizeChart(raw: RecordValue): unknown {
     const rawXValues = first(series.xValues, series.x_values, series.x);
     let xValues = Array.isArray(rawXValues)
       ? rawXValues.map((item) => {
-        const parsed = number(item);
-        return parsed === undefined ? Number.NaN : parsed;
-      })
+          const parsed = number(item);
+          return parsed === undefined ? Number.NaN : parsed;
+        })
       : undefined;
-    if (!xValues && valuesList.length > 0 && valuesList.every((item) => record(item)?.x !== undefined)) {
+    if (
+      !xValues &&
+      valuesList.length > 0 &&
+      valuesList.every((item) => record(item)?.x !== undefined)
+    ) {
       xValues = valuesList.map((item) => {
         const parsedX = number(record(item)?.x);
         return parsedX === undefined ? Number.NaN : parsedX;
@@ -1061,14 +1143,24 @@ export function resolveIntelligentUi(payload: unknown, hint?: string): Intellige
             return {
               status: "invalid",
               type,
-              issues: [{ path: "expression", message: "Calculator expression did not produce a finite number." }],
+              issues: [
+                {
+                  path: "expression",
+                  message: "Calculator expression did not produce a finite number.",
+                },
+              ],
             };
           }
         } catch (err) {
           return {
             status: "invalid",
             type,
-            issues: [{ path: "expression", message: err instanceof Error ? err.message : "Invalid calculator expression." }],
+            issues: [
+              {
+                path: "expression",
+                message: err instanceof Error ? err.message : "Invalid calculator expression.",
+              },
+            ],
           };
         }
         candidate = schemaCheck.data;

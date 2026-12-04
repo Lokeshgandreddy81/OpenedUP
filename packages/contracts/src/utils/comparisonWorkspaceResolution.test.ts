@@ -165,3 +165,25 @@ test("comparison workspace prefers a declared row alias over a stale cell option
   );
   assert.equal(resolution.payload.recommendation?.optionId, "PostgreSQL");
 });
+
+test("comparison table infers display columns from row keys when columns and criteria are empty", () => {
+  const resolution = resolveIntelligentUi({
+    type: "comparison_table",
+    title: "Architecture Comparison",
+    columns: [],
+    rows: [
+      { criterion: "Latency", eventDriven: "Low", polling: "Medium" },
+      { criterion: "Complexity", eventDriven: "High", polling: "Low" },
+    ],
+  });
+
+  assert.equal(resolution.status, "ready");
+  if (resolution.status !== "ready" || resolution.payload.type !== "comparison_table") return;
+  assert.deepEqual(
+    resolution.payload.columns.map(({ key, header }) => ({ key, header })),
+    [
+      { key: "eventDriven", header: "Event Driven" },
+      { key: "polling", header: "Polling" },
+    ]
+  );
+});

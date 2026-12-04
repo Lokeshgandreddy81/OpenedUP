@@ -39,12 +39,15 @@ export interface FinalizeVisualOptions {
 }
 
 function sanitizeTableEvidenceInContent(content: string, messages?: ChatMessage[]): string {
-  if (!/(?:sara-ui:(?:table|comparison_table|comparison)|json:table)/i.test(content)) return content;
+  if (!/(?:sara-ui:(?:table|comparison_table|comparison)|json:table)/i.test(content))
+    return content;
   return content.replace(
     /^ {0,3}(`{3,})(sara-ui:(?:table|comparison_table|comparison)|json:table)\s*\n([\s\S]*?)\n\1[ \t]*$/gim,
     (fullMatch, ticks: string, tag: string, rawJson: string) => {
       try {
-        const parsed = JSON.parse(rawJson.replace(/,\s*([\]}])/g, "$1").trim()) as ComparisonTablePayload;
+        const parsed = JSON.parse(
+          rawJson.replace(/,\s*([\]}])/g, "$1").trim()
+        ) as ComparisonTablePayload;
         const sanitized = sanitizeComparisonEvidence(parsed, messages ?? []);
         return `${ticks}${tag}\n${JSON.stringify(sanitized)}\n${ticks}`;
       } catch {
@@ -72,7 +75,10 @@ function isFenceValidVisual(language: string, body: string): boolean {
   }
   if (classification.kind === "intelligent-ui") {
     if (classification.payload === null) return false;
-    const resolution = resolveIntelligentUi(classification.payload, classification.fenceType ?? language);
+    const resolution = resolveIntelligentUi(
+      classification.payload,
+      classification.fenceType ?? language
+    );
     if (resolution.status !== "ready") return false;
     if (resolution.type === "mermaid") {
       return validateMermaidSource((resolution.payload as { chart: string }).chart).valid;
@@ -92,7 +98,11 @@ function recoverTrailingProseFromUnclosedFence(body: string): string {
     // Skip chunks that still look like JSON or Mermaid syntax
     if (/^[[{}"']/.test(trimmed)) return false;
     if (/(?:-->|==>|-\.->|->>|-->>)/.test(trimmed)) return false;
-    if (/^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|subgraph|end|style|classDef|class|%%)\b/i.test(trimmed)) {
+    if (
+      /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|subgraph|end|style|classDef|class|%%)\b/i.test(
+        trimmed
+      )
+    ) {
       return false;
     }
     return true;
@@ -251,7 +261,9 @@ export async function finalizePresentationResponse(
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     if (options?.signal?.aborted) break;
     options?.onStatus?.(
-      attempt === 1 ? "Repairing visual formatting…" : `Retrying visual repair (attempt ${attempt})…`
+      attempt === 1
+        ? "Repairing visual formatting…"
+        : `Retrying visual repair (attempt ${attempt})…`
     );
     const attemptController = new AbortController();
     const abortAttemptFromParent = () => attemptController.abort(options?.signal?.reason);
@@ -316,9 +328,14 @@ export async function finalizePresentationResponse(
 
   const readableProse = stripBrokenVisualFences(initialNormalized);
   // A structured visual is optional when the model already supplied a readable
-  // Markdown table. Keep that answer even when the visual payload is invalid;
-  // exposing schema validation details makes a usable response look broken.
-  if (hasComparisonTableVisualFence(initialNormalized) && hasMarkdownTable(readableProse)) {
+  // Markdown table, or when an unrequested comparison table accompanied a
+  // substantial prose/list answer. Keep that answer without surfacing internal
+  // schema validation diagnostics.
+  if (
+    hasComparisonTableVisualFence(initialNormalized) &&
+    (hasMarkdownTable(readableProse) ||
+      (initialCheck.intent === "none" && readableProse.trim().length >= 120))
+  ) {
     return readableProse;
   }
 

@@ -39,10 +39,14 @@ test("preserves a valid sara-ui:chart without unnecessary repair", async () => {
 {"type":"chart","chartType":"bar","title":"Latency","xAxisLabels":["P50","P99"],"series":[{"label":"ms","values":[12,84]}]}
 \`\`\``;
   let repairCalls = 0;
-  const result = await finalizePresentationResponse("Plot a bar chart of P50=12ms and P99=84ms.", chart, async () => {
-    repairCalls += 1;
-    return "";
-  });
+  const result = await finalizePresentationResponse(
+    "Plot a bar chart of P50=12ms and P99=84ms.",
+    chart,
+    async () => {
+      repairCalls += 1;
+      return "";
+    }
+  );
 
   assert.equal(repairCalls, 0);
   assert.match(result, /sara-ui:chart/);
@@ -139,7 +143,8 @@ test("preserves honest missing-data prose when user requests a chart without dat
 });
 
 test("detects truncated visual output via finishReason and repairs it", async () => {
-  const truncated = "Here is the sequence:\n\n```mermaid\nsequenceDiagram\n  Client->>Server: Request";
+  const truncated =
+    "Here is the sequence:\n\n```mermaid\nsequenceDiagram\n  Client->>Server: Request";
   let sawTruncatedFlag = false;
   const result = await finalizePresentationResponse(
     "Draw a sequence diagram for login.",
@@ -209,19 +214,23 @@ test("[audit #3] triggers zero repair calls for valid normalized alias payloads"
   const aliases = [
     {
       req: "Plot a pie chart of market share",
-      draft: '```sara-ui:chart\n{"chartType":"pie","title":"Market Share","data":[{"name":"A","value":65},{"name":"B","value":35}]}\n```',
+      draft:
+        '```sara-ui:chart\n{"chartType":"pie","title":"Market Share","data":[{"name":"A","value":65},{"name":"B","value":35}]}\n```',
     },
     {
       req: "Draw a gantt chart for FCFS",
-      draft: '```sara-ui:gantt\n{"title":"FCFS","processes":[{"id":"P1","burst":5},{"id":"P2","burst":3}]}\n```',
+      draft:
+        '```sara-ui:gantt\n{"title":"FCFS","processes":[{"id":"P1","burst":5},{"id":"P2","burst":3}]}\n```',
     },
     {
       req: "Visualize binary search array",
-      draft: '```sara-ui:array\n{"type":"array","array":[2,5,8,12],"target":8,"steps":[{"step":1,"low":0,"high":3,"mid":1,"action":"eliminate_left","explanation":"go right"}]}\n```',
+      draft:
+        '```sara-ui:array\n{"type":"array","array":[2,5,8,12],"target":8,"steps":[{"step":1,"low":0,"high":3,"mid":1,"action":"eliminate_left","explanation":"go right"}]}\n```',
     },
     {
       req: "Help me explore compound interest",
-      draft: '```sara-ui:ripple\n{"type":"ripple_calculator","title":"Compound Interest","expression":"principal * (1 + rate)","resultLabel":"Total","inputs":[{"id":"principal","label":"Principal","initialValue":100,"min":10,"max":1000,"step":10},{"id":"rate","label":"Rate","initialValue":0.05,"min":0.01,"max":0.5,"step":0.01}]}\n```',
+      draft:
+        '```sara-ui:ripple\n{"type":"ripple_calculator","title":"Compound Interest","expression":"principal * (1 + rate)","resultLabel":"Total","inputs":[{"id":"principal","label":"Principal","initialValue":100,"min":10,"max":1000,"step":10},{"id":"rate","label":"Rate","initialValue":0.05,"min":0.01,"max":0.5,"step":0.01}]}\n```',
     },
   ];
   for (const item of aliases) {
@@ -237,7 +246,8 @@ test("[audit #3] triggers zero repair calls for valid normalized alias payloads"
 
 test("[audit #4] slow repair times out on its own budget, emits status, and preserves original prose", async () => {
   const statuses: string[] = [];
-  const draft = "Here is the explanation of TCP handshakes.\n\n```mermaid\nflowchart TD\n  A -->\n```";
+  const draft =
+    "Here is the explanation of TCP handshakes.\n\n```mermaid\nflowchart TD\n  A -->\n```";
   const result = await finalizePresentationResponse(
     "Draw a flowchart of TCP handshakes.",
     draft,
@@ -271,10 +281,14 @@ test("aborting the request signal cancels an in-flight visual repair", async () 
     async (context) => {
       repairStarted();
       await new Promise<void>((resolve) => {
-        context?.signal.addEventListener("abort", () => {
-          repairSignalAborted = true;
-          resolve();
-        }, { once: true });
+        context?.signal.addEventListener(
+          "abort",
+          () => {
+            repairSignalAborted = true;
+            resolve();
+          },
+          { once: true }
+        );
       });
       return "";
     },
@@ -322,7 +336,11 @@ test("[audit #9] stripBrokenVisualFences preserves valid sibling visual blocks a
     { maxRepairAttempts: 1 }
   );
 
-  assert.match(mixedResult, /```mermaid[\s\S]*API Gateway[\s\S]*```/, "Valid sibling Mermaid block must survive");
+  assert.match(
+    mixedResult,
+    /```mermaid[\s\S]*API Gateway[\s\S]*```/,
+    "Valid sibling Mermaid block must survive"
+  );
   assert.doesNotMatch(mixedResult, /"values":\[broken/, "Broken JSON fence must be stripped");
   assert.match(mixedResult, /Visual could not be rendered/i);
 
@@ -465,4 +483,27 @@ test("accepts flowchart fence alias without repair and strips broken flowchart a
   assert.match(fallback, /Overview:/);
   assert.doesNotMatch(fallback, /A -->/);
   assert.match(fallback, /Visual could not be rendered/i);
+});
+
+test("keeps substantial prose comparison without error notice when an unrequested comparison table fails", async () => {
+  const substantialProse = [
+    "Selecting between event-driven notification queues and polling queues requires balancing latency, complexity, and failure isolation.",
+    "",
+    "### Architecture Comparison",
+    "1. **Consumer Crashes & Message Loss:** Event-driven transport layers require explicit dead-letter queues to avoid silent message drops.",
+    "2. **Resource Contention under Concurrency:** High-throughput consumers must bound parallelism so downstream workers stay stable.",
+    "3. **Scale Penalty:** Frequent polling introduces idle read amplification across the message broker.",
+  ].join("\n");
+  const invalidOptionalTable = `${substantialProse}\n\n\`\`\`sara-ui:table\n{"type":"comparison_table","title":"Architecture Comparison","columns":[],"rows":[{"criterion":"Latency"}]}\n\`\`\``;
+
+  const result = await finalizePresentationResponse(
+    "Analyze the pros/cons of event-driven vs. polling notification queues and return 3 bullets.",
+    invalidOptionalTable,
+    async () => invalidOptionalTable,
+    { maxRepairAttempts: 1 }
+  );
+
+  assert.match(result, /Architecture Comparison/);
+  assert.match(result, /Consumer Crashes & Message Loss/);
+  assert.doesNotMatch(result, /Visual could not be rendered|columns: Too small/i);
 });
