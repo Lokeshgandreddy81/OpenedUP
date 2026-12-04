@@ -1,0 +1,503 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildLayeredPermissionPolicy,
+  classifyToolAction,
+  createPolicyFromRules,
+  createRunPermissionCoordinator,
+  evaluatePolicy,
+  evaluatePolicyAll,
+  evaluatePolicyLayers,
+  fallbackPolicy,
+  matchWildcard,
+  overridePolicy,
+  resolvePermissionDecision,
+  resolveRunPermission,
+  type PermissionRule,
+} from "./toolPermissionGate.js";
+import {
+  canonicalizeToolCall,
+  computeToolCallSignature,
+  createDoomLoopGuard,
+} from "./doomLoopGuard.js";
+import type { ChatPermissionRequest } from "@charan-interiors/contracts";
+
+test("matchWildcard supports prefix, suffix, globstar, trailing space args, and separator normalization", () => {
+  assert.equal(matchWildcard("src/app.ts", "*"), true);
+  assert.equal(matchWildcard("src/app.ts", "src/*"), true);
+  assert.equal(matchWildcard("src/nested/app.ts", "*.ts"), true);
+  assert.equal(matchWildcard("src/nested/app.ts", "src/**/*.ts"), true);
+  assert.equal(matchWildcard("src/app.ts", "src/**/*.ts"), true);
+  assert.equal(matchWildcard("other/app.ts", "src/**/*.ts"), false);
+
+  assert.equal(matchWildcard(".env", "**/.env*"), true);
+  assert.equal(matchWildcard("backend/.env.local", "**/.env*"), true);
+  assert.equal(matchWildcard("src/env.ts", "**/.env*"), false);
+
+  assert.equal(matchWildcard("git status", "git status *"), true);
+  assert.equal(matchWildcard("git status --short", "git status *"), true);
+  assert.equal(matchWildcard("git push", "git status *"), false);
+
+  assert.equal(matchWildcard("src\\domain\\file.ts", "src/domain/*.ts"), true);
+  assert.equal(matchWildcard("README.md", "readme.md", true), true);
+  assert.equal(matchWildcard("README.md", "readme.md", false), process.platform === "win32");
+});
+
+test("policy layers enforce last-match-wins override, higher-precedence deny, and fallback approvals", () => {
+  const defaults: PermissionRule[] = [
+    { action: "read_only", resource: "*", effect: "allow" },
+    { action: "workspace_write", resource: "*", effect: "ask" },
+    { action: "sandbox_exec", resource: "*", effect: "ask" },
+  ];
+  const agentRole: PermissionRule[] = [
+    { action: "workspace_write", resource: "docs/*", effect: "allow" },
+    { action: "workspace_write", resource: "docs/locked.md", effect: "deny" },
+    { action: "sandbox_exec", resource: "npm test*", effect: "allow" },
+  ];
+  const denyOverrides: PermissionRule[] = [
+    { action: "workspace_write", resource: "**/.env*", effect: "deny" },
+    { action: "sandbox_exec", resource: "rm -rf *", effect: "deny" },
+  ];
+  const sessionApprovals: PermissionRule[] = [
+    { action: "workspace_write", resource: "src/index.ts", effect: "allow" },
+    { action: "workspace_write", resource: "docs/locked.md", effect: "allow" },
+    { action: "workspace_write", resource: ".env", effect: "allow" },
+  ];
+
+  const layers = { defaults, agentRole, denyOverrides, sessionApprovals };
+
+  assert.equal(evaluatePolicyLayers(layers, "read_only", "package.json").effect, "allow");
+  assert.equal(evaluatePolicyLayers(layers, "workspace_write", "docs/guide.md").effect, "allow");
+
+  // Higher-precedence deny in agentRole or denyOverrides beats both lower allow and session fallback allow.
+  assert.equal(evaluatePolicyLayers(layers, "workspace_write", "docs/locked.md").effect, "deny");
+  assert.equal(evaluatePolicyLayers(layers, "workspace_write", ".env").effect, "deny");
+  assert.equal(evaluatePolicyLayers(layers, "sandbox_exec", "rm -rf /").effect, "deny");
+
+  // Session fallback settles "ask" -> "allow" only for approved resources, leaving unapproved resources as "ask".
+  assert.equal(evaluatePolicyLayers(layers, "workspace_write", "src/index.ts").effect, "allow");
+  assert.equal(evaluatePolicyLayers(layers, "workspace_write", "src/other.ts").effect, "ask");
+
+  // Unmatched actions fail closed to "ask".
+  const policy = buildLayeredPermissionPolicy(layers);
+  assert.equal(evaluatePolicy(policy, "unknown_action", "target").effect, "ask");
+  assert.equal(
+    evaluatePolicyAll(policy, "workspace_write", ["docs/guide.md", "docs/locked.md"]),
+    "deny"
+  );
+  assert.equal(
+    evaluatePolicyAll(policy, "workspace_write", ["docs/guide.md", "src/other.ts"]),
+    "ask"
+  );
+  assert.equal(
+    evaluatePolicyAll(policy, "workspace_write", ["docs/guide.md", "src/index.ts"]),
+    "allow"
+  );
+
+  // Direct composable operators: fallback never overrides deny/allow, override is last-match-wins.
+  const composed = fallbackPolicy(
+    overridePolicy(
+      createPolicyFromRules([{ action: "workspace_write", resource: "*", effect: "ask" }]),
+      [{ action: "workspace_write", resource: "secret/*", effect: "deny" }]
+    ),
+    createPolicyFromRules([{ action: "workspace_write", resource: "*", effect: "allow" }])
+  );
+  assert.equal(evaluatePolicy(composed, "workspace_write", "secret/key.txt").effect, "deny");
+  assert.equal(evaluatePolicy(composed, "workspace_write", "public/a.txt").effect, "allow");
+
+  // Case-insensitive path check for Windows-style paths regardless of host OS.
+  const winPolicy = createPolicyFromRules([
+    { action: "read_only", resource: "C:/Workspace/*.env", effect: "deny" },
+  ]);
+  assert.equal(evaluatePolicy(winPolicy, "read_only", "c:\\workspace\\SECRET.ENV").effect, "deny");
+});
+
+test("classifyToolAction maps read-only, write, bash, MCP/network, and project/chapter tools accurately", () => {
+  const readTools: Array<[string, Record<string, unknown>, string]> = [
+    ["Read", { path: "README.md" }, "README.md"],
+    ["read_file", { path: "src/index.ts" }, "src/index.ts"],
+    ["list_files", { path: "src" }, "src"],
+    ["search_files", { query: "router", path: "backend" }, "backend"],
+    ["Glob", { pattern: "**/*.ts" }, "**/*.ts"],
+    ["grep", { pattern: "TODO", path: "src" }, "src"],
+    ["Skill", { skill: "design-critique" }, "design-critique"],
+    ["read_skill", { skill: "code-review" }, "code-review"],
+    ["web_search", { query: "vitest node test" }, "vitest node test"],
+    ["load_ui_schema", { schema: "composite_presentation" }, "composite_presentation"],
+    ["read_scratch", { path: "notes.md" }, "notes.md"],
+    ["list_scratch", { fromAgentId: "analyst-1" }, "analyst-1"],
+    ["swarm_board_read", {}, "swarm_board"],
+  ];
+
+  for (const [toolName, input, expectedResource] of readTools) {
+    const classified = classifyToolAction(toolName, input);
+    assert.equal(classified.action, "read_only", `Expected read_only for ${toolName}`);
+    assert.equal(classified.sandboxScope, "read_only");
+    assert.equal(classified.resource, expectedResource);
+    assert.ok(classified.summary.length > 0);
+  }
+
+  for (const [toolName, input, expectedResource] of [
+    ["Write", { path: "src/new.ts", content: "hi" }, "src/new.ts"],
+    ["Edit", { file_path: "src/app.ts" }, "src/app.ts"],
+    ["write_scratch", { path: "draft.md", content: "ok" }, "draft.md"],
+    ["SendUserFile", { path: "report.pdf" }, "report.pdf"],
+  ] as const) {
+    const classified = classifyToolAction(toolName, input);
+    assert.equal(classified.action, "workspace_write");
+    assert.equal(classified.actionKind, "workspace_write");
+    assert.equal(classified.sandboxScope, "workspace");
+    assert.equal(classified.resource, expectedResource);
+  }
+
+  const bash = classifyToolAction("Bash", { command: "  npm test -- --watch  " });
+  assert.equal(bash.action, "sandbox_exec");
+  assert.equal(bash.actionKind, "sandbox_exec");
+  assert.equal(bash.sandboxScope, "workspace");
+  assert.equal(bash.resource, "npm test -- --watch");
+
+  const mcp = classifyToolAction("mcp_github_create_issue", { title: "Bug" });
+  assert.equal(mcp.action, "external_call");
+  assert.equal(mcp.actionKind, "external_call");
+  assert.equal(mcp.sandboxScope, "external");
+  assert.equal(mcp.resource, "mcp_github_create_issue");
+
+  const browser = classifyToolAction("browser_navigate", { url: "https://example.com/docs" });
+  assert.equal(browser.action, "external_call");
+  assert.equal(browser.actionKind, "external_call");
+  assert.equal(browser.sandboxScope, "external");
+  assert.equal(browser.resource, "https://example.com/docs");
+
+  const projectMut = classifyToolAction("project_update", { projectId: "proj-42" });
+  assert.equal(projectMut.action, "project_mutation");
+  assert.equal(projectMut.actionKind, "project_mutation");
+  assert.equal(projectMut.sandboxScope, "workspace");
+  assert.equal(projectMut.resource, "proj-42");
+
+  const chapterMut = classifyToolAction("chapter_edit", { chapterId: "chap-7" });
+  assert.equal(chapterMut.action, "chapter_mutation");
+  assert.equal(chapterMut.actionKind, "chapter_mutation");
+  assert.equal(chapterMut.sandboxScope, "workspace");
+  assert.equal(chapterMut.resource, "chap-7");
+
+  const projectRead = classifyToolAction("project_health", { projectId: "proj-42" });
+  assert.equal(projectRead.action, "read_only");
+  assert.equal(projectRead.sandboxScope, "read_only");
+});
+
+test("createRunPermissionCoordinator handles allow, deny, ask suspension, session remember, and owner checks", async () => {
+  const emitted: ChatPermissionRequest[] = [];
+  const coordinator = createRunPermissionCoordinator({
+    runId: "run-perm-001",
+    ownerId: "user-alice",
+    rules: [
+      { action: "workspace_write", resource: "**/.env*", effect: "deny" },
+      { action: "external_call", resource: "mcp_github_*", effect: "allow" },
+    ],
+    onAskPermission: (req) => {
+      emitted.push(req);
+    },
+  });
+
+  try {
+    // 1. Default read-only allow and rule-based external allow
+    assert.deepEqual(await coordinator.evaluateToolCall("Read", { path: "src/app.ts" }), {
+      decision: "allow",
+    });
+    assert.deepEqual(
+      await coordinator.evaluateToolCall("mcp_github_list_issues", { repo: "peers/journal" }),
+      { decision: "allow" }
+    );
+    assert.equal(emitted.length, 0);
+
+    // 2. Policy deny does not emit a prompt
+    const denied = await coordinator.evaluateToolCall("Write", {
+      path: "config/.env",
+      content: "SECRET=1",
+    });
+    assert.equal(denied.decision, "deny");
+    assert.equal(emitted.length, 0);
+
+    // 3. Interactive "ask" suspends until owner resolves ("once")
+    const oncePromise = coordinator.evaluateToolCall("Write", {
+      path: "src/once.ts",
+      content: "export const x = 1;",
+    });
+    assert.equal(emitted.length, 1);
+    const req1 = emitted[0]!;
+    assert.match(req1.id, /^[a-z0-9][a-z0-9_-]{0,48}$/);
+    assert.equal(req1.actionKind, "workspace_write");
+    assert.equal(req1.sandboxScope, "workspace");
+    assert.equal(req1.target, "src/once.ts");
+    assert.ok(req1.title.length > 0 && req1.summary.length > 0);
+
+    // Wrong owner or unknown run/permission returns unauthorized / not_found
+    assert.equal(
+      resolveRunPermission({
+        runId: "run-perm-001",
+        ownerId: "user-mallory",
+        permissionId: req1.id,
+        approved: true,
+      }),
+      "unauthorized"
+    );
+    assert.equal(
+      resolveRunPermission({
+        runId: "missing-run",
+        ownerId: "user-alice",
+        permissionId: req1.id,
+        approved: true,
+      }),
+      "not_found"
+    );
+    assert.equal(
+      resolveRunPermission({
+        runId: "run-perm-001",
+        ownerId: "user-alice",
+        permissionId: "perm-missing",
+        approved: true,
+      }),
+      "not_found"
+    );
+
+    // Valid owner resolves once
+    assert.equal(
+      resolvePermissionDecision({
+        runId: "run-perm-001",
+        ownerId: "user-alice",
+        permissionId: req1.id,
+        approved: true,
+        rememberScope: "once",
+      }),
+      "resolved"
+    );
+    assert.deepEqual(await oncePromise, { decision: "allow" });
+
+    // Resolving an already-settled prompt returns not_found
+    assert.equal(
+      resolveRunPermission({
+        runId: "run-perm-001",
+        ownerId: "user-alice",
+        permissionId: req1.id,
+        approved: true,
+      }),
+      "not_found"
+    );
+
+    // Next call to src/once.ts still prompts because rememberScope was "once"
+    const secondOncePromise = coordinator.evaluateToolCall("Write", {
+      path: "src/once.ts",
+      content: "export const x = 2;",
+    });
+    assert.equal(emitted.length, 2);
+    const req2 = emitted[1]!;
+    assert.equal(
+      resolveRunPermission({
+        runId: "run-perm-001",
+        ownerId: "user-alice",
+        permissionId: req2.id,
+        approved: false,
+      }),
+      "resolved"
+    );
+    const declined = await secondOncePromise;
+    assert.equal(declined.decision, "deny");
+
+    // 4. Interactive "ask" with rememberScope: "session" avoids re-prompting for exact resource
+    //    and safely avoids wildcard expansion on commands containing `*`.
+    const bashPromise = coordinator.evaluateToolCall("Bash", { command: "echo *" });
+    assert.equal(emitted.length, 3);
+    const req3 = emitted[2]!;
+    assert.equal(req3.actionKind, "sandbox_exec");
+    assert.equal(
+      resolveRunPermission({
+        runId: "run-perm-001",
+        ownerId: "user-alice",
+        permissionId: req3.id,
+        approved: true,
+        rememberScope: "session",
+      }),
+      "resolved"
+    );
+    assert.deepEqual(await bashPromise, { decision: "allow" });
+
+    // Re-running identical command does NOT prompt again
+    assert.deepEqual(await coordinator.evaluateToolCall("Bash", { command: "echo *" }), {
+      decision: "allow",
+    });
+    assert.equal(emitted.length, 3);
+
+    // Different command still prompts (no wildcard glob leak from `echo *`)
+    const otherBashPromise = coordinator.evaluateToolCall("Bash", { command: "echo /etc/passwd" });
+    assert.equal(emitted.length, 4);
+    resolveRunPermission({
+      runId: "run-perm-001",
+      ownerId: "user-alice",
+      permissionId: emitted[3]!.id,
+      approved: false,
+    });
+    assert.equal((await otherBashPromise).decision, "deny");
+  } finally {
+    coordinator.dispose();
+  }
+
+  assert.equal(
+    resolveRunPermission({
+      runId: "run-perm-001",
+      ownerId: "user-alice",
+      permissionId: "any",
+      approved: true,
+    }),
+    "not_found"
+  );
+});
+
+test("createRunPermissionCoordinator handles abort signal, timeout safety, missing ask handler, and dispose", async () => {
+  // Missing onAskPermission fails closed
+  const headless = createRunPermissionCoordinator({
+    runId: "run-headless-1",
+    ownerId: "user-1",
+  });
+  const headlessRes = await headless.evaluateToolCall("Bash", { command: "ls" });
+  assert.equal(headlessRes.decision, "deny");
+  headless.dispose();
+
+  // AbortSignal pre-aborted & mid-flight abort
+  const emitted: ChatPermissionRequest[] = [];
+  const abortable = createRunPermissionCoordinator({
+    runId: "run-abort-1",
+    ownerId: "user-1",
+    approvalTimeoutMs: 5_000,
+    onAskPermission: (req) => emitted.push(req),
+  });
+
+  const preAborted = new AbortController();
+  preAborted.abort();
+  const preRes = await abortable.evaluateToolCall(
+    "Bash",
+    { command: "pwd" },
+    { signal: preAborted.signal }
+  );
+  assert.equal(preRes.decision, "deny");
+  assert.equal(emitted.length, 0);
+
+  const inFlight = new AbortController();
+  const pendingPromise = abortable.evaluateToolCall(
+    "Bash",
+    { command: "pwd" },
+    { signal: inFlight.signal }
+  );
+  assert.equal(emitted.length, 1);
+  inFlight.abort();
+  const abortRes = await pendingPromise;
+  assert.equal(abortRes.decision, "deny");
+  assert.equal(
+    resolveRunPermission({
+      runId: "run-abort-1",
+      ownerId: "user-1",
+      permissionId: emitted[0]!.id,
+      approved: true,
+    }),
+    "not_found"
+  );
+  abortable.dispose();
+
+  // Timeout safety
+  const timed = createRunPermissionCoordinator({
+    runId: "run-timeout-1",
+    ownerId: "user-1",
+    approvalTimeoutMs: 25,
+    onAskPermission: () => {},
+  });
+  const timedRes = await timed.evaluateToolCall("Write", { path: "a.txt", content: "1" });
+  assert.equal(timedRes.decision, "deny");
+  assert.match(timedRes.reason, /timed out/i);
+  timed.dispose();
+
+  // Dispose settles any active pending wait
+  const disposable = createRunPermissionCoordinator({
+    runId: "run-dispose-1",
+    ownerId: "user-1",
+    onAskPermission: () => {},
+  });
+  const waitOnDispose = disposable.evaluateToolCall("Write", { path: "b.txt", content: "2" });
+  disposable.dispose();
+  const disposedRes = await waitOnDispose;
+  assert.equal(disposedRes.decision, "deny");
+});
+
+test("doomLoopGuard canonicalizes arguments, blocks repetitive calls and consecutive errors, and resets cleanly", () => {
+  // Canonicalization & hash equivalence
+  const sig1 = computeToolCallSignature("search_files", {
+    a: 1,
+    b: 2,
+    nested: { z: true, a: "ok" },
+    ignored: undefined,
+  });
+  const sig2 = computeToolCallSignature("search_files", {
+    nested: { a: "ok", z: true },
+    b: 2,
+    a: 1,
+  });
+  assert.equal(sig1, sig2);
+  assert.equal(
+    canonicalizeToolCall("Read", { b: 2, a: 1 }),
+    canonicalizeToolCall("Read", { a: 1, b: 2 })
+  );
+  assert.notEqual(
+    computeToolCallSignature("Read", { path: "a.ts" }),
+    computeToolCallSignature("Write", { path: "a.ts" })
+  );
+
+  // Blocks once identical calls reach maxIdenticalCalls (default 3)
+  const guard = createDoomLoopGuard();
+  for (let i = 0; i < 3; i += 1) {
+    const input =
+      i % 2 === 0 ? { path: "README.md", startLine: 1 } : { startLine: 1, path: "README.md" };
+    assert.equal(guard.checkBeforeExecute("Read", input).blocked, false);
+    guard.recordResult("Read", input, false);
+  }
+  assert.deepEqual(guard.getStats("Read", { path: "README.md", startLine: 1 }), {
+    count: 3,
+    consecutiveErrors: 0,
+  });
+  assert.equal(guard.getConsecutiveStreak().count, 3);
+
+  const blockedByCount = guard.checkBeforeExecute("Read", { startLine: 1, path: "README.md" });
+  assert.equal(blockedByCount.blocked, true);
+  assert.match(blockedByCount.reason ?? "", /inspect|another approach/i);
+
+  // Different args are not blocked
+  assert.equal(
+    guard.checkBeforeExecute("Read", { path: "README.md", startLine: 50 }).blocked,
+    false
+  );
+
+  // Blocks once consecutive identical failing calls reach maxConsecutiveErrors (default 2)
+  const errorGuard = createDoomLoopGuard({ maxIdenticalCalls: 5, maxConsecutiveErrors: 2 });
+  assert.equal(errorGuard.checkBeforeExecute("Bash", { command: "npm test" }).blocked, false);
+  errorGuard.recordResult("Bash", { command: "npm test" }, true);
+  assert.equal(errorGuard.checkBeforeExecute("Bash", { command: "npm test" }).blocked, false);
+  errorGuard.recordResult("Bash", { command: "npm test" }, true);
+
+  const blockedByErrors = errorGuard.checkBeforeExecute("Bash", { command: "npm test" });
+  assert.equal(blockedByErrors.blocked, true);
+  assert.match(blockedByErrors.reason ?? "", /failed 2 consecutive/i);
+  assert.match(blockedByErrors.reason ?? "", /inspect|different tool|approach/i);
+
+  // Success resets consecutiveErrors streak
+  const recoveryGuard = createDoomLoopGuard({ maxIdenticalCalls: 4, maxConsecutiveErrors: 2 });
+  recoveryGuard.recordResult("Bash", { command: "npm build" }, true);
+  recoveryGuard.recordResult("Bash", { command: "npm build" }, false);
+  assert.equal(recoveryGuard.checkBeforeExecute("Bash", { command: "npm build" }).blocked, false);
+  assert.equal(recoveryGuard.getStats("Bash", { command: "npm build" }).consecutiveErrors, 0);
+
+  recoveryGuard.recordResult("Bash", { command: "npm build" }, true);
+  assert.equal(recoveryGuard.checkBeforeExecute("Bash", { command: "npm build" }).blocked, false);
+  recoveryGuard.recordResult("Bash", { command: "npm build" }, true);
+  assert.equal(recoveryGuard.checkBeforeExecute("Bash", { command: "npm build" }).blocked, true);
+
+  recoveryGuard.reset();
+  assert.equal(recoveryGuard.checkBeforeExecute("Bash", { command: "npm build" }).blocked, false);
+  assert.equal(recoveryGuard.getConsecutiveStreak().count, 0);
+});

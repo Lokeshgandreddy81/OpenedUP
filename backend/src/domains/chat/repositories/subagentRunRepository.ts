@@ -1,0 +1,462 @@
+import type { ChatAgentToolEvent, ChatSubagentStatus } from "@charan-interiors/contracts";
+import type { Database as BetterSqliteDatabase } from "better-sqlite3";
+import {
+  asDatabaseClient,
+  type DatabaseClient,
+} from "../../../platform/database/databaseClient.js";
+
+export const MAX_SUBAGENT_TOOL_EVENTS = 50;
+export const MAX_SUBAGENT_TRANSCRIPT_MESSAGES = 50;
+
+const DEFAULT_LIST_LIMIT = 50;
+const MAX_LIST_LIMIT = 200;
+
+export interface SubagentRunTranscriptMessage {
+  role: "user" | "assistant";
+  content: string;
+  createdAt: number;
+}
+
+export interface SubagentRunTranscriptMessageInput {
+  role: "user" | "assistant";
+  content: string;
+  createdAt?: number | undefined;
+}
+
+export interface SubagentRunRecordInput {
+  id: string;
+  conversationId: string;
+  parentRunId?: string | null | undefined;
+  parentAgentId?: string | null | undefined;
+  role: string;
+  typeName?: string | undefined;
+  objective?: string | undefined;
+  status: ChatSubagentStatus;
+  cancelRequested?: boolean | undefined;
+  toolEvents?: ChatAgentToolEvent[] | undefined;
+  messages?: SubagentRunTranscriptMessageInput[] | undefined;
+  summary?: string | null | undefined;
+  error?: string | null | undefined;
+  startedAt?: number | undefined;
+  updatedAt?: number | undefined;
+  finishedAt?: number | null | undefined;
+}
+
+export interface StoredSubagentRun {
+  id: string;
+  userId: string;
+  conversationId: string;
+  parentRunId: string | null;
+  parentAgentId: string | null;
+  role: string;
+  typeName: string;
+  objective: string;
+  status: ChatSubagentStatus;
+  cancelRequested: boolean;
+  toolEvents: ChatAgentToolEvent[];
+  messages: SubagentRunTranscriptMessage[];
+  summary: string | null;
+  error: string | null;
+  startedAt: number;
+  updatedAt: number;
+  finishedAt: number | null;
+}
+
+interface SubagentRunRow extends Record<string, unknown> {
+  id: string;
+  user_id: string;
+  conversation_id: string;
+  parent_run_id: string | null;
+  parent_agent_id: string | null;
+  role: string;
+  type_name: string;
+  objective: string;
+  status: ChatSubagentStatus;
+  cancel_requested: number | string | boolean;
+  tool_events_json: string;
+  messages_json: string;
+  summary: string | null;
+  error: string | null;
+  started_at: number | string;
+  updated_at: number | string;
+  finished_at: number | string | null;
+}
+
+const SUBAGENT_RUN_COLUMNS = `id, user_id, conversation_id, parent_run_id, parent_agent_id,
+  role, type_name, objective, status, cancel_requested, tool_events_json, messages_json,
+  summary, error, started_at, updated_at, finished_at`;
+
+const VALID_TOOL_EVENT_STATUSES = new Set<ChatAgentToolEvent["status"]>([
+  "running",
+  "completed",
+  "failed",
+]);
+
+function sanitizeToolEvent(event: ChatAgentToolEvent): ChatAgentToolEvent {
+  return {
+    id: event.id,
+    agentId: event.agentId,
+    toolName: event.toolName,
+    status: event.status,
+    summary: event.summary,
+    ...(typeof event.durationMs === "number" && Number.isFinite(event.durationMs)
+      ? { durationMs: event.durationMs }
+      : {}),
+  };
+}
+
+function mergeToolEvents(
+  existing: readonly ChatAgentToolEvent[],
+  incoming: readonly ChatAgentToolEvent[]
+): ChatAgentToolEvent[] {
+  const next = existing.map(sanitizeToolEvent);
+  for (const event of incoming) {
+    const sanitized = sanitizeToolEvent(event);
+    const existingIndex = next.findIndex((item) => item.id === sanitized.id);
+    if (existingIndex >= 0) {
+      next[existingIndex] = sanitized;
+    } else {
+      next.push(sanitized);
+    }
+  }
+  return next.length > MAX_SUBAGENT_TOOL_EVENTS ? next.slice(-MAX_SUBAGENT_TOOL_EVENTS) : next;
+}
+
+function parseToolEvents(raw: string): ChatAgentToolEvent[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const valid: ChatAgentToolEvent[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const candidate = item as Record<string, unknown>;
+      if (
+        typeof candidate["id"] !== "string" ||
+        typeof candidate["agentId"] !== "string" ||
+        typeof candidate["toolName"] !== "string" ||
+        typeof candidate["summary"] !== "string" ||
+        typeof candidate["status"] !== "string" ||
+        !VALID_TOOL_EVENT_STATUSES.has(candidate["status"] as ChatAgentToolEvent["status"])
+      ) {
+        continue;
+      }
+      const durationMs = candidate["durationMs"];
+      valid.push({
+        id: candidate["id"],
+        agentId: candidate["agentId"],
+        toolName: candidate["toolName"],
+        status: candidate["status"] as ChatAgentToolEvent["status"],
+        summary: candidate["summary"],
+        ...(typeof durationMs === "number" && Number.isFinite(durationMs) ? { durationMs } : {}),
+      });
+    }
+    return mergeToolEvents([], valid);
+  } catch {
+    return [];
+  }
+}
+
+function sanitizeTranscriptMessage(
+  message: SubagentRunTranscriptMessageInput,
+  fallbackTimestamp: number
+): SubagentRunTranscriptMessage {
+  return {
+    role: message.role,
+    content: message.content,
+    createdAt:
+      typeof message.createdAt === "number" && Number.isFinite(message.createdAt)
+        ? message.createdAt
+        : fallbackTimestamp,
+  };
+}
+
+function appendBoundedMessages(
+  existing: readonly SubagentRunTranscriptMessage[],
+  incoming: readonly SubagentRunTranscriptMessageInput[],
+  fallbackTimestamp: number
+): SubagentRunTranscriptMessage[] {
+  const next = [
+    ...existing,
+    ...incoming.map((message) => sanitizeTranscriptMessage(message, fallbackTimestamp)),
+  ];
+  return next.length > MAX_SUBAGENT_TRANSCRIPT_MESSAGES
+    ? next.slice(-MAX_SUBAGENT_TRANSCRIPT_MESSAGES)
+    : next;
+}
+
+function parseTranscriptMessages(raw: string): SubagentRunTranscriptMessage[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const valid: SubagentRunTranscriptMessage[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const candidate = item as Record<string, unknown>;
+      const role = candidate["role"];
+      const content = candidate["content"];
+      const createdAt = candidate["createdAt"];
+      if (
+        (role !== "user" && role !== "assistant") ||
+        typeof content !== "string" ||
+        typeof createdAt !== "number" ||
+        !Number.isFinite(createdAt)
+      ) {
+        continue;
+      }
+      valid.push({ role, content, createdAt });
+    }
+    return valid.length > MAX_SUBAGENT_TRANSCRIPT_MESSAGES
+      ? valid.slice(-MAX_SUBAGENT_TRANSCRIPT_MESSAGES)
+      : valid;
+  } catch {
+    return [];
+  }
+}
+
+function normalizeLimit(limit: number | undefined, fallback: number): number {
+  const raw = typeof limit === "number" && Number.isFinite(limit) ? Math.trunc(limit) : fallback;
+  return Math.min(MAX_LIST_LIMIT, Math.max(1, raw));
+}
+
+function mapSubagentRunRow(row: SubagentRunRow): StoredSubagentRun {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    conversationId: row.conversation_id,
+    parentRunId: row.parent_run_id,
+    parentAgentId: row.parent_agent_id,
+    role: row.role,
+    typeName: row.type_name,
+    objective: row.objective,
+    status: row.status,
+    cancelRequested: Number(row.cancel_requested) !== 0,
+    toolEvents: parseToolEvents(row.tool_events_json),
+    messages: parseTranscriptMessages(row.messages_json),
+    summary: row.summary,
+    error: row.error,
+    startedAt: Number(row.started_at),
+    updatedAt: Number(row.updated_at),
+    finishedAt: row.finished_at === null ? null : Number(row.finished_at),
+  };
+}
+
+/**
+ * Owner-scoped persistence for subagent runs, tool telemetry, bounded child
+ * transcripts, and durable cancel flags. Every query filters by `user_id`.
+ */
+export class SubagentRunRepository {
+  private readonly db: DatabaseClient;
+
+  constructor(db?: DatabaseClient | BetterSqliteDatabase) {
+    this.db = asDatabaseClient(db);
+  }
+
+  async upsertRun(userId: string, record: SubagentRunRecordInput): Promise<StoredSubagentRun> {
+    const now = Date.now();
+    const updatedAt = record.updatedAt ?? now;
+    const startedAt = record.startedAt ?? updatedAt;
+
+    const updateAssignments = [
+      "conversation_id = excluded.conversation_id",
+      "role = excluded.role",
+      "status = excluded.status",
+      "updated_at = excluded.updated_at",
+    ];
+    if (record.parentRunId !== undefined) {
+      updateAssignments.push("parent_run_id = excluded.parent_run_id");
+    }
+    if (record.parentAgentId !== undefined) {
+      updateAssignments.push("parent_agent_id = excluded.parent_agent_id");
+    }
+    if (record.typeName !== undefined) {
+      updateAssignments.push("type_name = excluded.type_name");
+    }
+    if (record.objective !== undefined) {
+      updateAssignments.push("objective = excluded.objective");
+    }
+    if (record.cancelRequested !== undefined) {
+      updateAssignments.push("cancel_requested = excluded.cancel_requested");
+    }
+    if (record.toolEvents !== undefined) {
+      updateAssignments.push("tool_events_json = excluded.tool_events_json");
+    }
+    if (record.messages !== undefined) {
+      updateAssignments.push("messages_json = excluded.messages_json");
+    }
+    if (record.summary !== undefined) {
+      updateAssignments.push("summary = excluded.summary");
+    }
+    if (record.error !== undefined) {
+      updateAssignments.push("error = excluded.error");
+    }
+    if (record.startedAt !== undefined) {
+      updateAssignments.push("started_at = excluded.started_at");
+    }
+    if (record.finishedAt !== undefined) {
+      updateAssignments.push("finished_at = excluded.finished_at");
+    }
+
+    const toolEventsJson = JSON.stringify(
+      record.toolEvents ? mergeToolEvents([], record.toolEvents) : []
+    );
+    const messagesJson = JSON.stringify(
+      record.messages ? appendBoundedMessages([], record.messages, updatedAt) : []
+    );
+
+    return this.db.transaction(async (tx) => {
+      const result = await tx.run(
+        `INSERT INTO subagent_runs (
+          id, user_id, conversation_id, parent_run_id, parent_agent_id,
+          role, type_name, objective, status, cancel_requested,
+          tool_events_json, messages_json, summary, error,
+          started_at, updated_at, finished_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          ${updateAssignments.join(",\n          ")}
+        WHERE subagent_runs.user_id = excluded.user_id`,
+        [
+          record.id,
+          userId,
+          record.conversationId,
+          record.parentRunId ?? null,
+          record.parentAgentId ?? null,
+          record.role,
+          record.typeName ?? "specialist",
+          record.objective ?? "",
+          record.status,
+          record.cancelRequested ? 1 : 0,
+          toolEventsJson,
+          messagesJson,
+          record.summary ?? null,
+          record.error ?? null,
+          startedAt,
+          updatedAt,
+          record.finishedAt ?? null,
+        ]
+      );
+
+      if (result.changes === 0) {
+        throw new Error(`Subagent run "${record.id}" is owned by another user.`);
+      }
+
+      const row = await tx.get<SubagentRunRow>(
+        `SELECT ${SUBAGENT_RUN_COLUMNS}
+         FROM subagent_runs
+         WHERE user_id = ? AND id = ?`,
+        [userId, record.id]
+      );
+      if (!row) {
+        throw new Error(`Subagent run "${record.id}" could not be loaded after upsert.`);
+      }
+      return mapSubagentRunRow(row);
+    })();
+  }
+
+  async appendToolEvent(userId: string, runId: string, event: ChatAgentToolEvent): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const row = await tx.get<{ tool_events_json: string }>(
+        `SELECT tool_events_json
+         FROM subagent_runs
+         WHERE user_id = ? AND id = ?`,
+        [userId, runId]
+      );
+      if (!row) return;
+
+      const updatedEvents = mergeToolEvents(parseToolEvents(row.tool_events_json), [event]);
+      await tx.run(
+        `UPDATE subagent_runs
+         SET tool_events_json = ?, updated_at = ?
+         WHERE user_id = ? AND id = ?`,
+        [JSON.stringify(updatedEvents), Date.now(), userId, runId]
+      );
+    })();
+  }
+
+  async appendTranscriptMessage(
+    userId: string,
+    runId: string,
+    message: SubagentRunTranscriptMessageInput
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const row = await tx.get<{ messages_json: string }>(
+        `SELECT messages_json
+         FROM subagent_runs
+         WHERE user_id = ? AND id = ?`,
+        [userId, runId]
+      );
+      if (!row) return;
+
+      const now = Date.now();
+      const updatedMessages = appendBoundedMessages(
+        parseTranscriptMessages(row.messages_json),
+        [message],
+        now
+      );
+      await tx.run(
+        `UPDATE subagent_runs
+         SET messages_json = ?, updated_at = ?
+         WHERE user_id = ? AND id = ?`,
+        [JSON.stringify(updatedMessages), now, userId, runId]
+      );
+    })();
+  }
+
+  async requestCancel(userId: string, runId: string): Promise<boolean> {
+    const result = await this.db.run(
+      `UPDATE subagent_runs
+       SET cancel_requested = 1, updated_at = ?
+       WHERE user_id = ? AND id = ?`,
+      [Date.now(), userId, runId]
+    );
+    return result.changes > 0;
+  }
+
+  async isCancelRequested(userId: string, runId: string): Promise<boolean> {
+    const row = await this.db.get<{ cancel_requested: number | string | boolean }>(
+      `SELECT cancel_requested
+       FROM subagent_runs
+       WHERE user_id = ? AND id = ?`,
+      [userId, runId]
+    );
+    return row ? Number(row.cancel_requested) !== 0 : false;
+  }
+
+  async getRun(userId: string, runId: string): Promise<StoredSubagentRun | null> {
+    const row = await this.db.get<SubagentRunRow>(
+      `SELECT ${SUBAGENT_RUN_COLUMNS}
+       FROM subagent_runs
+       WHERE user_id = ? AND id = ?`,
+      [userId, runId]
+    );
+    return row ? mapSubagentRunRow(row) : null;
+  }
+
+  async listByConversation(
+    userId: string,
+    conversationId: string,
+    limit?: number
+  ): Promise<StoredSubagentRun[]> {
+    const boundedLimit = normalizeLimit(limit, DEFAULT_LIST_LIMIT);
+    const rows = await this.db.all<SubagentRunRow>(
+      `SELECT ${SUBAGENT_RUN_COLUMNS}
+       FROM subagent_runs
+       WHERE user_id = ? AND conversation_id = ?
+       ORDER BY updated_at DESC, started_at DESC, id ASC
+       LIMIT ?`,
+      [userId, conversationId, boundedLimit]
+    );
+    return rows.map(mapSubagentRunRow);
+  }
+
+  async listByParentRun(userId: string, parentRunId: string): Promise<StoredSubagentRun[]> {
+    const rows = await this.db.all<SubagentRunRow>(
+      `SELECT ${SUBAGENT_RUN_COLUMNS}
+       FROM subagent_runs
+       WHERE user_id = ? AND parent_run_id = ?
+       ORDER BY updated_at DESC, started_at DESC, id ASC
+       LIMIT ?`,
+      [userId, parentRunId, MAX_LIST_LIMIT]
+    );
+    return rows.map(mapSubagentRunRow);
+  }
+}

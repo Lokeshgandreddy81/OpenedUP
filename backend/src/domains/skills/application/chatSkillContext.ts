@@ -1,5 +1,6 @@
 import type { ChatRequest } from "@charan-interiors/contracts";
 import { buildSkillsPrompt } from "./promptBuilder.js";
+import type { SkillAgentRecord } from "./skillChatPort.js";
 import { readSkillFile } from "./skillStorage.js";
 import { getSkillChatPort } from "./skillRepositoryProvider.js";
 
@@ -11,9 +12,12 @@ export interface ChatSkill {
   storagePath: string;
 }
 
+export type ChatSkillAgentSpec = SkillAgentRecord & { skillName: string };
+
 export interface ChatSkillsContext {
   progressiveSkillsPrompt: string;
   conversationSkills: ChatSkill[];
+  skillAgents?: ChatSkillAgentSpec[] | undefined;
 }
 
 export interface ChatSkillsIdentity {
@@ -51,6 +55,33 @@ export async function loadChatSkillsContext(
         };
       })
     );
+
+    const skillAgents: ChatSkillAgentSpec[] = [];
+    if (typeof skillPort.listSkillAgents === "function" && skillsForPrompt.length > 0) {
+      const seenSkillIds = new Set<string>();
+      const uniqueSkills = skillsForPrompt.filter((skill) => {
+        if (seenSkillIds.has(skill.id)) return false;
+        seenSkillIds.add(skill.id);
+        return true;
+      });
+      const perSkillAgents = await Promise.all(
+        uniqueSkills.map(async (skill) => {
+          try {
+            const agents = (await skillPort.listSkillAgents?.(skill.id)) ?? [];
+            return agents.map((agent) => ({
+              ...agent,
+              skillName: skill.name,
+            }));
+          } catch {
+            return [] as ChatSkillAgentSpec[];
+          }
+        })
+      );
+      for (const batch of perSkillAgents) {
+        skillAgents.push(...batch);
+      }
+    }
+
     return {
       progressiveSkillsPrompt: buildSkillsPrompt(skillInstructions),
       conversationSkills: conversationSkills.map(
@@ -62,12 +93,13 @@ export async function loadChatSkillsContext(
           storagePath,
         })
       ),
+      skillAgents,
     };
   } catch (error) {
     console.warn(
       "[loadChatSkillsContext] Failed to load conversation skills:",
       error instanceof Error ? error.message : "Unknown error"
     );
-    return { progressiveSkillsPrompt: "", conversationSkills: [] };
+    return { progressiveSkillsPrompt: "", conversationSkills: [], skillAgents: [] };
   }
 }
