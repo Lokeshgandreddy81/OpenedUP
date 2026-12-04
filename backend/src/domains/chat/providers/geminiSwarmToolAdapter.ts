@@ -28,6 +28,8 @@ type GeminiJsonResponse = {
     content?: {
       parts?: Array<{
         text?: unknown;
+        thought?: unknown;
+        thoughtSignature?: unknown;
         functionCall?: { name?: unknown; args?: unknown; id?: unknown };
       }>;
     };
@@ -70,12 +72,17 @@ function parseGeminiJsonResponse(
       typeof call.id === "string" && call.id.length > 0
         ? call.id
         : `gemini_synth_${messageCount}_${index}`;
+    const thoughtSignature =
+      typeof part.thoughtSignature === "string" && part.thoughtSignature.length > 0
+        ? part.thoughtSignature
+        : undefined;
     if (!strictArgs) {
       return [
         {
           id,
           name: call.name,
           input: isPlainRecord(call.args) ? call.args : {},
+          ...(thoughtSignature ? { thoughtSignature } : {}),
         },
       ];
     }
@@ -86,6 +93,7 @@ function parseGeminiJsonResponse(
         name: call.name,
         input: parsedArgs.input,
         ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
+        ...(thoughtSignature ? { thoughtSignature } : {}),
       },
     ];
   });
@@ -97,7 +105,11 @@ function parseGeminiJsonResponse(
   );
   const finish = data.candidates?.[0]?.finishReason;
   return {
-    text: parts.flatMap((part) => (typeof part.text === "string" ? [part.text] : [])).join("\n"),
+    text: parts
+      .flatMap((part) =>
+        typeof part.text === "string" && part.thought !== true ? [part.text] : []
+      )
+      .join("\n"),
     toolCalls,
     stopReason: toolCalls.length ? "tool_use" : finish === "MAX_TOKENS" ? "max_tokens" : "end_turn",
     usage,
@@ -241,7 +253,11 @@ export function createGeminiSwarmToolTurnAdapter(
                 const currentPartIndex = partCounter;
                 partCounter += 1;
                 if (!isPlainRecord(part)) continue;
-                if (typeof part["text"] === "string" && part["text"].length > 0) {
+                if (
+                  typeof part["text"] === "string" &&
+                  part["thought"] !== true &&
+                  part["text"].length > 0
+                ) {
                   text += part["text"];
                   onEvent({ type: "text_delta", delta: part["text"] });
                 }
@@ -251,12 +267,18 @@ export function createGeminiSwarmToolTurnAdapter(
                     typeof call["id"] === "string" && call["id"].length > 0
                       ? call["id"]
                       : `gemini_synth_${params.messages.length}_${currentPartIndex}`;
+                  const thoughtSignature =
+                    typeof part["thoughtSignature"] === "string" &&
+                    part["thoughtSignature"].length > 0
+                      ? part["thoughtSignature"]
+                      : undefined;
                   const parsedArgs = parseGeminiArgs(call["args"]);
                   const toolCall: SwarmToolCall = {
                     id,
                     name: call["name"],
                     input: parsedArgs.input,
                     ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
+                    ...(thoughtSignature ? { thoughtSignature } : {}),
                   };
                   onEvent({ type: "tool_call_start", id: toolCall.id, name: toolCall.name });
                   toolCalls.push(toolCall);
@@ -343,18 +365,30 @@ function toGeminiContents(messages: SwarmToolTurnMessage[]) {
     }
     const parts: Array<Record<string, unknown>> = [];
     for (const block of message.content) {
-      if (block.type === "text" && typeof block.text === "string") {
+      if (block.type === "text" && typeof block.text === "string" && block.text.length > 0) {
         parts.push({ text: block.text });
       } else if (
         block.type === "tool_use" &&
         typeof block.id === "string" &&
         typeof block.name === "string"
       ) {
+        const providerCallId = !block.id.startsWith("gemini_synth_") ? block.id : undefined;
+        const thoughtSignature =
+          typeof block.thoughtSignature === "string" && block.thoughtSignature.length > 0
+            ? block.thoughtSignature
+            : undefined;
         callsById.set(block.id, {
           name: block.name,
-          ...(!block.id.startsWith("gemini_synth_") ? { providerCallId: block.id } : {}),
+          ...(providerCallId ? { providerCallId } : {}),
         });
-        parts.push({ functionCall: { name: block.name, args: block.input ?? {} } });
+        parts.push({
+          functionCall: {
+            name: block.name,
+            ...(providerCallId ? { id: providerCallId } : {}),
+            args: block.input ?? {},
+          },
+          ...(thoughtSignature ? { thoughtSignature } : {}),
+        });
       } else if (block.type === "tool_result" && typeof block.tool_use_id === "string") {
         const call = callsById.get(block.tool_use_id);
         if (call) {
@@ -368,7 +402,10 @@ function toGeminiContents(messages: SwarmToolTurnMessage[]) {
         }
       }
     }
-    return { role: message.role === "assistant" ? "model" : "user", parts };
+    return {
+      role: message.role === "assistant" ? "model" : "user",
+      parts: parts.length > 0 ? parts : [{ text: " " }],
+    };
   });
 }
 

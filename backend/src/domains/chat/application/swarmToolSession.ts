@@ -575,6 +575,8 @@ export function createSwarmToolSession(params: {
               id: toolCall.id,
               name: toolCall.name,
               input: toolCall.input,
+              ...(toolCall.thoughtSignature ? { thoughtSignature: toolCall.thoughtSignature } : {}),
+              ...(toolCall.reasoningContent ? { reasoningContent: toolCall.reasoningContent } : {}),
             })),
           ],
         });

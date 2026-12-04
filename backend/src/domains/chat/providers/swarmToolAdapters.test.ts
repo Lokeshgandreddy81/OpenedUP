@@ -295,3 +295,148 @@ test("pre-aborted OpenAI-compatible and Gemini turns return aborted without issu
   }
   assert.equal(requestCount, 0);
 });
+
+test("Gemini adapter preserves thoughtSignature across tool rounds and omits internal thought text", async (context) => {
+  let capturedBody: Record<string, unknown> = {};
+  context.mock.method(globalThis, "fetch", async (_input: unknown, init?: RequestInit) => {
+    capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            finishReason: "STOP",
+            content: {
+              parts: [
+                { thought: true, text: "Internal chain of thought" },
+                {
+                  thoughtSignature: "sig-round-2",
+                  functionCall: {
+                    id: "call-todo-2",
+                    name: "read_file",
+                    args: { path: "next.md" },
+                  },
+                },
+                { text: "Breaking down step 2." },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  });
+
+  const adapter = createGeminiSwarmToolTurnAdapter({
+    modelId: "gemini-3.5-flash-lite",
+    injectedApiKey: "fixture-google-key",
+    injectedBaseUrl: "https://1.1.1.1/v1beta",
+  });
+  assert.ok(adapter);
+  const result = await adapter.runToolTurn({
+    messages: [
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool_use",
+            id: "call-todo-1",
+            name: "read_file",
+            input: { path: "prev.md" },
+            thoughtSignature: "sig-round-1",
+          },
+        ],
+      },
+      {
+        role: "user",
+        content: [{ type: "tool_result", tool_use_id: "call-todo-1", content: "ok" }],
+      },
+    ],
+    systemPrompt: "Use tools.",
+    tools: [tool],
+    signal: new AbortController().signal,
+  });
+
+  const contents = capturedBody["contents"] as Array<{ parts?: Array<Record<string, unknown>> }>;
+  assert.deepEqual(contents[0]?.parts?.[0], {
+    functionCall: { name: "read_file", id: "call-todo-1", args: { path: "prev.md" } },
+    thoughtSignature: "sig-round-1",
+  });
+  assert.equal(result.text, "Breaking down step 2.");
+  assert.deepEqual(result.toolCalls, [
+    {
+      id: "call-todo-2",
+      name: "read_file",
+      input: { path: "next.md" },
+      thoughtSignature: "sig-round-2",
+    },
+  ]);
+});
+
+test("OpenAI-compatible adapter preserves reasoningContent across thinking tool rounds", async (context) => {
+  let capturedBody: Record<string, unknown> = {};
+  context.mock.method(globalThis, "fetch", async (_input: unknown, init?: RequestInit) => {
+    capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            finish_reason: "tool_calls",
+            message: {
+              content: "",
+              reasoning_content: "DeepSeek round-2 chain",
+              tool_calls: [
+                {
+                  id: "call-ds-2",
+                  type: "function",
+                  function: { name: "read_file", arguments: '{"path":"next.md"}' },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  });
+
+  const adapter = createOpenAiCompatibleSwarmToolTurnAdapter({
+    modelId: "deepseek-v4-pro",
+    injectedApiKey: "fixture-deepseek-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+  });
+  assert.ok(adapter);
+  const result = await adapter.runToolTurn({
+    messages: [
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool_use",
+            id: "call-ds-1",
+            name: "read_file",
+            input: { path: "prev.md" },
+            reasoningContent: "DeepSeek round-1 chain",
+          },
+        ],
+      },
+      {
+        role: "user",
+        content: [{ type: "tool_result", tool_use_id: "call-ds-1", content: "ok" }],
+      },
+    ],
+    systemPrompt: "Think carefully.",
+    tools: [tool],
+    signal: new AbortController().signal,
+  });
+
+  const sentMessages = capturedBody["messages"] as Array<Record<string, unknown>>;
+  assert.equal(sentMessages[1]?.["reasoning_content"], "DeepSeek round-1 chain");
+  assert.deepEqual(result.toolCalls, [
+    {
+      id: "call-ds-2",
+      name: "read_file",
+      input: { path: "next.md" },
+      reasoningContent: "DeepSeek round-2 chain",
+    },
+  ]);
+});

@@ -17,6 +17,7 @@ import {
   swarmUsageEquals,
   type SwarmToolCall,
   type SwarmToolTurnAdapter,
+  type SwarmToolTurnMessage,
   type SwarmToolTurnParams,
   type SwarmToolTurnResult,
   type SwarmToolTurnUsage,
@@ -37,6 +38,46 @@ type AnthropicJsonResponse = {
     cache_read_input_tokens?: unknown;
   };
 };
+
+function toAnthropicMessages(messages: SwarmToolTurnMessage[]) {
+  return messages.map((message) => {
+    if (typeof message.content === "string") {
+      return {
+        role: message.role,
+        content: message.content || " ",
+      };
+    }
+    const sanitizedBlocks: Array<Record<string, unknown>> = [];
+    for (const block of message.content) {
+      if (block.type === "text" && typeof block.text === "string" && block.text.length > 0) {
+        sanitizedBlocks.push({ type: "text", text: block.text });
+      } else if (
+        block.type === "tool_use" &&
+        typeof block.id === "string" &&
+        typeof block.name === "string"
+      ) {
+        sanitizedBlocks.push({
+          type: "tool_use",
+          id: block.id,
+          name: block.name,
+          input: isPlainRecord(block.input) ? block.input : {},
+        });
+      } else if (block.type === "tool_result" && typeof block.tool_use_id === "string") {
+        sanitizedBlocks.push({
+          type: "tool_result",
+          tool_use_id: block.tool_use_id,
+          content:
+            typeof block.content === "string" ? block.content : JSON.stringify(block.content ?? ""),
+          ...(block.is_error === true ? { is_error: true } : {}),
+        });
+      }
+    }
+    return {
+      role: message.role,
+      content: sanitizedBlocks.length > 0 ? sanitizedBlocks : [{ type: "text", text: " " }],
+    };
+  });
+}
 
 type ActiveAnthropicBlock =
   | { type: "text" }
@@ -133,7 +174,7 @@ export function createAnthropicSwarmToolTurnAdapter(
         model: credentials.upstreamModelId,
         max_tokens: Math.min(modelMaxTokens, params.maxOutputTokens ?? modelMaxTokens),
         system: params.systemPrompt,
-        messages: params.messages,
+        messages: toAnthropicMessages(params.messages),
         tools: params.tools.map((tool) => ({
           name: tool.name,
           description: tool.description,

@@ -59,3 +59,59 @@ test("Anthropic swarm adapter makes one abortable request and preserves every to
     { name: "read_file", description: "Read file contents.", input_schema: tool.inputSchema },
   ]);
 });
+
+test("Anthropic swarm adapter strips thoughtSignature, reasoningContent, and empty text blocks", async (context) => {
+  let requestBody: Record<string, unknown> | undefined;
+  context.mock.method(
+    globalThis,
+    "fetch",
+    async (_input: RequestInfo | URL, init?: RequestInit) => {
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          content: [{ type: "text", text: "Done." }],
+          stop_reason: "end_turn",
+        }),
+        { headers: { "Content-Type": "application/json" } }
+      );
+    }
+  );
+
+  const adapter = createAnthropicSwarmToolTurnAdapter({
+    modelId: "claude-sonnet-5.5",
+    injectedApiKey: "fixture-anthropic-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+  });
+  assert.ok(adapter);
+  await adapter.runToolTurn({
+    messages: [
+      { role: "user", content: "Check files." },
+      {
+        role: "assistant",
+        content: [
+          { type: "text", text: "" },
+          {
+            type: "tool_use",
+            id: "call-1",
+            name: "read_file",
+            input: { path: "a.md" },
+            thoughtSignature: "gemini-sig",
+            reasoningContent: "deepseek-thought",
+          },
+        ],
+      },
+      {
+        role: "user",
+        content: [{ type: "tool_result", tool_use_id: "call-1", content: "ok" }],
+      },
+    ],
+    systemPrompt: "Be concise.",
+    tools: [],
+    signal: new AbortController().signal,
+  });
+
+  const sentMessages = requestBody?.messages as Array<{ content: Array<Record<string, unknown>> }>;
+  assert.deepEqual(sentMessages[1]?.content, [
+    { type: "tool_use", id: "call-1", name: "read_file", input: { path: "a.md" } },
+  ]);
+});

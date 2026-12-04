@@ -2172,6 +2172,8 @@ export async function runDynamicLeadOrchestrator(
             id: call.id,
             name: call.name,
             input: call.input,
+            ...(call.thoughtSignature ? { thoughtSignature: call.thoughtSignature } : {}),
+            ...(call.reasoningContent ? { reasoningContent: call.reasoningContent } : {}),
           })),
         ],
       });

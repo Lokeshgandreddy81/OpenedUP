@@ -16,6 +16,8 @@ export interface SwarmToolCall {
   name: string;
   input: Record<string, unknown>;
   inputError?: "invalid_arguments";
+  thoughtSignature?: string;
+  reasoningContent?: string;
 }
 
 export interface SwarmToolTurnUsage {

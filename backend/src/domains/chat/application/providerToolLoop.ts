@@ -470,6 +470,8 @@ export async function runProviderToolLoop(
         id: call.id,
         name: call.name,
         input: call.input,
+        ...(call.thoughtSignature ? { thoughtSignature: call.thoughtSignature } : {}),
+        ...(call.reasoningContent ? { reasoningContent: call.reasoningContent } : {}),
       });
     }
     conversationHistory.push({ role: "assistant", content: assistantBlocks });

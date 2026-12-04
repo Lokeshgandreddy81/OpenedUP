@@ -35,6 +35,7 @@ type OpenAiJsonResponse = {
   choices?: Array<{
     message?: {
       content?: unknown;
+      reasoning_content?: unknown;
       tool_calls?: Array<{
         id?: unknown;
         function?: { name?: unknown; arguments?: unknown };
@@ -79,6 +80,10 @@ function parseOpenAiJsonResponse(
 ): SwarmToolTurnResult {
   const choice = data.choices?.[0];
   const message = choice?.message;
+  const reasoningContent =
+    typeof message?.reasoning_content === "string" && message.reasoning_content.length > 0
+      ? message.reasoning_content
+      : undefined;
   const toolCalls: SwarmToolCall[] = (message?.tool_calls ?? []).flatMap((call, index) => {
     if (typeof call.function?.name !== "string") return [];
     const id =
@@ -93,6 +98,7 @@ function parseOpenAiJsonResponse(
         name: call.function.name,
         input: parsedArgs.input,
         ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
+        ...(index === 0 && reasoningContent ? { reasoningContent } : {}),
       },
     ];
   });
@@ -216,6 +222,7 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
         parseJsonFallback: (data) => parseOpenAiJsonResponse(data, params.messages.length),
         consumeSse: async (response) => {
           let text = "";
+          let reasoningContent = "";
           const toolCalls: SwarmToolCall[] = [];
           const trackedCalls = new Map<number, TrackedOpenAiToolCall>();
           let finishReason: unknown;
@@ -241,6 +248,9 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
               name: entry.name,
               input: parsedArgs.input,
               ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
+              ...(toolCalls.length === 0 && reasoningContent.length > 0
+                ? { reasoningContent }
+                : {}),
             };
             toolCalls.push(toolCall);
             onEvent({ type: "tool_call_ready", toolCall });
@@ -279,6 +289,9 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
             if (choice) {
               const delta = isPlainRecord(choice["delta"]) ? choice["delta"] : undefined;
               if (delta) {
+                if (typeof delta["reasoning_content"] === "string") {
+                  reasoningContent += delta["reasoning_content"];
+                }
                 const textDelta = extractOpenAiDeltaText(delta["content"]);
                 if (textDelta.length > 0) {
                   text += textDelta;
@@ -399,9 +412,16 @@ function toOpenAiMessages(messages: SwarmToolTurnMessage[], systemPrompt: string
             ]
           : []
       );
+      const reasoningBlock = blocks.find(
+        (block) =>
+          block.type === "tool_use" &&
+          typeof block.reasoningContent === "string" &&
+          block.reasoningContent.length > 0
+      );
       result.push({
         role: "assistant",
         ...(text.length ? { content: text.join("\n") } : { content: null }),
+        ...(reasoningBlock ? { reasoning_content: reasoningBlock.reasoningContent } : {}),
         ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
       });
     } else {

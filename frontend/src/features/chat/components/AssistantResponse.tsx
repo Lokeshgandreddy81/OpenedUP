@@ -287,14 +287,13 @@ function MarkdownBlocks({
           className="assistant-markdown-table-layout @container w-full min-w-0"
         >
           <div
-            className="assistant-table-scroll assistant-markdown-table assistant-markdown-table-frame hidden @sm:block"
+            className="assistant-table-region assistant-markdown-table assistant-markdown-table-frame"
             role="region"
             aria-label={`Table: ${(header ?? []).join(", ")}`}
             tabIndex={0}
           >
             <table
               style={{
-                minWidth: `${Math.max(34, 28 + Math.max((header?.length ?? 1) - 2, 0) * 7)}rem`,
                 tableLayout: "fixed",
               }}
             >
@@ -348,7 +347,7 @@ function MarkdownBlocks({
               </tbody>
             </table>
           </div>
-          <div className="assistant-mobile-table @max-sm:grid @sm:hidden">
+          <div className="assistant-mobile-table">
             {body.map((row, rowIndex) => (
               <section key={rowIndex} className="assistant-mobile-table-row">
                 <h3 className="assistant-mobile-table-criterion">

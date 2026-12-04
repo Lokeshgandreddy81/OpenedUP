@@ -35,12 +35,14 @@ export interface LlmGenerateResult {
   text: string;
   modelUsed: string;
   providerUsed: ProviderId;
-  usage?: {
-    inputTokens?: number;
-    outputTokens?: number;
-    totalTokens?: number;
-    cachedTokens?: number;
-  } | undefined;
+  usage?:
+    | {
+        inputTokens?: number;
+        outputTokens?: number;
+        totalTokens?: number;
+        cachedTokens?: number;
+      }
+    | undefined;
   finishReason?: string | undefined;
 }
 
@@ -420,12 +422,11 @@ export async function generateMultiProviderChatStream(
   const supportsNativeEffort =
     params.modelId !== "custom-model"
       ? supportsProviderReasoningEffort(provider, params.modelId)
-      : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
+      : provider === "openai" && isOpenAiReasoningModel(upstreamModelId);
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
   const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
   const maxTokens = Math.min(
-    modelMeta.maxOutputTokens ??
-      (supportsNativeEffort ? 8192 : 4096),
+    modelMeta.maxOutputTokens ?? (supportsNativeEffort ? 8192 : 4096),
     params.maxOutputTokens ?? Number.POSITIVE_INFINITY
   );
   let text = "";
@@ -459,8 +460,7 @@ export async function generateMultiProviderChatStream(
       httpOptions: {
         baseUrl,
         apiVersion: "",
-        fetch: (input, init) =>
-          fetchProviderFromSdk(input, init, params.allowLocalHttpForTests),
+        fetch: (input, init) => fetchProviderFromSdk(input, init, params.allowLocalHttpForTests),
       },
     });
     const stream = await ai.models.generateContentStream({
@@ -1036,11 +1036,12 @@ async function fetchProviderAttempt(
     throw new Error("Provider URL must not contain credentials.");
   if (!parsed.hostname || parsed.hostname.trim() === "")
     throw new Error("Provider URL must specify a valid hostname.");
-  const addresses = allowLoopbackHttp && isLoopback
-    ? [{ address: hostAddress === "localhost" ? "127.0.0.1" : hostAddress, family: 4 }]
-    : isIP(hostAddress)
-      ? [{ address: hostAddress, family: isIP(hostAddress) }]
-      : await lookup(parsed.hostname, { all: true, verbatim: true });
+  const addresses =
+    allowLoopbackHttp && isLoopback
+      ? [{ address: hostAddress === "localhost" ? "127.0.0.1" : hostAddress, family: 4 }]
+      : isIP(hostAddress)
+        ? [{ address: hostAddress, family: isIP(hostAddress) }]
+        : await lookup(parsed.hostname, { all: true, verbatim: true });
   if (
     !addresses.length ||
     addresses.some(({ address }) =>
@@ -1137,8 +1138,12 @@ export function normalizeBaseUrl(rawUrl: string, allowLocalHttpForTests = false)
   }
   const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
   const allowLoopbackHttp = localHttpTestOptInEnabled(allowLocalHttpForTests);
-  const isLoopback = parsed.hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
-  if (parsed.protocol !== "https:" && !(allowLoopbackHttp && parsed.protocol === "http:" && isLoopback)) {
+  const isLoopback =
+    parsed.hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  if (
+    parsed.protocol !== "https:" &&
+    !(allowLoopbackHttp && parsed.protocol === "http:" && isLoopback)
+  ) {
     throw new Error("Provider URL must use HTTPS.");
   }
   if (parsed.username || parsed.password) {
@@ -1260,7 +1265,7 @@ function resolveProviderReasoningEffort(
 }
 
 function isOpenAiReasoningModel(modelId: string): boolean {
-  return /^(o1|o3|o4)(?:-|$)/i.test(modelId);
+  return /^(?:o1|o3|o4|gpt-5|gpt-6)(?:[.-]|$)/i.test(modelId);
 }
 
 function supportsProviderReasoningEffort(provider: ProviderId, modelId: string): boolean {
@@ -1280,7 +1285,8 @@ function openAiCompatibleEffortPayload(
   maxTokens: number,
   supportsNativeEffort: boolean
 ): Record<string, unknown> {
-  const isReasoning = supportsNativeEffort || (provider === "openai" && isOpenAiReasoningModel(modelId));
+  const isReasoning =
+    supportsNativeEffort || (provider === "openai" && isOpenAiReasoningModel(modelId));
   if (provider === "openai" && isReasoning) {
     return { reasoning_effort: effort, max_completion_tokens: maxTokens };
   }
@@ -1297,12 +1303,7 @@ function openAiCompatibleEffortPayload(
   };
 }
 
-function normalizeUsage(
-  input: unknown,
-  output: unknown,
-  total: unknown,
-  cached?: unknown
-) {
+function normalizeUsage(input: unknown, output: unknown, total: unknown, cached?: unknown) {
   const usage = {
     ...(typeof input === "number" && Number.isSafeInteger(input) && input >= 0
       ? { inputTokens: input }
@@ -1390,11 +1391,13 @@ async function callAnthropic(params: {
       ...(params.supportsNativeEffort ? { output_config: { effort: params.effort } } : {}),
       ...(params.responseFormat === "json"
         ? {
-            tools: [{
-              name: "return_json",
-              description: "Return the requested structured JSON object.",
-              input_schema: { type: "object", additionalProperties: true },
-            }],
+            tools: [
+              {
+                name: "return_json",
+                description: "Return the requested structured JSON object.",
+                input_schema: { type: "object", additionalProperties: true },
+              },
+            ],
             tool_choice: { type: "tool", name: "return_json" },
           }
         : {}),
@@ -1427,12 +1430,13 @@ async function callAnthropic(params: {
   ) {
     throw new Error("EMPTY_PROVIDER_RESPONSE:anthropic:FINISH_REASON:max_tokens");
   }
-  const text = toolInput !== undefined
-    ? JSON.stringify(toolInput)
-    : data.content
-    ?.filter((c) => c.type === "text" && typeof c.text === "string")
-    .map((c) => c.text)
-    .join("\n");
+  const text =
+    toolInput !== undefined
+      ? JSON.stringify(toolInput)
+      : data.content
+          ?.filter((c) => c.type === "text" && typeof c.text === "string")
+          .map((c) => c.text)
+          .join("\n");
   const usage = normalizeUsage(
     data.usage?.input_tokens,
     data.usage?.output_tokens,
@@ -1549,7 +1553,12 @@ async function callGoogleGemini(params: {
   signal?: AbortSignal | undefined;
   responseFormat?: "json" | undefined;
   allowLocalHttpForTests?: boolean | undefined;
-}): Promise<{ text: string; modelUsed: string; usage?: LlmGenerateResult["usage"]; finishReason?: string }> {
+}): Promise<{
+  text: string;
+  modelUsed: string;
+  usage?: LlmGenerateResult["usage"];
+  finishReason?: string;
+}> {
   const images = params.images || [];
   const contents = buildGeminiContents(params.messages, images);
   const cleanApiKey = params.apiKey.replace(/[^\x21-\x7E]/g, "");
@@ -1559,8 +1568,7 @@ async function callGoogleGemini(params: {
     httpOptions: {
       baseUrl: params.baseUrl,
       apiVersion: "",
-      fetch: (input, init) =>
-        fetchProviderFromSdk(input, init, params.allowLocalHttpForTests),
+      fetch: (input, init) => fetchProviderFromSdk(input, init, params.allowLocalHttpForTests),
     },
   });
   const response = await ai.models.generateContent({
@@ -1626,12 +1634,11 @@ export async function generateMultiProviderChat(
   const supportsNativeEffort =
     params.modelId !== "custom-model"
       ? supportsProviderReasoningEffort(provider, params.modelId)
-      : (provider === "openai" && isOpenAiReasoningModel(upstreamModelId));
+      : provider === "openai" && isOpenAiReasoningModel(upstreamModelId);
   const effectiveEffort = supportsNativeEffort ? effort : "medium";
   const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
   const maxTokens = Math.min(
-    modelMeta.maxOutputTokens ??
-      (supportsNativeEffort ? 8192 : 4096),
+    modelMeta.maxOutputTokens ?? (supportsNativeEffort ? 8192 : 4096),
     params.maxOutputTokens ?? Number.POSITIVE_INFINITY
   );
   const allImages = resolveAllImages(params);

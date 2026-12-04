@@ -72,15 +72,14 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
       {viewMode === "table" ? (
         <>
           <div
-            className="assistant-table-scroll assistant-markdown-table hidden @sm:block"
+            className="assistant-table-region assistant-markdown-table"
             role="region"
             aria-label={typeof title === "string" && title.trim() ? title : "Comparison table"}
             tabIndex={0}
           >
             <table
-              className="w-full min-w-[34rem] border-collapse text-left text-sm"
+              className="w-full border-collapse text-left text-sm"
               style={{
-                minWidth: `${Math.max(34, 8 + columns.length * 8)}rem`,
                 tableLayout: "fixed",
               }}
             >
@@ -124,7 +123,7 @@ export const EducationalTableRenderer: React.FC<EducationalTableRendererProps> =
               </tbody>
             </table>
           </div>
-          <div className="@max-sm:block @sm:hidden space-y-5">
+          <div className="assistant-educational-table-cards space-y-5">
             {rows.map((row: ComparisonTableRow, rowIndex) => (
               <section key={rowIndex} aria-label={String(row.criterion)}>
                 <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">

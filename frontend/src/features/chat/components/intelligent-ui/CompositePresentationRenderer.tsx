@@ -252,13 +252,7 @@ const PresentationBlockView: React.FC<{
       const stateKey = interactiveUiStateScope
         ? createInteractiveUiStateKey({ ...interactiveUiStateScope, blockId })
         : undefined;
-      return (
-        <InteractivePlanBlock
-          key={blockId}
-          block={block}
-          stateKey={stateKey}
-        />
-      );
+      return <InteractivePlanBlock key={blockId} block={block} stateKey={stateKey} />;
     }
     case "comparison":
       return (
@@ -514,7 +508,14 @@ const InteractivePlanBlock: React.FC<{
                 <div className="mt-2 pl-7">
                   <button
                     type="button"
-                    onClick={() => onSelectSuggestion(`Help me with this step: ${step.title}`)}
+                    onClick={() => {
+                      const detail = step.body?.trim();
+                      onSelectSuggestion(
+                        detail
+                          ? `Help me with this step: ${step.title}\n\nDetails: ${detail}`
+                          : `Help me with this step: ${step.title}`
+                      );
+                    }}
                     aria-label={`Ask Sara to break down ${step.title}`}
                     className="rounded-full border-0 bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-[#f2f2f2] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
                   >
