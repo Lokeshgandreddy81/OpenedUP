@@ -1,5 +1,129 @@
+import type { ChatAgentToolEvent, ChatSubagentStatus } from "@charan-interiors/contracts";
 import { getSupabaseAccessToken } from "../integrations/supabaseAuth";
 import { consumeAiSdkUiMessageStream } from "./aiSdkUiMessageStream";
+
+export interface PersistedSubagentRun {
+  id: string;
+  conversationId: string;
+  parentRunId: string | null;
+  parentAgentId: string | null;
+  role: string;
+  typeName: string;
+  objective: string;
+  status: ChatSubagentStatus;
+  toolEvents: ChatAgentToolEvent[];
+  messages: Array<{ id?: string; role: "user" | "assistant"; content: string; createdAt: number }>;
+  summary?: string | null;
+  error?: string | null;
+  startedAt: number;
+  updatedAt: number;
+  finishedAt?: number | null;
+}
+
+const VALID_TOOL_EVENT_STATUSES = new Set<ChatAgentToolEvent["status"]>([
+  "running",
+  "completed",
+  "failed",
+]);
+
+function normalizeToolEvents(raw: unknown): ChatAgentToolEvent[] {
+  if (!Array.isArray(raw)) return [];
+  const events: ChatAgentToolEvent[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const candidate = item as Record<string, unknown>;
+    if (
+      typeof candidate.id !== "string" ||
+      typeof candidate.agentId !== "string" ||
+      typeof candidate.toolName !== "string" ||
+      typeof candidate.summary !== "string" ||
+      typeof candidate.status !== "string" ||
+      !VALID_TOOL_EVENT_STATUSES.has(candidate.status as ChatAgentToolEvent["status"])
+    ) {
+      continue;
+    }
+    events.push({
+      id: candidate.id,
+      agentId: candidate.agentId,
+      toolName: candidate.toolName,
+      status: candidate.status as ChatAgentToolEvent["status"],
+      summary: candidate.summary,
+      ...(typeof candidate.durationMs === "number" && Number.isFinite(candidate.durationMs)
+        ? { durationMs: candidate.durationMs }
+        : {}),
+    });
+  }
+  return events;
+}
+
+function normalizePersistedSubagentMessages(raw: unknown): PersistedSubagentRun["messages"] {
+  if (!Array.isArray(raw)) return [];
+  const messages: PersistedSubagentRun["messages"] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const candidate = item as Record<string, unknown>;
+    if (
+      (candidate.role !== "user" && candidate.role !== "assistant") ||
+      typeof candidate.content !== "string"
+    ) {
+      continue;
+    }
+    messages.push({
+      ...(typeof candidate.id === "string" ? { id: candidate.id } : {}),
+      role: candidate.role,
+      content: candidate.content,
+      createdAt:
+        typeof candidate.createdAt === "number" && Number.isFinite(candidate.createdAt)
+          ? candidate.createdAt
+          : 0,
+    });
+  }
+  return messages;
+}
+
+function normalizePersistedSubagentRun(raw: unknown): PersistedSubagentRun | null {
+  if (!raw || typeof raw !== "object") return null;
+  const candidate = raw as Record<string, unknown>;
+  if (
+    typeof candidate.id !== "string" ||
+    typeof candidate.conversationId !== "string" ||
+    typeof candidate.role !== "string" ||
+    typeof candidate.status !== "string"
+  ) {
+    return null;
+  }
+  return {
+    id: candidate.id,
+    conversationId: candidate.conversationId,
+    parentRunId: typeof candidate.parentRunId === "string" ? candidate.parentRunId : null,
+    parentAgentId: typeof candidate.parentAgentId === "string" ? candidate.parentAgentId : null,
+    role: candidate.role,
+    typeName: typeof candidate.typeName === "string" ? candidate.typeName : "specialist",
+    objective: typeof candidate.objective === "string" ? candidate.objective : "",
+    status: candidate.status as ChatSubagentStatus,
+    toolEvents: normalizeToolEvents(candidate.toolEvents),
+    messages: normalizePersistedSubagentMessages(candidate.messages),
+    ...(typeof candidate.summary === "string" || candidate.summary === null
+      ? { summary: candidate.summary }
+      : {}),
+    ...(typeof candidate.error === "string" || candidate.error === null
+      ? { error: candidate.error }
+      : {}),
+    startedAt:
+      typeof candidate.startedAt === "number" && Number.isFinite(candidate.startedAt)
+        ? candidate.startedAt
+        : 0,
+    updatedAt:
+      typeof candidate.updatedAt === "number" && Number.isFinite(candidate.updatedAt)
+        ? candidate.updatedAt
+        : 0,
+    ...(typeof candidate.finishedAt === "number" && Number.isFinite(candidate.finishedAt)
+      ? { finishedAt: candidate.finishedAt }
+      : candidate.finishedAt === null
+        ? { finishedAt: null }
+        : {}),
+  };
+}
 
 export async function authenticatedChatFetch(
   input: RequestInfo | URL,
@@ -38,6 +162,134 @@ export async function cancelSubagent(
   }
 }
 
+export async function fetchConversationSubagents(
+  conversationId: string,
+  expectedUserId?: string,
+  getAccessToken: typeof getSupabaseAccessToken = getSupabaseAccessToken,
+  fetcher: typeof fetch = fetch
+): Promise<PersistedSubagentRun[]> {
+  if (!conversationId.trim()) return [];
+  try {
+    const response = await authenticatedChatFetch(
+      `/api/chat/conversations/${encodeURIComponent(conversationId)}/subagents`,
+      { method: "GET" },
+      expectedUserId,
+      getAccessToken,
+      fetcher
+    );
+    if (!response.ok) return [];
+    const payload = (await response.json().catch(() => null)) as
+      { runs?: unknown } | unknown[] | null;
+    const rawRuns = Array.isArray(payload)
+      ? payload
+      : payload && typeof payload === "object" && Array.isArray(payload.runs)
+        ? payload.runs
+        : [];
+    return rawRuns
+      .map(normalizePersistedSubagentRun)
+      .filter((run): run is PersistedSubagentRun => run !== null);
+  } catch {
+    return [];
+  }
+}
+
+export async function sendSubagentFollowUp(
+  params: {
+    conversationId: string;
+    subagentId: string;
+    message: string;
+    model?: string;
+    customModel?: string;
+    customProvider?: string;
+    extraHeaders?: Record<string, string>;
+    expectedUserId?: string;
+  },
+  getAccessToken: typeof getSupabaseAccessToken = getSupabaseAccessToken,
+  fetcher: typeof fetch = fetch
+): Promise<
+  | {
+      ok: true;
+      status: "steered" | "queued" | "replied";
+      run: PersistedSubagentRun | null;
+      reply?: string;
+    }
+  | {
+      ok: false;
+      unavailable: boolean;
+      error?: string;
+    }
+> {
+  if (!params.conversationId.trim() || !params.subagentId.trim()) {
+    return { ok: false, unavailable: true, error: "Subagent target is missing." };
+  }
+  try {
+    const headers = new Headers(params.extraHeaders);
+    headers.set("Content-Type", "application/json");
+    const response = await authenticatedChatFetch(
+      `/api/chat/conversations/${encodeURIComponent(params.conversationId)}/subagents/${encodeURIComponent(params.subagentId)}/message`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          message: params.message,
+          ...(params.model ? { model: params.model } : {}),
+          ...(params.customModel ? { customModel: params.customModel } : {}),
+          ...(params.customProvider ? { customProvider: params.customProvider } : {}),
+        }),
+      },
+      params.expectedUserId,
+      getAccessToken,
+      fetcher
+    );
+    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!response.ok) {
+      const unavailable =
+        response.status === 404 ||
+        response.status === 405 ||
+        response.status === 501 ||
+        payload?.unavailable === true;
+      const error =
+        typeof payload?.error === "string" && payload.error.trim()
+          ? payload.error
+          : `Subagent follow-up failed (${response.status}).`;
+      return { ok: false, unavailable, error };
+    }
+    if (payload && payload.ok === false) {
+      return {
+        ok: false,
+        unavailable: payload.unavailable === true,
+        error:
+          typeof payload.error === "string" && payload.error.trim()
+            ? payload.error
+            : "Subagent follow-up failed.",
+      };
+    }
+    const rawStatus = payload?.status;
+    const reply = typeof payload?.reply === "string" ? payload.reply : undefined;
+    const status: "steered" | "queued" | "replied" =
+      rawStatus === "steered" || rawStatus === "queued" || rawStatus === "replied"
+        ? rawStatus
+        : reply !== undefined
+          ? "replied"
+          : response.status === 202
+            ? "queued"
+            : "replied";
+    const run = normalizePersistedSubagentRun(payload?.run ?? null);
+    return {
+      ok: true,
+      status,
+      run,
+      ...(reply !== undefined ? { reply } : {}),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      unavailable: false,
+      error: error instanceof Error ? error.message : "Failed to reach subagent.",
+    };
+  }
+}
+
 export async function steerActiveRun(params: {
   runId: string;
   message: string;
@@ -61,6 +313,47 @@ export async function steerActiveRun(params: {
     if (response.ok) return "injected";
     if (response.status === 409) return "already_streaming_final";
     return "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
+/** Resolves a pending mid-stream tool permission gate for an active chat run. */
+export async function resolveActiveRunPermission(
+  params: {
+    runId: string;
+    permissionId: string;
+    approved: boolean;
+    rememberScope?: "once" | "session";
+    steerToken?: string | null;
+    expectedUserId?: string;
+  },
+  getAccessToken: typeof getSupabaseAccessToken = getSupabaseAccessToken
+): Promise<"resolved" | "unavailable"> {
+  try {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (params.steerToken && params.steerToken.trim()) {
+      headers["X-Chat-Run-Token"] = params.steerToken;
+    }
+    const response = await authenticatedChatFetch(
+      "/api/chat/runs/" +
+        encodeURIComponent(params.runId) +
+        "/permissions/" +
+        encodeURIComponent(params.permissionId),
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          approved: params.approved,
+          ...(params.rememberScope ? { rememberScope: params.rememberScope } : {}),
+        }),
+      },
+      params.expectedUserId,
+      getAccessToken
+    );
+    if (!response.ok) return "unavailable";
+    const payload = (await response.json().catch(() => null)) as { status?: unknown } | null;
+    return payload?.status === "resolved" ? "resolved" : "unavailable";
   } catch {
     return "unavailable";
   }

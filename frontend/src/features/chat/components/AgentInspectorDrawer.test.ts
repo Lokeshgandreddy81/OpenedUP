@@ -28,9 +28,7 @@ test("agent preview retains specialist findings, handoff lineage, and its takeaw
           axisPosition: null,
           headline: "Keep invalidation explicit",
           conclusion: "Explicit invalidation keeps cache behavior predictable.",
-          keyPoints: [
-            { claim: "Invalidate on writes.", basis: "reasoning", confidence: "high" },
-          ],
+          keyPoints: [{ claim: "Invalidate on writes.", basis: "reasoning", confidence: "high" }],
           assumptions: ["Writes are observable."],
           gaps: ["Measure cold starts."],
           parseStatus: "strict_json",
@@ -317,4 +315,122 @@ test("interactive child-session composer and follow-ups render when onMessageAge
   assert.match(markup, /CSRF uses SameSite=Lax\./);
   assert.match(markup, /aria-label="Message Auth Auditor"/);
   assert.match(markup, /aria-label="Send message to Auth Auditor"/);
+});
+
+test("tool activity deduplicates swarm and hydrated toolEvents, caps at 12, and formats status and duration", () => {
+  const swarmEvents = Array.from({ length: 14 }, (_, idx) => ({
+    id: `evt-${idx + 1}`,
+    agentId: "worker-1",
+    toolName: `Tool${idx + 1}`,
+    status: idx === 0 ? ("running" as const) : ("completed" as const),
+    summary: `Summary ${idx + 1}`,
+    ...(idx === 0 ? {} : { durationMs: 40 + idx }),
+  }));
+  const swarm: ChatSwarmState = {
+    swarmId: "swarm-tools-1",
+    goal: "Inspect tool activity",
+    phase: "completed",
+    agents: [
+      {
+        id: "worker-1",
+        name: "Code Reader",
+        role: "Researcher",
+        objective: "Read code",
+        status: "completed",
+      },
+      {
+        id: "worker-2",
+        name: "Other Agent",
+        role: "Analyst",
+        objective: "Ignore",
+        status: "completed",
+      },
+    ],
+    messages: [],
+    toolEvents: [
+      ...swarmEvents,
+      {
+        id: "other-agent-evt",
+        agentId: "worker-2",
+        toolName: "OtherTool",
+        status: "failed",
+        summary: "OTHER_AGENT_ONLY_EVENT",
+        durationMs: 100,
+      },
+    ],
+  };
+
+  const markup = renderToStaticMarkup(
+    createElement(AgentInspectorDrawer, {
+      swarm,
+      agent: swarm.agents[0]!,
+      onClose: () => {},
+      toolEvents: [
+        {
+          id: "evt-14",
+          agentId: "worker-1",
+          toolName: "Tool14",
+          status: "completed",
+          summary: "Summary 14",
+          durationMs: 1250,
+        },
+        {
+          id: "evt-15",
+          agentId: "worker-1",
+          toolName: "WritePatch",
+          status: "failed",
+          summary: "Permission denied",
+          durationMs: 18,
+        },
+      ],
+    })
+  );
+
+  assert.match(markup, /Tool activity/);
+  assert.doesNotMatch(markup, /OTHER_AGENT_ONLY_EVENT/);
+  // Latest 12 of 15 unique events => evt-4 through evt-15 (Tool1..Tool3 trimmed)
+  assert.doesNotMatch(markup, />Tool1</);
+  assert.doesNotMatch(markup, />Tool3</);
+  assert.match(markup, />Tool4</);
+  assert.match(markup, />Tool14</);
+  assert.match(markup, />WritePatch</);
+  assert.match(markup, /Permission denied/);
+  assert.match(markup, />completed</);
+  assert.match(markup, />failed</);
+  assert.match(markup, /18ms/);
+  assert.match(markup, /tabular-nums/);
+});
+
+test("follow-up composer shows sending indicator and disables submit while isSendingFollowUp is true", () => {
+  const swarm: ChatSwarmState = {
+    swarmId: "swarm-sending-1",
+    goal: "Follow up test",
+    phase: "completed",
+    agents: [
+      {
+        id: "agent-1",
+        name: "Spec Reviewer",
+        role: "Critic",
+        objective: "Check edge cases",
+        status: "completed",
+      },
+    ],
+    messages: [],
+    toolEvents: [],
+  };
+
+  const markup = renderToStaticMarkup(
+    createElement(AgentInspectorDrawer, {
+      swarm,
+      agent: swarm.agents[0]!,
+      onClose: () => {},
+      onMessageAgent: () => {},
+      isSendingFollowUp: true,
+    })
+  );
+
+  assert.match(markup, /Sending…/);
+  assert.match(markup, /Sending to Spec Reviewer…/);
+  assert.match(markup, /aria-busy="true"/);
+  assert.match(markup, /<button[^>]*type="submit"[^>]*disabled=""/);
 });

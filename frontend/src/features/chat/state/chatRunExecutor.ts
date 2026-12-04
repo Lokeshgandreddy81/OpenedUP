@@ -1,17 +1,39 @@
 import { getProviderChatRequestConfig } from "../../customize/publicApi";
-import { authenticatedChatFetch, consumeChatStream, formatChatRequestError } from "../../../app/api/chatApi";
-import { chatAttachmentsForContext, chatImageAttachments, type ChatAttachmentFile } from "../../../app/files/chatAttachments";
+import {
+  authenticatedChatFetch,
+  consumeChatStream,
+  formatChatRequestError,
+} from "../../../app/api/chatApi";
+import {
+  chatAttachmentsForContext,
+  chatImageAttachments,
+  type ChatAttachmentFile,
+} from "../../../app/files/chatAttachments";
 import { base64ToBlob, uploadBlobForProcessing } from "../../../app/files/storageUploads";
-import type { ChatConversation, ChatMessage, ChatQuote, ChatSource, AiModelId, EffortLevel, SwarmMode, ResponseVersion } from "../components/chatTypes";
+import type {
+  ChatConversation,
+  ChatMessage,
+  ChatQuote,
+  ChatSource,
+  AiModelId,
+  EffortLevel,
+  SwarmMode,
+  ResponseVersion,
+} from "../components/chatTypes";
 import { attachRegeneratedVersions } from "./responseVersions";
 import { buildPromptWithQuotes } from "./chatQuotes";
 import type { ChatExecutionTrace, ComputedRow, TokenUsage } from "@charan-interiors/contracts";
 import type { SkillItem } from "../../skills";
-import { chatRunStore, createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunStore";
+import {
+  chatRunStore,
+  createQueuedRunRequest,
+  pendingUserMessageSaves,
+} from "../state/chatRunStore";
 export { createQueuedRunRequest, pendingUserMessageSaves };
 import type { QueuedChatMessage } from "../state/chatRunStore";
 import { chatConversationStore } from "../state/chatConversationStore";
 import { chatRunUiStore } from "../state/chatRunUiStore";
+import type { SandboxPolicyMode } from "./permissionGate";
 import {
   applyChatProgressEvent,
   extractVisualRepairStatus,
@@ -47,6 +69,7 @@ export interface ChatRunExecutionContext {
   temporaryRunKey: string;
   user: { uid: string } | null;
   chapters: ComputedRow[];
+  sandboxPolicy?: SandboxPolicyMode;
 }
 
 export interface ChatRunExecutionRequest extends ChatRunExecutionContext {
@@ -75,14 +98,36 @@ function printDevTimingReport() {
     const headersMark = performance.getEntriesByName("chat:stream-headers-received").pop();
     const firstTokenMark = performance.getEntriesByName("chat:first-token-rendered").pop();
     const base = sendMark ? sendMark.startTime : 0;
-    const formatDelta = (mark?: PerformanceEntry) => mark ? `${(mark.startTime - base).toFixed(1)} ms` : "N/A";
-    const formatAbs = (mark?: PerformanceEntry) => mark ? `${mark.startTime.toFixed(1)} ms` : "N/A";
+    const formatDelta = (mark?: PerformanceEntry) =>
+      mark ? `${(mark.startTime - base).toFixed(1)} ms` : "N/A";
+    const formatAbs = (mark?: PerformanceEntry) =>
+      mark ? `${mark.startTime.toFixed(1)} ms` : "N/A";
     console.table([
-      { Milestone: "1. Send Click", "Elapsed from Send": "0.0 ms", "Mark Timestamp": formatAbs(sendMark) },
-      { Milestone: "2. User Message Rendered", "Elapsed from Send": formatDelta(userMsgMark), "Mark Timestamp": formatAbs(userMsgMark) },
-      { Milestone: "3. Conversation Created", "Elapsed from Send": formatDelta(convCreatedMark), "Mark Timestamp": formatAbs(convCreatedMark) },
-      { Milestone: "4. Stream Headers Received", "Elapsed from Send": formatDelta(headersMark), "Mark Timestamp": formatAbs(headersMark) },
-      { Milestone: "5. First Token Rendered", "Elapsed from Send": formatDelta(firstTokenMark), "Mark Timestamp": formatAbs(firstTokenMark) },
+      {
+        Milestone: "1. Send Click",
+        "Elapsed from Send": "0.0 ms",
+        "Mark Timestamp": formatAbs(sendMark),
+      },
+      {
+        Milestone: "2. User Message Rendered",
+        "Elapsed from Send": formatDelta(userMsgMark),
+        "Mark Timestamp": formatAbs(userMsgMark),
+      },
+      {
+        Milestone: "3. Conversation Created",
+        "Elapsed from Send": formatDelta(convCreatedMark),
+        "Mark Timestamp": formatAbs(convCreatedMark),
+      },
+      {
+        Milestone: "4. Stream Headers Received",
+        "Elapsed from Send": formatDelta(headersMark),
+        "Mark Timestamp": formatAbs(headersMark),
+      },
+      {
+        Milestone: "5. First Token Rendered",
+        "Elapsed from Send": formatDelta(firstTokenMark),
+        "Mark Timestamp": formatAbs(firstTokenMark),
+      },
     ]);
   } catch (err) {
     console.warn("Failed to generate chat latency table:", err);
@@ -101,16 +146,28 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
     quotes = [],
     ...context
   } = request;
-  const { activeConversation, activeConversationId, conversations, docTitle, enabledSkills, isTemporaryChat, temporaryMessages, temporaryRunKey, user, chapters } = context;
-  let targetId = request.dispatchRunKey && !isTemporaryChat
-    ? request.dispatchRunKey
-    : activeConversationId;
+  const {
+    activeConversation,
+    activeConversationId,
+    conversations,
+    docTitle,
+    enabledSkills,
+    isTemporaryChat,
+    temporaryMessages,
+    temporaryRunKey,
+    user,
+    chapters,
+  } = context;
+  let targetId =
+    request.dispatchRunKey && !isTemporaryChat ? request.dispatchRunKey : activeConversationId;
   const existingTarget = conversations.find((conversation) => conversation.id === targetId);
   const isEmptyLocalDraft = Boolean(
     targetId && isDraftConversationId(targetId) && existingTarget?.messages.length === 0
   );
   const startsNewConversation = Boolean(
-    !request.dispatchRunKey && !isTemporaryChat && (!targetId || !existingTarget || isEmptyLocalDraft)
+    !request.dispatchRunKey &&
+    !isTemporaryChat &&
+    (!targetId || !existingTarget || isEmptyLocalDraft)
   );
   if (startsNewConversation && !(targetId && isDraftConversationId(targetId))) {
     targetId = `draft:${crypto.randomUUID()}`;
@@ -126,8 +183,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
   const startedAt = Date.now();
   const runStart = chatRunStore.startRun({
     runKey,
-    conversationId:
-      isTemporaryChat || isDraftConversationId(runKey) ? null : runKey,
+    conversationId: isTemporaryChat || isDraftConversationId(runKey) ? null : runKey,
     isTemporaryChat,
     ownerUserId,
     abortController: controller,
@@ -244,7 +300,10 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         messages: [...(priorMessagesOverride ?? []), userMessage, optimisticAssistantMessage],
       };
       // Optimistic update: make user message and thinking state immediately visible on screen (<16ms)
-      chatConversationStore.setConversations((prev) => [newConv, ...prev.filter((c) => c.id !== tempId)]);
+      chatConversationStore.setConversations((prev) => [
+        newConv,
+        ...prev.filter((c) => c.id !== tempId),
+      ]);
       chatConversationStore.setActiveConversationId(tempId);
       if (import.meta.env.DEV) {
         requestAnimationFrame(() => performance.mark("chat:user-message-rendered"));
@@ -292,7 +351,9 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           chatConversationStore.setConversations((prev) =>
             prev.map((c) => (c.id === tempId ? { ...c, id: realId } : c))
           );
-          chatConversationStore.setActiveConversationId((prev) => (prev === tempId ? realId : prev));
+          chatConversationStore.setActiveConversationId((prev) =>
+            prev === tempId ? realId : prev
+          );
         }
       }
     } else {
@@ -328,15 +389,13 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         ...(userMessage.attachments?.length
           ? {
               metadata: {
-                attachments: userMessage.attachments.map(
-                  ({ id, name, size, type, mimeType }) => ({
-                    id,
-                    name,
-                    size,
-                    type,
-                    mimeType,
-                  })
-                ),
+                attachments: userMessage.attachments.map(({ id, name, size, type, mimeType }) => ({
+                  id,
+                  name,
+                  size,
+                  type,
+                  mimeType,
+                })),
               },
             }
           : {}),
@@ -468,7 +527,8 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       }
     }
 
-    const priorMessages = priorMessagesOverride ??
+    const priorMessages =
+      priorMessagesOverride ??
       (isTemporaryChat ? temporaryMessages : existingTarget?.messages || []);
 
     // Resolve BYOK credentials for the selected model
@@ -614,6 +674,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
     const requestHeaders = new Headers(providerConfig.headers);
     requestHeaders.set("X-Chat-Run-Id", backendRunId);
     requestHeaders.set("X-Chat-Run-Token", steerToken);
+    requestHeaders.set("X-Sara-Permission-Mode", request.sandboxPolicy ?? "auto");
     const requestInit = {
       method: "POST",
       headers: requestHeaders,
@@ -663,10 +724,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         }
         break;
       } catch (fetchErr: unknown) {
-        if (
-          fetchErr instanceof Error &&
-          fetchErr.name === "AbortError"
-        ) {
+        if (fetchErr instanceof Error && fetchErr.name === "AbortError") {
           throw fetchErr;
         }
         if (attempt < MAX_STREAM_RETRIES && !controller.signal.aborted) {
@@ -830,9 +888,8 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
               parseExecutionTrace(event.data.executionTrace) ?? streamExecutionTrace;
             if (Array.isArray(event.data.sources)) {
               streamSources = event.data.sources
-                .filter(
-                  (item): item is { title: string; url?: string; snippet?: string } =>
-                    Boolean(item && typeof item === "object" && typeof item.title === "string")
+                .filter((item): item is { title: string; url?: string; snippet?: string } =>
+                  Boolean(item && typeof item === "object" && typeof item.title === "string")
                 )
                 .map((item) => ({
                   title: item.title,
@@ -887,8 +944,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
             }));
             return;
           }
-          requestProgress =
-            applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
+          requestProgress = applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
           chatRunStore.updateRun(runKey, (run) => ({
             ...run,
             thinkingProgress: requestProgress,
@@ -903,7 +959,9 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       if (clarificationReceived || (permissionReceived && !finalResponseContent.trim())) {
         pendingStreamMessageId = null;
         if (isTemporaryChat) {
-          chatConversationStore.setTemporaryMessages((prev) => prev.filter((message) => message.id !== msgId));
+          chatConversationStore.setTemporaryMessages((prev) =>
+            prev.filter((message) => message.id !== msgId)
+          );
         } else {
           chatConversationStore.setConversations((prev) =>
             prev.map((conversation) =>
@@ -1058,7 +1116,13 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           timestamp: new Date().toISOString(),
           isStreaming: false,
           actionChips: ["Check provider connection"],
-          retryPayload: { prompt: text, model, effort, attachments, ...(swarmMode ? { swarmMode } : {}) },
+          retryPayload: {
+            prompt: text,
+            model,
+            effort,
+            attachments,
+            ...(swarmMode ? { swarmMode } : {}),
+          },
         };
 
         if (isTemporaryChat) {
@@ -1138,7 +1202,13 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           ...(requestProgress.mode === "swarm"
             ? { swarmState: { ...requestProgress.swarm, phase: "cancelled" as const } }
             : {}),
-          retryPayload: { prompt: text, model, effort, attachments, ...(swarmMode ? { swarmMode } : {}) },
+          retryPayload: {
+            prompt: text,
+            model,
+            effort,
+            attachments,
+            ...(swarmMode ? { swarmMode } : {}),
+          },
         };
         if (isTemporaryChat) {
           chatConversationStore.setTemporaryMessages((prev) =>
@@ -1172,9 +1242,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
                   metadata: {
                     thinkingTime: stoppedMessage.thinkingTime,
                     ...(stoppedMessage.taskPlan ? { taskPlan: stoppedMessage.taskPlan } : {}),
-                    ...(stoppedMessage.swarmState
-                      ? { swarmState: stoppedMessage.swarmState }
-                      : {}),
+                    ...(stoppedMessage.swarmState ? { swarmState: stoppedMessage.swarmState } : {}),
                   },
                 }),
                 signal: chatRunStore.getIdentitySignal(ownerUserId),
@@ -1219,7 +1287,13 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
             },
           }
         : {}),
-      retryPayload: { prompt: text, model, effort, attachments, ...(swarmMode ? { swarmMode } : {}) },
+      retryPayload: {
+        prompt: text,
+        model,
+        effort,
+        attachments,
+        ...(swarmMode ? { swarmMode } : {}),
+      },
     };
 
     if (pendingStreamMessageId) {
@@ -1283,8 +1357,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       }
       chatRunStore.settleRun(runKey);
       const queued =
-        chatRunStore.takePendingDispatch(runKey) ??
-        chatRunStore.takeNextCompletedMessage(runKey);
+        chatRunStore.takePendingDispatch(runKey) ?? chatRunStore.takeNextCompletedMessage(runKey);
       if (queued) {
         const nextRequest = createQueuedRunRequest(request, runKey, queued);
         if (nextRequest) void chatRunStore.executeRun(nextRequest);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resolveActiveRunPermission } from "../../../app/api/chatApi";
 import {
   buildPermissionDecisionPrompt,
   formatPermissionActionKindLabel,
@@ -74,4 +75,138 @@ test("formatPermissionActionKindLabel and buildPermissionDecisionPrompt produce 
   assert.match(buildPermissionDecisionPrompt(request, "approve_once"), /Approved \(once\)/);
   assert.match(buildPermissionDecisionPrompt(request, "approve_thread"), /for this thread/);
   assert.match(buildPermissionDecisionPrompt(request, "decline"), /^Declined/);
+});
+
+test("resolveActiveRunPermission posts payload with X-Chat-Run-Token and handles resolved vs unavailable", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests: Array<{
+    url: RequestInfo | URL;
+    method: string;
+    headers: Headers;
+    body: unknown;
+  }> = [];
+
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push({
+        url: input,
+        method: init?.method ?? "GET",
+        headers: new Headers(init?.headers),
+        body: typeof init?.body === "string" ? JSON.parse(init.body) : null,
+      });
+      return new Response(JSON.stringify({ ok: true, status: "resolved", approved: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const resolvedOutcome = await resolveActiveRunPermission(
+      {
+        runId: "run/1",
+        permissionId: "perm/2",
+        approved: true,
+        rememberScope: "session",
+        steerToken: "steer-secret-1",
+        expectedUserId: "user-123",
+      },
+      async () => "access-token-abc"
+    );
+
+    assert.equal(resolvedOutcome, "resolved");
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0]?.url, "/api/chat/runs/run%2F1/permissions/perm%2F2");
+    assert.equal(requests[0]?.method, "POST");
+    assert.equal(requests[0]?.headers.get("Authorization"), "Bearer access-token-abc");
+    assert.equal(requests[0]?.headers.get("X-Expected-User-Id"), "user-123");
+    assert.equal(requests[0]?.headers.get("X-Chat-Run-Token"), "steer-secret-1");
+    assert.equal(requests[0]?.headers.get("Content-Type"), "application/json");
+    assert.deepEqual(requests[0]?.body, { approved: true, rememberScope: "session" });
+
+    const withoutOptionalHeaders = await resolveActiveRunPermission(
+      {
+        runId: "run-2",
+        permissionId: "perm-3",
+        approved: false,
+        steerToken: null,
+      },
+      async () => "access-token-abc"
+    );
+    assert.equal(withoutOptionalHeaders, "resolved");
+    assert.equal(requests[1]?.headers.get("X-Chat-Run-Token"), null);
+    assert.equal(requests[1]?.headers.get("X-Expected-User-Id"), null);
+    assert.deepEqual(requests[1]?.body, { approved: false });
+
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ ok: false, status: "not_found" }), {
+        status: 404,
+      })) as typeof fetch;
+    assert.equal(
+      await resolveActiveRunPermission(
+        { runId: "run-2", permissionId: "perm-3", approved: true },
+        async () => "access-token-abc"
+      ),
+      "unavailable"
+    );
+
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ ok: true, status: "pending" }), {
+        status: 200,
+      })) as typeof fetch;
+    assert.equal(
+      await resolveActiveRunPermission(
+        { runId: "run-2", permissionId: "perm-3", approved: true },
+        async () => "access-token-abc"
+      ),
+      "unavailable"
+    );
+
+    globalThis.fetch = (async () => {
+      throw new Error("network down");
+    }) as typeof fetch;
+    assert.equal(
+      await resolveActiveRunPermission(
+        { runId: "run-2", permissionId: "perm-3", approved: true },
+        async () => "access-token-abc"
+      ),
+      "unavailable"
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("resolveActiveRunPermission returns unavailable when unauthenticated without calling fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalled = false;
+  globalThis.fetch = (async () => {
+    fetchCalled = true;
+    return new Response(JSON.stringify({ status: "resolved" }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    assert.equal(
+      await resolveActiveRunPermission({
+        runId: "run-unauth",
+        permissionId: "perm-unauth",
+        approved: true,
+        steerToken: "tok",
+        expectedUserId: "user-1",
+      }),
+      "unavailable"
+    );
+    assert.equal(
+      await resolveActiveRunPermission(
+        {
+          runId: "run-unauth",
+          permissionId: "perm-unauth",
+          approved: true,
+        },
+        async () => null
+      ),
+      "unavailable"
+    );
+    assert.equal(fetchCalled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

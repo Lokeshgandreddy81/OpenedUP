@@ -47,12 +47,19 @@ import {
   ChatWorkspaceScreens,
   type ChatWorkspaceView,
 } from "../pages/ChatPage/ChatWorkspaceScreens";
-import { getKeyForModel } from "../../customize/publicApi";
+import {
+  getKeyForModel,
+  getProviderChatRequestConfig,
+  useProviderKeys,
+} from "../../customize/publicApi";
 import { useChatAuth } from "../../../app/auth/useChatAuth";
-import { useProviderKeys } from "../../customize/publicApi";
 import {
   authenticatedChatFetch,
   cancelSubagent,
+  fetchConversationSubagents,
+  resolveActiveRunPermission,
+  sendSubagentFollowUp,
+  type PersistedSubagentRun,
 } from "../../../app/api/chatApi";
 import {
   type ChatAttachmentFile,
@@ -74,6 +81,7 @@ import {
   type ChatClarificationRequest,
   type ChatPermissionActionKind,
   type ChatPermissionRequest,
+  type ChatSubagentNode,
   type ComputedRow,
   type ConversationSearchHit,
 } from "@charan-interiors/contracts";
@@ -96,7 +104,10 @@ import { chatConversationStore } from "../state/chatConversationStore";
 import { chatRunUiStore } from "../state/chatRunUiStore";
 import { createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunStore";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
-import { estimateConversationContextTokens, shouldAutoCompactContext } from "../state/contextCompaction";
+import {
+  estimateConversationContextTokens,
+  shouldAutoCompactContext,
+} from "../state/contextCompaction";
 import { useInThreadFind } from "../hooks/useInThreadFind";
 import { useConversationExport } from "../hooks/useConversationExport";
 import {
@@ -131,12 +142,168 @@ function getSelectableChatModel(model?: AiModelId): AiModelId {
 function calculateAgentPreviewWidthBounds(containerWidth: number) {
   return {
     min: 360,
-    max: Math.max(360, Math.min(900, Math.floor(containerWidth - 420), Math.floor(containerWidth * 0.52))),
+    max: Math.max(
+      360,
+      Math.min(900, Math.floor(containerWidth - 420), Math.floor(containerWidth * 0.52))
+    ),
   };
 }
 
 function isDraftConversationId(id: string): boolean {
   return id.startsWith("draft:") || id.startsWith("chat-");
+}
+
+function mergePersistedSubagentRuns(
+  existingById: Record<string, PersistedSubagentRun>,
+  incomingRuns: readonly PersistedSubagentRun[]
+): Record<string, PersistedSubagentRun> {
+  const nextById: Record<string, PersistedSubagentRun> = { ...existingById };
+  for (const run of incomingRuns) {
+    const current = nextById[run.id];
+    if (!current || run.updatedAt >= current.updatedAt) {
+      nextById[run.id] = run;
+    }
+  }
+  return nextById;
+}
+
+function applySubagentFollowUpOutcome(
+  existing: PersistedSubagentRun | undefined,
+  conversationId: string,
+  swarmId: string | null,
+  agent: ChatSubagentNode,
+  prompt: string,
+  outcome: {
+    status: "steered" | "queued" | "replied";
+    run: PersistedSubagentRun | null;
+    reply?: string;
+  }
+): PersistedSubagentRun {
+  const now = Date.now();
+  if (outcome.run) {
+    const messages = [...outcome.run.messages];
+    const replyText = outcome.reply?.trim();
+    if (replyText) {
+      const last = messages[messages.length - 1];
+      if (!last || last.role !== "assistant" || last.content.trim() !== replyText) {
+        messages.push({
+          id: `subagent-reply-${now}`,
+          role: "assistant",
+          content: outcome.reply!,
+          createdAt: now,
+        });
+      }
+    }
+    return {
+      ...outcome.run,
+      messages,
+      updatedAt: Math.max(outcome.run.updatedAt, now),
+    };
+  }
+
+  const base: PersistedSubagentRun = existing ?? {
+    id: agent.id,
+    conversationId,
+    parentRunId: swarmId,
+    parentAgentId: null,
+    role: agent.name,
+    typeName: agent.role,
+    objective: agent.objective,
+    status: agent.status,
+    toolEvents: [],
+    messages: [],
+    summary: agent.summary ?? null,
+    error: null,
+    startedAt: agent.startedAt ?? now,
+    updatedAt: now,
+    finishedAt: null,
+  };
+  const nextMessages = [
+    ...base.messages,
+    {
+      id: `subagent-user-${now}`,
+      role: "user" as const,
+      content: prompt,
+      createdAt: now,
+    },
+    ...(outcome.reply?.trim()
+      ? [
+          {
+            id: `subagent-reply-${now}`,
+            role: "assistant" as const,
+            content: outcome.reply,
+            createdAt: now + 1,
+          },
+        ]
+      : []),
+  ];
+  return {
+    ...base,
+    messages: nextMessages,
+    updatedAt: now,
+  };
+}
+
+function mergePersistedSubagentFollowUps(
+  agent: ChatSubagentNode,
+  persistedRun: PersistedSubagentRun | undefined,
+  currentMessages: readonly ChatMessage[]
+): Array<{ id: string; role: "user" | "assistant"; content: string }> {
+  const legacyItems: Array<{ id: string; role: "user" | "assistant"; content: string }> = [];
+  for (let i = 0; i < currentMessages.length; i += 1) {
+    const msg = currentMessages[i];
+    if (
+      msg?.role === "user" &&
+      (msg.quotes?.some((q) => q.sourceLabel === agent.name) ||
+        msg.content.startsWith(`@[${agent.name}]`))
+    ) {
+      legacyItems.push({ id: msg.id, role: "user", content: msg.content });
+      const next = currentMessages[i + 1];
+      if (next?.role === "assistant" && next.content.trim()) {
+        legacyItems.push({ id: next.id, role: "assistant", content: next.content });
+      }
+    }
+  }
+
+  if (!persistedRun?.messages.length) {
+    return legacyItems;
+  }
+
+  const normalizeContent = (role: "user" | "assistant", content: string): string => {
+    const trimmed = content.trim();
+    if (role === "user") {
+      const mentionPrefix = `@[${agent.name}]`;
+      if (trimmed.startsWith(mentionPrefix)) {
+        return trimmed.slice(mentionPrefix.length).trim();
+      }
+    }
+    return trimmed;
+  };
+
+  const merged: Array<{ id: string; role: "user" | "assistant"; content: string }> = [];
+  const seenIds = new Set<string>();
+  const seenRoleContent = new Set<string>();
+
+  for (let idx = 0; idx < persistedRun.messages.length; idx += 1) {
+    const msg = persistedRun.messages[idx];
+    if (!msg || !msg.content.trim()) continue;
+    const id = msg.id ?? `persisted-${persistedRun.id}-${idx}-${msg.createdAt}`;
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+    seenRoleContent.add(`${msg.role}\u0000${normalizeContent(msg.role, msg.content)}`);
+    merged.push({ id, role: msg.role, content: msg.content });
+  }
+
+  for (const item of legacyItems) {
+    if (!item.content.trim() || seenIds.has(item.id)) continue;
+    const contentKey = `${item.role}\u0000${normalizeContent(item.role, item.content)}`;
+    if (seenRoleContent.has(contentKey)) continue;
+    seenIds.add(item.id);
+    seenRoleContent.add(contentKey);
+    merged.push(item);
+  }
+
+  return merged;
 }
 
 async function readSettledJsonArray<T>(
@@ -283,7 +450,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     swarmId: string;
     agentId: string;
   } | null>(null);
+  const [persistedSubagentsByConversation, setPersistedSubagentsByConversation] = useState<
+    Record<string, Record<string, PersistedSubagentRun>>
+  >({});
+  const [sendingSubagentKey, setSendingSubagentKey] = useState<string | null>(null);
+  const [subagentFollowUpError, setSubagentFollowUpError] = useState<string | null>(null);
   const [agentPreviewWidth, setAgentPreviewWidth] = useState(560);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   const chatDialogRef = useRef<HTMLDivElement | null>(null);
   const focusReturnRef = useRef<HTMLElement | null>(null);
   const attachmentPreviewUrlsRef = useRef(new Set<string>());
@@ -370,7 +549,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [forkActionError, setForkActionError] = useState("");
   const [isCompacting, setIsCompacting] = useState(false);
   const [checkpointStatus, setCheckpointStatus] = useState("");
-  const autoCompactedConversationRef = useRef<{ conversationId: string; messageCount: number } | null>(null);
+  const autoCompactedConversationRef = useRef<{
+    conversationId: string;
+    messageCount: number;
+  } | null>(null);
   const compactAbortControllerRef = useRef<AbortController | null>(null);
   const { customModelId, customModelProvider } = useProviderKeys();
 
@@ -491,7 +673,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const temporaryRunKeyRef = useRef(temporaryRunKey);
   temporaryRunKeyRef.current = temporaryRunKey;
   const currentRunKey = isTemporaryChat ? temporaryRunKey : activeConversationId;
-  const currentRun = currentRunKey ? chatRunStore.getRun(currentRunKey) ?? null : null;
+  const currentRun = currentRunKey ? (chatRunStore.getRun(currentRunKey) ?? null) : null;
   const isThinking = currentRun?.status === "streaming";
   const isResponding = currentRun?.isResponding ?? false;
   const thinkingElapsedSeconds = currentRun?.elapsedSeconds ?? 0;
@@ -521,8 +703,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const hasClientRunCapacity = activeClientRunCount < 3;
   const showClientLimitNotice = !hasClientRunCapacity && !isThinking;
   const currentRunStillSettling = Boolean(currentRun && !currentRun.streamSettled);
-  const isSendDisabled =
-    (!hasClientRunCapacity || currentRunStillSettling) && !isThinking;
+  const isSendDisabled = (!hasClientRunCapacity || currentRunStillSettling) && !isThinking;
   const composerDraftScopeId = `${isTemporaryChat ? "temporary" : "saved"}:${currentRunKey || "new"}`;
   const [diagramPreview, setDiagramPreview] = useState<DiagramPreview | null>(null);
   useEffect(() => {
@@ -760,16 +941,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             ? "Synthesizing"
             : undefined
         : undefined;
-      return [{
-        runKey: run.runKey,
-        title: run.isTemporaryChat
-          ? "Temporary chat"
-          : conversation?.title || run.runKey,
-        status: active ? "streaming" as const : "completed" as const,
-        ...(phase ? { phase } : {}),
-        ...(subagentCount ? { subagentCount } : {}),
-        isUnread: unread,
-      }];
+      return [
+        {
+          runKey: run.runKey,
+          title: run.isTemporaryChat ? "Temporary chat" : conversation?.title || run.runKey,
+          status: active ? ("streaming" as const) : ("completed" as const),
+          ...(phase ? { phase } : {}),
+          ...(subagentCount ? { subagentCount } : {}),
+          isUnread: unread,
+        },
+      ];
     });
   }, [chatRunSnapshots, conversations]);
   const [enabledSkills, setEnabledSkills] = useState<SkillItem[]>([]);
@@ -918,6 +1099,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   useEffect(() => {
     setEnabledSkills([]);
+    setPersistedSubagentsByConversation({});
+    setSendingSubagentKey(null);
+    setSubagentFollowUpError(null);
   }, [currentUserId]);
 
   const activeConversation = useMemo(() => {
@@ -990,7 +1174,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     setConversations((prev) => [
       newChat,
       ...prev.filter(
-        (conversation) => conversation.messages.length > 0 || !isDraftConversationId(conversation.id)
+        (conversation) =>
+          conversation.messages.length > 0 || !isDraftConversationId(conversation.id)
       ),
     ]);
     setActiveConversationId(newId);
@@ -1175,36 +1360,62 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         quotes,
         attachments,
         swarmMode: swarmModeOverride ?? swarmMode,
-        activeConversation, activeConversationId, conversations, docTitle, enabledSkills,
-        isTemporaryChat, temporaryMessages, temporaryRunKey,
-        user: user?.uid ? { uid: user.uid } : null, chapters,
+        sandboxPolicy,
+        activeConversation,
+        activeConversationId,
+        conversations,
+        docTitle,
+        enabledSkills,
+        isTemporaryChat,
+        temporaryMessages,
+        temporaryRunKey,
+        user: user?.uid ? { uid: user.uid } : null,
+        chapters,
       }),
-    [activeConversation, activeConversationId, chapters, conversations, docTitle, enabledSkills, isTemporaryChat, swarmMode, temporaryMessages, temporaryRunKey, user?.uid]
+    [
+      activeConversation,
+      activeConversationId,
+      chapters,
+      conversations,
+      docTitle,
+      enabledSkills,
+      isTemporaryChat,
+      sandboxPolicy,
+      swarmMode,
+      temporaryMessages,
+      temporaryRunKey,
+      user?.uid,
+    ]
   );
 
-  const executionContext = useCallback(() => ({
-    activeConversation,
-    activeConversationId,
-    conversations,
-    docTitle,
-    enabledSkills,
-    isTemporaryChat,
-    temporaryMessages,
-    temporaryRunKey,
-    user: user?.uid ? { uid: user.uid } : null,
-    chapters,
-  }), [
-    activeConversation,
-    activeConversationId,
-    chapters,
-    conversations,
-    docTitle,
-    enabledSkills,
-    isTemporaryChat,
-    temporaryMessages,
-    temporaryRunKey,
-    user?.uid,
-  ]);
+  const executionContext = useCallback(
+    () => ({
+      activeConversation,
+      activeConversationId,
+      conversations,
+      docTitle,
+      enabledSkills,
+      isTemporaryChat,
+      temporaryMessages,
+      temporaryRunKey,
+      user: user?.uid ? { uid: user.uid } : null,
+      chapters,
+      sandboxPolicy,
+    }),
+    [
+      activeConversation,
+      activeConversationId,
+      chapters,
+      conversations,
+      docTitle,
+      enabledSkills,
+      isTemporaryChat,
+      sandboxPolicy,
+      temporaryMessages,
+      temporaryRunKey,
+      user?.uid,
+    ]
+  );
   const queuedMessages = currentRun?.queuedMessages ?? [];
   const isQueueFull =
     queuedMessages.length >= MAX_QUEUED_FOLLOW_UPS || Boolean(currentRun?.pendingDispatch);
@@ -1216,29 +1427,37 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       attachments: ChatAttachmentFile[] = []
     ) => {
       if (!currentRunKey || !currentRun || currentRun.status !== "streaming") return false;
-      return chatRunStore.enqueueMessage(currentRunKey, {
-        id: crypto.randomUUID(),
-        text,
-        model,
-        ...(effort ? { effort } : {}),
-        attachments,
-        swarmMode,
-      }) === "queued";
+      return (
+        chatRunStore.enqueueMessage(currentRunKey, {
+          id: crypto.randomUUID(),
+          text,
+          model,
+          ...(effort ? { effort } : {}),
+          attachments,
+          swarmMode,
+        }) === "queued"
+      );
     },
     [currentRun, currentRunKey, swarmMode]
   );
-  const handleRemoveQueued = useCallback((messageId: string) => {
-    if (!currentRunKey) return;
-    const removed = chatRunStore.removeQueuedMessage(currentRunKey, messageId);
-    if (removed) revokeChatAttachmentPreviewUrls(removed.attachments);
-  }, [currentRunKey]);
-  const handleEditQueued = useCallback((messageId: string) => {
-    if (!currentRunKey) return;
-    const removed = chatRunStore.removeQueuedMessage(currentRunKey, messageId);
-    if (!removed) return;
-    revokeChatAttachmentPreviewUrls(removed.attachments);
-    chatRunUiStore.dispatch({ type: "restore_composer", prompt: removed.text });
-  }, [currentRunKey]);
+  const handleRemoveQueued = useCallback(
+    (messageId: string) => {
+      if (!currentRunKey) return;
+      const removed = chatRunStore.removeQueuedMessage(currentRunKey, messageId);
+      if (removed) revokeChatAttachmentPreviewUrls(removed.attachments);
+    },
+    [currentRunKey]
+  );
+  const handleEditQueued = useCallback(
+    (messageId: string) => {
+      if (!currentRunKey) return;
+      const removed = chatRunStore.removeQueuedMessage(currentRunKey, messageId);
+      if (!removed) return;
+      revokeChatAttachmentPreviewUrls(removed.attachments);
+      chatRunUiStore.dispatch({ type: "restore_composer", prompt: removed.text });
+    },
+    [currentRunKey]
+  );
   const handleSendQueuedNow = useCallback(
     (messageId: string) => {
       if (!currentRunKey) return;
@@ -1264,7 +1483,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             steerToken: runSnapshot.steerToken,
             expectedUserId: user?.uid,
           }).then((outcome) => {
-            if (outcome === "injected" && chatRunStore.recordMidTurnSteer(currentRunKey, messageId)) {
+            if (
+              outcome === "injected" &&
+              chatRunStore.recordMidTurnSteer(currentRunKey, messageId)
+            ) {
               return;
             }
             fallbackRestart();
@@ -1276,38 +1498,48 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     },
     [currentRunKey, executionContext, user?.uid]
   );
-  const handleSelectRun = useCallback((runKey: string) => {
-    const run = chatRunStore.getRun(runKey);
-    if (!run) return;
-    chatRunStore.clearUnread(runKey);
-    if (run.isTemporaryChat) {
-      setIsTemporaryChat(true);
-      setTemporaryRunKey(run.runKey);
-    } else {
-      setIsTemporaryChat(false);
-      const targetId = run.conversationId ?? run.runKey;
-      setActiveConversationId(targetId);
-      const conversation = chatConversationStore.getSnapshot().conversations.find(
-        (item) => item.id === targetId
-      );
-      if (conversation?.model) setSelectedModel(getSelectableChatModel(conversation.model));
-    }
-    handleSelectView("chat");
-  }, [handleSelectView, setActiveConversationId]);
+  const handleSelectRun = useCallback(
+    (runKey: string) => {
+      const run = chatRunStore.getRun(runKey);
+      if (!run) return;
+      chatRunStore.clearUnread(runKey);
+      if (run.isTemporaryChat) {
+        setIsTemporaryChat(true);
+        setTemporaryRunKey(run.runKey);
+      } else {
+        setIsTemporaryChat(false);
+        const targetId = run.conversationId ?? run.runKey;
+        setActiveConversationId(targetId);
+        const conversation = chatConversationStore
+          .getSnapshot()
+          .conversations.find((item) => item.id === targetId);
+        if (conversation?.model) setSelectedModel(getSelectableChatModel(conversation.model));
+      }
+      handleSelectView("chat");
+    },
+    [handleSelectView, setActiveConversationId]
+  );
   const handleStopRun = useCallback((runKey: string) => {
     chatRunStore.stopRun(runKey);
   }, []);
-  const handleInspectAgent = useCallback((swarmId: string, agentId: string) => {
-    if (!currentRunKey) return;
-    setDiagramPreview(null);
-    setInspectedSubagent({ runKey: currentRunKey, swarmId, agentId });
-  }, [currentRunKey]);
+  const handleInspectAgent = useCallback(
+    (swarmId: string, agentId: string) => {
+      if (!currentRunKey) return;
+      setDiagramPreview(null);
+      setInspectedSubagent({ runKey: currentRunKey, swarmId, agentId });
+    },
+    [currentRunKey]
+  );
   const handleCloseAgentInspector = useCallback(() => {
     setInspectedSubagent(null);
     const agentId = inspectedSubagent?.agentId;
     if (agentId) {
       window.requestAnimationFrame(() => {
-        document.querySelector<HTMLButtonElement>(`[data-testid="chat-agent-row"][data-agent-id="${CSS.escape(agentId)}"]`)?.focus();
+        document
+          .querySelector<HTMLButtonElement>(
+            `[data-testid="chat-agent-row"][data-agent-id="${CSS.escape(agentId)}"]`
+          )
+          ?.focus();
       });
     }
   }, [inspectedSubagent]);
@@ -1324,7 +1556,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     if (!bounds) return;
     const resize = (moveEvent: PointerEvent) => {
       const { min, max } = calculateAgentPreviewWidthBounds(bounds.width);
-      setAgentPreviewWidth(Math.max(min, Math.min(max, Math.round(bounds.right - moveEvent.clientX))));
+      setAgentPreviewWidth(
+        Math.max(min, Math.min(max, Math.round(bounds.right - moveEvent.clientX)))
+      );
     };
     const finish = () => {
       window.removeEventListener("pointermove", resize);
@@ -1338,14 +1572,20 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     window.addEventListener("pointerup", finish, { once: true });
     window.addEventListener("pointercancel", finish, { once: true });
   }, []);
-  const handleAgentPreviewResizeByKeyboard = useCallback((delta: number) => {
-    const { min, max } = getAgentPreviewWidthBounds();
-    setAgentPreviewWidth((current) => Math.max(min, Math.min(max, current + delta)));
-  }, [getAgentPreviewWidthBounds]);
-  const handleCancelAgent = useCallback(async (swarmId: string, agentId: string) => {
-    const result = await cancelSubagent(swarmId, agentId, currentUserId ?? undefined);
-    return result === "cancelled";
-  }, [currentUserId]);
+  const handleAgentPreviewResizeByKeyboard = useCallback(
+    (delta: number) => {
+      const { min, max } = getAgentPreviewWidthBounds();
+      setAgentPreviewWidth((current) => Math.max(min, Math.min(max, current + delta)));
+    },
+    [getAgentPreviewWidthBounds]
+  );
+  const handleCancelAgent = useCallback(
+    async (swarmId: string, agentId: string) => {
+      const result = await cancelSubagent(swarmId, agentId, currentUserId ?? undefined);
+      return result === "cancelled";
+    },
+    [currentUserId]
+  );
   useEffect(() => {
     if (inspectedSubagent && inspectedSubagent.runKey !== currentRunKey) {
       setInspectedSubagent(null);
@@ -1356,7 +1596,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     () => (isTemporaryChat ? temporaryMessages : (activeConversation?.messages ?? [])),
     [isTemporaryChat, temporaryMessages, activeConversation?.messages]
   );
-
 
   useEffect(() => {
     if (!checkpointStatus || checkpointStatus === "Compacting conversation…") return;
@@ -1383,9 +1622,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           signal: controller.signal,
           body: JSON.stringify({
             model: selectedModel,
-            ...(selectedModel === "custom-model" && customModelId ? { customModel: customModelId } : {}),
-            ...(selectedModel === "custom-model" && customModelProvider ? { customProvider: customModelProvider } : {}),
-            messages: currentMessages.map(({ role, content, sequence }) => ({ role, content, ...(sequence !== undefined ? { sequence } : {}) })),
+            ...(selectedModel === "custom-model" && customModelId
+              ? { customModel: customModelId }
+              : {}),
+            ...(selectedModel === "custom-model" && customModelProvider
+              ? { customProvider: customModelProvider }
+              : {}),
+            messages: currentMessages.map(({ role, content, sequence }) => ({
+              role,
+              content,
+              ...(sequence !== undefined ? { sequence } : {}),
+            })),
             conversationId: activeConversationId,
           }),
         },
@@ -1404,22 +1651,42 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         coveredThroughSequence: result.coveredThroughSequence ?? -1,
         createdAt: result.createdAt ?? Date.now(),
       };
-      chatConversationStore.setConversations((items) => items.map((item) =>
-        item.id === activeConversationId ? { ...item, checkpoint } : item
-      ));
+      chatConversationStore.setConversations((items) =>
+        items.map((item) => (item.id === activeConversationId ? { ...item, checkpoint } : item))
+      );
       autoCompactedConversationRef.current = {
         conversationId: activeConversationId,
-        messageCount: currentMessages.filter((message) => message.sequence === undefined || message.sequence > checkpoint.coveredThroughSequence).length,
+        messageCount: currentMessages.filter(
+          (message) =>
+            message.sequence === undefined || message.sequence > checkpoint.coveredThroughSequence
+        ).length,
       };
       setCheckpointStatus("");
     } catch (error) {
-      setCheckpointStatus(controller.signal.aborted ? "Compaction cancelled" : error instanceof Error ? error.message : "Could not compact this conversation.");
+      setCheckpointStatus(
+        controller.signal.aborted
+          ? "Compaction cancelled"
+          : error instanceof Error
+            ? error.message
+            : "Could not compact this conversation."
+      );
     } finally {
-      if (compactAbortControllerRef.current === controller) compactAbortControllerRef.current = null;
+      if (compactAbortControllerRef.current === controller)
+        compactAbortControllerRef.current = null;
       setIsCompacting(false);
     }
-  }, [activeConversationId, currentUserId, currentMessages, customModelId, customModelProvider, isCompacting, isTemporaryChat, isThinking, selectedModel]);
-  const checkpoint = isTemporaryChat ? null : activeConversation?.checkpoint ?? null;
+  }, [
+    activeConversationId,
+    currentUserId,
+    currentMessages,
+    customModelId,
+    customModelProvider,
+    isCompacting,
+    isTemporaryChat,
+    isThinking,
+    selectedModel,
+  ]);
+  const checkpoint = isTemporaryChat ? null : (activeConversation?.checkpoint ?? null);
   const {
     isHeaderExportMenuOpen,
     setIsHeaderExportMenuOpen,
@@ -1491,12 +1758,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     jumpToMessage,
   });
   const contextMessages = checkpoint
-    ? currentMessages.filter((message) => message.sequence === undefined || message.sequence > checkpoint.coveredThroughSequence)
+    ? currentMessages.filter(
+        (message) =>
+          message.sequence === undefined || message.sequence > checkpoint.coveredThroughSequence
+      )
     : currentMessages;
   const contextEstimate = estimateConversationContextTokens(checkpoint?.summary, contextMessages);
   const contextLimit = getModelMeta(selectedModel).contextWindowTokens ?? 128_000;
   const contextNearLimit = contextEstimate >= contextLimit * 0.75;
-  const canCompactContext = !isTemporaryChat && !isThinking && !isCompacting && contextMessages.length >= 10;
+  const canCompactContext =
+    !isTemporaryChat && !isThinking && !isCompacting && contextMessages.length >= 10;
   const compactDisabledReason = isTemporaryChat
     ? "Unavailable in temporary chat"
     : isCompacting
@@ -1535,26 +1806,209 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     ]
   );
   useEffect(() => {
-    if (!shouldAutoCompactContext({
-      temporary: isTemporaryChat,
+    if (
+      !shouldAutoCompactContext({
+        temporary: isTemporaryChat,
+        conversationId: activeConversationId,
+        streaming: isThinking,
+        compacting: isCompacting,
+        messageCount: contextMessages.length,
+        estimate: contextEstimate,
+        limit: contextLimit,
+        lastAttempt: autoCompactedConversationRef.current,
+      })
+    )
+      return;
+    autoCompactedConversationRef.current = {
       conversationId: activeConversationId,
-      streaming: isThinking,
-      compacting: isCompacting,
       messageCount: contextMessages.length,
-      estimate: contextEstimate,
-      limit: contextLimit,
-      lastAttempt: autoCompactedConversationRef.current,
-    })) return;
-    autoCompactedConversationRef.current = { conversationId: activeConversationId, messageCount: contextMessages.length };
+    };
     void compactActiveConversation();
-  }, [activeConversationId, compactActiveConversation, contextEstimate, contextLimit, contextMessages.length, isCompacting, isTemporaryChat, isThinking]);
+  }, [
+    activeConversationId,
+    compactActiveConversation,
+    contextEstimate,
+    contextLimit,
+    contextMessages.length,
+    isCompacting,
+    isTemporaryChat,
+    isThinking,
+  ]);
 
-  const inspectedSwarm = inspectedSubagent?.runKey === currentRunKey
-    ? thinkingProgress?.mode === "swarm" && thinkingProgress.swarm.swarmId === inspectedSubagent.swarmId
-      ? thinkingProgress.swarm
-      : currentMessages.find((message) => message.swarmState?.swarmId === inspectedSubagent.swarmId)?.swarmState ?? null
-    : null;
-  const inspectedAgent = inspectedSwarm?.agents.find((agent) => agent.id === inspectedSubagent?.agentId) ?? null;
+  const inspectedSwarm =
+    inspectedSubagent?.runKey === currentRunKey
+      ? thinkingProgress?.mode === "swarm" &&
+        thinkingProgress.swarm.swarmId === inspectedSubagent.swarmId
+        ? thinkingProgress.swarm
+        : (currentMessages.find(
+            (message) => message.swarmState?.swarmId === inspectedSubagent.swarmId
+          )?.swarmState ?? null)
+      : null;
+  const inspectedAgent =
+    inspectedSwarm?.agents.find((agent) => agent.id === inspectedSubagent?.agentId) ?? null;
+  const inspectedAgentId = inspectedAgent?.id ?? null;
+
+  useEffect(() => {
+    setSubagentFollowUpError(null);
+  }, [activeConversationId, inspectedAgentId]);
+
+  useEffect(() => {
+    const conversationId = activeConversationId;
+    const userId = user?.uid;
+    if (isTemporaryChat || !conversationId || isDraftConversationId(conversationId) || !userId) {
+      return;
+    }
+    let cancelled = false;
+    void fetchConversationSubagents(conversationId, userId).then((runs) => {
+      if (
+        cancelled ||
+        !isMountedRef.current ||
+        currentUserIdRef.current !== userId ||
+        activeConversationIdRef.current !== conversationId
+      ) {
+        return;
+      }
+      if (runs.length === 0) return;
+      setPersistedSubagentsByConversation((prev) => ({
+        ...prev,
+        [conversationId]: mergePersistedSubagentRuns(prev[conversationId] ?? {}, runs),
+      }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeConversationId, inspectedAgentId, isTemporaryChat, user?.uid]);
+
+  const inspectedPersistedRun =
+    !isTemporaryChat &&
+    activeConversationId &&
+    !isDraftConversationId(activeConversationId) &&
+    inspectedAgent
+      ? persistedSubagentsByConversation[activeConversationId]?.[inspectedAgent.id]
+      : undefined;
+
+  const dispatchLegacyAgentFollowUp = useCallback(
+    (agent: ChatSubagentNode, prompt: string) => {
+      const agentQuote: ChatQuote = {
+        id: `agent-quote-${agent.id}-${Date.now()}`,
+        sourceLabel: agent.name,
+        text: [agent.objective, agent.summary].filter(Boolean).join("\n"),
+      };
+      const targetedPrompt = `@[${agent.name}] ${prompt}`;
+      const isCurrentlyStreaming = isTemporaryChat
+        ? isThinking
+        : chatRunStore.getRun(activeConversationId)?.status === "streaming";
+      if (
+        isCurrentlyStreaming &&
+        handleQueueMessage(targetedPrompt, selectedModel, selectedEffort)
+      ) {
+        return;
+      }
+      void handleSendMessage(
+        targetedPrompt,
+        selectedModel,
+        selectedEffort,
+        undefined,
+        [],
+        undefined,
+        undefined,
+        [agentQuote]
+      );
+    },
+    [
+      activeConversationId,
+      handleQueueMessage,
+      handleSendMessage,
+      isTemporaryChat,
+      isThinking,
+      selectedEffort,
+      selectedModel,
+    ]
+  );
+
+  const handleMessageInspectedAgent = useCallback(
+    (agent: ChatSubagentNode, prompt: string) => {
+      const conversationId = activeConversationId;
+      const userId = user?.uid;
+      if (isTemporaryChat || !conversationId || isDraftConversationId(conversationId) || !userId) {
+        dispatchLegacyAgentFollowUp(agent, prompt);
+        return;
+      }
+
+      const followUpKey = `${conversationId}:${agent.id}`;
+      if (sendingSubagentKey === followUpKey) return;
+      setSendingSubagentKey(followUpKey);
+      setSubagentFollowUpError(null);
+
+      const providerConfig = getProviderChatRequestConfig(selectedModel, userId);
+      const customModel =
+        providerConfig.customModelFields.customModel ??
+        (selectedModel === "custom-model" && customModelId ? customModelId : undefined);
+      const customProvider =
+        providerConfig.customModelFields.customProvider ??
+        (selectedModel === "custom-model" && customModelProvider ? customModelProvider : undefined);
+
+      void sendSubagentFollowUp({
+        conversationId,
+        subagentId: agent.id,
+        message: prompt,
+        model: selectedModel,
+        ...(customModel ? { customModel } : {}),
+        ...(customProvider ? { customProvider } : {}),
+        extraHeaders: providerConfig.headers,
+        expectedUserId: userId,
+      })
+        .then((res) => {
+          if (!isMountedRef.current || currentUserIdRef.current !== userId) return;
+          if (res.ok) {
+            setPersistedSubagentsByConversation((prev) => {
+              const existing = prev[conversationId]?.[agent.id];
+              const updatedRun = applySubagentFollowUpOutcome(
+                existing,
+                conversationId,
+                inspectedSwarm?.swarmId ?? null,
+                agent,
+                prompt,
+                res
+              );
+              return {
+                ...prev,
+                [conversationId]: {
+                  ...(prev[conversationId] ?? {}),
+                  [agent.id]: updatedRun,
+                },
+              };
+            });
+            return;
+          }
+          if (res.unavailable) {
+            if (activeConversationIdRef.current === conversationId) {
+              dispatchLegacyAgentFollowUp(agent, prompt);
+            }
+            return;
+          }
+          if (activeConversationIdRef.current === conversationId) {
+            setSubagentFollowUpError(res.error || "Could not deliver follow-up to this agent.");
+          }
+        })
+        .finally(() => {
+          if (isMountedRef.current) {
+            setSendingSubagentKey((current) => (current === followUpKey ? null : current));
+          }
+        });
+    },
+    [
+      activeConversationId,
+      customModelId,
+      customModelProvider,
+      dispatchLegacyAgentFollowUp,
+      inspectedSwarm?.swarmId,
+      isTemporaryChat,
+      selectedModel,
+      sendingSubagentKey,
+      user?.uid,
+    ]
+  );
   const agentPreviewBounds = getAgentPreviewWidthBounds();
   const effectiveAgentPreviewWidth = Math.max(
     agentPreviewBounds.min,
@@ -1591,7 +2045,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       const targetRunKey = isTemporaryChat ? "temporary" : activeConversation?.id || "";
       if (
         targetRunKey &&
-        chatRunStore.getSnapshot().some((run) => run.runKey === targetRunKey && run.status === "streaming")
+        chatRunStore
+          .getSnapshot()
+          .some((run) => run.runKey === targetRunKey && run.status === "streaming")
       ) {
         return;
       }
@@ -1694,9 +2150,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             error?: string;
           };
           if (!response.ok || !data.conversation) {
-            throw new Error(
-              data.error || "Could not branch this conversation. Please try again."
-            );
+            throw new Error(data.error || "Could not branch this conversation. Please try again.");
           }
           if (currentUserIdRef.current !== requestUserId) return;
           forked = mapStoredConversationToChatConversation(
@@ -1752,6 +2206,53 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     ]
   );
 
+  const resolveStreamPermission = useCallback(
+    (streamPermission: ChatPermissionRequest, decision: PermissionDecision) => {
+      if (!currentRunKey) return;
+      const runSnapshot = chatRunStore.getRun(currentRunKey);
+      if (!runSnapshot) return;
+      chatRunStore.updateRun(currentRunKey, (run) => ({
+        ...run,
+        permissionRequest: null,
+      }));
+      if (runSnapshot.isResponding && !runSnapshot.streamSettled && runSnapshot.backendRunId) {
+        const expectedUserId = user?.uid;
+        const targetRunKey = currentRunKey;
+        void resolveActiveRunPermission({
+          runId: runSnapshot.backendRunId,
+          permissionId: streamPermission.id,
+          approved: decision !== "decline",
+          rememberScope: decision === "approve_thread" ? "session" : "once",
+          steerToken: runSnapshot.steerToken,
+          expectedUserId,
+        }).then((outcome) => {
+          if (outcome !== "unavailable") return;
+          if (currentUserIdRef.current !== (expectedUserId ?? null)) return;
+          const snapshot = chatConversationStore.getSnapshot();
+          const liveRunKey = snapshot.isTemporaryChat
+            ? snapshot.temporaryRunKey
+            : snapshot.activeConversationId;
+          const latestRun = chatRunStore.getRun(targetRunKey);
+          if ((latestRun ? latestRun.runKey : targetRunKey) !== liveRunKey) return;
+          if (!latestRun || (!latestRun.isResponding && latestRun.streamSettled)) {
+            void handleSendMessage(
+              buildPermissionDecisionPrompt(streamPermission, decision),
+              selectedModel,
+              selectedEffort
+            );
+          }
+        });
+        return;
+      }
+      void handleSendMessage(
+        buildPermissionDecisionPrompt(streamPermission, decision),
+        selectedModel,
+        selectedEffort
+      );
+    },
+    [currentRunKey, handleSendMessage, selectedEffort, selectedModel, user?.uid]
+  );
+
   const handlePermissionDecision = useCallback(
     (decision: PermissionDecision) => {
       if (localPermissionPrompt) {
@@ -1768,24 +2269,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       if (decision === "approve_thread") {
         grantThreadPermissionKind(streamPermission.actionKind);
       }
-      chatRunStore.updateRun(currentRunKey, (run) => ({
-        ...run,
-        permissionRequest: null,
-      }));
-      void handleSendMessage(
-        buildPermissionDecisionPrompt(streamPermission, decision),
-        selectedModel,
-        selectedEffort
-      );
+      resolveStreamPermission(streamPermission, decision);
     },
     [
       currentRun?.permissionRequest,
       currentRunKey,
       grantThreadPermissionKind,
-      handleSendMessage,
       localPermissionPrompt,
-      selectedEffort,
-      selectedModel,
+      resolveStreamPermission,
     ]
   );
 
@@ -1795,25 +2286,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     if (!shouldAutoApprovePermission(sandboxPolicy, threadApprovedKinds, req.actionKind)) {
       return;
     }
-    if (currentRunKey) {
-      chatRunStore.updateRun(currentRunKey, (run) => ({
-        ...run,
-        permissionRequest: null,
-      }));
-    }
-    void handleSendMessage(
-      buildPermissionDecisionPrompt(req, "approve_thread"),
-      selectedModel,
-      selectedEffort
-    );
+    resolveStreamPermission(req, "approve_thread");
   }, [
     currentRun?.permissionRequest,
-    currentRunKey,
-    handleSendMessage,
     localPermissionPrompt,
+    resolveStreamPermission,
     sandboxPolicy,
-    selectedEffort,
-    selectedModel,
     threadApprovedKinds,
   ]);
 
@@ -1988,9 +2466,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           } ${diagramPreviewFullscreen ? "!z-[150] !overflow-visible" : "overflow-hidden"}`}
         >
           {/* Top Header Bar: Responsive Navigation, Brand, Temporary Chat Indicator & Profile */}
-          <header
-            className="w-full min-h-[48px] flex items-center justify-between gap-3 px-4 sm:px-5 py-2 z-30 shrink-0 relative bg-white border-b-0"
-          >
+          <header className="w-full min-h-[48px] flex items-center justify-between gap-3 px-4 sm:px-5 py-2 z-30 shrink-0 relative bg-white border-b-0">
             {/* Left: Sidebar toggle (when sidebar closed) + Conversation Title with subtle dropdown chevron */}
             <div className="flex items-center gap-2 min-w-0">
               {!isSidebarOpen && (
@@ -2059,48 +2535,64 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   <Search size={15} strokeWidth={1.75} />
                 </button>
               )}
-              {currentMessages.length > 0 && contextUsage && (() => {
-                const meter = formatContextMeterSummary({
-                  usedTokens: contextUsage.usedTokens,
-                  limitTokens: contextUsage.limitTokens,
-                });
-                const radius = 6;
-                const circumference = 2 * Math.PI * radius;
-                const strokeDashoffset =
-                  circumference - (Math.min(100, Math.max(0, meter.percent)) / 100) * circumference;
-                const ringColor =
-                  meter.tone === "high"
-                    ? "#dc2626"
-                    : meter.tone === "warning"
-                      ? "#d97706"
-                      : "#737373";
-                return (
-                  <button
-                    type="button"
-                    data-testid="chat-navbar-context-meter"
-                    onClick={() => contextUsage.onCompact()}
-                    title={`Context: ~${meter.formattedUsed} / ${meter.formattedLimit} (${meter.formattedPercent})`}
-                    aria-label={`Context window ${meter.formattedPercent} used`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-[12px] font-[440] text-neutral-600 tabular-nums hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90 shrink-0" aria-hidden="true">
-                      <circle cx="8" cy="8" r={radius} fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="2" />
-                      <circle
-                        cx="8"
-                        cy="8"
-                        r={radius}
-                        fill="none"
-                        stroke={ringColor}
-                        strokeWidth="2"
-                        strokeDasharray={circumference}
-                        strokeDashoffset={strokeDashoffset}
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <span>{meter.formattedPercent}</span>
-                  </button>
-                );
-              })()}
+              {currentMessages.length > 0 &&
+                contextUsage &&
+                (() => {
+                  const meter = formatContextMeterSummary({
+                    usedTokens: contextUsage.usedTokens,
+                    limitTokens: contextUsage.limitTokens,
+                  });
+                  const radius = 6;
+                  const circumference = 2 * Math.PI * radius;
+                  const strokeDashoffset =
+                    circumference -
+                    (Math.min(100, Math.max(0, meter.percent)) / 100) * circumference;
+                  const ringColor =
+                    meter.tone === "high"
+                      ? "#dc2626"
+                      : meter.tone === "warning"
+                        ? "#d97706"
+                        : "#737373";
+                  return (
+                    <button
+                      type="button"
+                      data-testid="chat-navbar-context-meter"
+                      onClick={() => contextUsage.onCompact()}
+                      title={`Context: ~${meter.formattedUsed} / ${meter.formattedLimit} (${meter.formattedPercent})`}
+                      aria-label={`Context window ${meter.formattedPercent} used`}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-[12px] font-[440] text-neutral-600 tabular-nums hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    >
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                        className="-rotate-90 shrink-0"
+                        aria-hidden="true"
+                      >
+                        <circle
+                          cx="8"
+                          cy="8"
+                          r={radius}
+                          fill="none"
+                          stroke="rgba(0,0,0,0.1)"
+                          strokeWidth="2"
+                        />
+                        <circle
+                          cx="8"
+                          cy="8"
+                          r={radius}
+                          fill="none"
+                          stroke={ringColor}
+                          strokeWidth="2"
+                          strokeDasharray={circumference}
+                          strokeDashoffset={strokeDashoffset}
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <span>{meter.formattedPercent}</span>
+                    </button>
+                  );
+                })()}
               {currentMessages.length > 0 && (
                 <div ref={headerExportMenuRef} className="relative">
                   <button
@@ -2130,7 +2622,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         }}
                         className="flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 transition-colors cursor-pointer"
                       >
-                        <FileText size={14} strokeWidth={1.75} className="text-neutral-500 shrink-0" />
+                        <FileText
+                          size={14}
+                          strokeWidth={1.75}
+                          className="text-neutral-500 shrink-0"
+                        />
                         <span>Export as Markdown (.md)</span>
                       </button>
                       <button
@@ -2142,7 +2638,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         }}
                         className="flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 transition-colors cursor-pointer"
                       >
-                        <Download size={14} strokeWidth={1.75} className="text-neutral-500 shrink-0" />
+                        <Download
+                          size={14}
+                          strokeWidth={1.75}
+                          className="text-neutral-500 shrink-0"
+                        />
                         <span>Export as JSON (.json)</span>
                       </button>
                       <div className="my-1 border-t border-black/[0.06]" role="separator" />
@@ -2155,9 +2655,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         className="flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 transition-colors cursor-pointer"
                       >
                         {copiedTranscript ? (
-                          <Check size={14} strokeWidth={1.75} className="text-neutral-700 shrink-0" />
+                          <Check
+                            size={14}
+                            strokeWidth={1.75}
+                            className="text-neutral-700 shrink-0"
+                          />
                         ) : (
-                          <Copy size={14} strokeWidth={1.75} className="text-neutral-500 shrink-0" />
+                          <Copy
+                            size={14}
+                            strokeWidth={1.75}
+                            className="text-neutral-500 shrink-0"
+                          />
                         )}
                         <span>{copiedTranscript ? "Copied" : "Copy Markdown"}</span>
                       </button>
@@ -2179,7 +2687,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   }
                   aria-label="Temporary chat"
                   className={`inline-flex h-11 w-11 md:h-8 md:w-8 items-center justify-center rounded-md border-0 p-0 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
-                    isTemporaryChat ? "bg-neutral-100 text-neutral-900" : "bg-transparent text-neutral-500"
+                    isTemporaryChat
+                      ? "bg-neutral-100 text-neutral-900"
+                      : "bg-transparent text-neutral-500"
                   }`}
                 >
                   <GhostIcon
@@ -2251,7 +2761,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
                 {/* Centered Input Box */}
                 <div className="w-full animate-landing-composer">
-                  {activeConversationId && <ContextCompactionControls temporary={isTemporaryChat} status={checkpointStatus} nearLimit={contextNearLimit} canCompact={!isThinking && contextMessages.length >= 10} compacting={isCompacting} onCompact={() => void compactActiveConversation()} onCancel={() => compactAbortControllerRef.current?.abort()} />}
+                  {activeConversationId && (
+                    <ContextCompactionControls
+                      temporary={isTemporaryChat}
+                      status={checkpointStatus}
+                      nearLimit={contextNearLimit}
+                      canCompact={!isThinking && contextMessages.length >= 10}
+                      compacting={isCompacting}
+                      onCompact={() => void compactActiveConversation()}
+                      onCancel={() => compactAbortControllerRef.current?.abort()}
+                    />
+                  )}
                   {showClientLimitNotice && (
                     <p className="mb-2 text-center text-xs text-neutral-500" role="status">
                       Up to 3 chats can run at once. Wait for one to finish or stop an active chat.
@@ -2291,63 +2811,72 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     <ChatInput
                       landingMode
                       draftScopeId={composerDraftScopeId}
-                    initialText={composerDraftPrompt}
-                    initialTextNonce={composerDraftNonce}
-                    quotes={composerQuotes}
-                    onRemoveQuote={(quoteId) =>
-                      setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
-                    }
-                    onUpdateQuoteNote={(quoteId, note) =>
-                      setComposerQuotes((prev) =>
-                        prev.map((item) => (item.id === quoteId ? { ...item, note } : item))
-                      )
-                    }
-                    isTemporaryChat={isTemporaryChat}
-                    onSendMessage={(msg, m, eff, files) => {
-                      const pendingQuotes = composerQuotes;
-                      setComposerDraftPrompt("");
-                      setComposerQuotes([]);
-                      void handleSendMessage(msg, m, eff, undefined, files, undefined, undefined, pendingQuotes);
-                    }}
-                    queuedMessages={queuedMessages}
-                    onQueueMessage={handleQueueMessage}
-                    onSendQueuedNow={handleSendQueuedNow}
-                    onEditQueued={handleEditQueued}
-                    onRemoveQueued={handleRemoveQueued}
-                    isQueueFull={isQueueFull}
-                    isDispatchPending={Boolean(currentRun?.pendingDispatch)}
-                    activePlaceholder="Add follow-up…"
-                    isThinking={isThinking}
-                    isSendDisabled={isSendDisabled}
-                    onStopThinking={stopGeneration}
-                    placeholder={
-                      isTemporaryChat
-                        ? "Message Temporary Chat…"
-                        : "Ask anything, / for commands, @ for context..."
-                    }
-                    selectedModel={selectedModel}
-                    onChangeModel={handleModelChange}
-                    selectedEffort={selectedEffort}
-                    onChangeEffort={setSelectedEffort}
-                    swarmMode={swarmMode}
-                    onChangeSwarmMode={setSwarmMode}
-                    onOpenProjects={() => handleSelectView("projects")}
-                    onOpenPlugins={() => handleSelectView("plugins")}
-                    onOpenSkills={handleOpenSkillsTab}
-                    onOpenBenchmarks={() => handleSelectView("benchmarks")}
-                    onOpenProviders={handleOpenProvidersTab}
-                    onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
-                    onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
-                    onOpenSchedulePrompt={handleOpenSchedulePrompt}
-                    onNewChat={handleNewChat}
-                    onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
-                    onCompactContext={() => void compactActiveConversation()}
-                    canCompactContext={canCompactContext}
-                    isCompactingContext={isCompacting}
-                    compactDisabledReason={compactDisabledReason}
-                    contextUsage={contextUsage}
-                    sandboxPolicy={sandboxPolicy}
-                    onChangeSandboxPolicy={setSandboxPolicy}
+                      initialText={composerDraftPrompt}
+                      initialTextNonce={composerDraftNonce}
+                      quotes={composerQuotes}
+                      onRemoveQuote={(quoteId) =>
+                        setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
+                      }
+                      onUpdateQuoteNote={(quoteId, note) =>
+                        setComposerQuotes((prev) =>
+                          prev.map((item) => (item.id === quoteId ? { ...item, note } : item))
+                        )
+                      }
+                      isTemporaryChat={isTemporaryChat}
+                      onSendMessage={(msg, m, eff, files) => {
+                        const pendingQuotes = composerQuotes;
+                        setComposerDraftPrompt("");
+                        setComposerQuotes([]);
+                        void handleSendMessage(
+                          msg,
+                          m,
+                          eff,
+                          undefined,
+                          files,
+                          undefined,
+                          undefined,
+                          pendingQuotes
+                        );
+                      }}
+                      queuedMessages={queuedMessages}
+                      onQueueMessage={handleQueueMessage}
+                      onSendQueuedNow={handleSendQueuedNow}
+                      onEditQueued={handleEditQueued}
+                      onRemoveQueued={handleRemoveQueued}
+                      isQueueFull={isQueueFull}
+                      isDispatchPending={Boolean(currentRun?.pendingDispatch)}
+                      activePlaceholder="Add follow-up…"
+                      isThinking={isThinking}
+                      isSendDisabled={isSendDisabled}
+                      onStopThinking={stopGeneration}
+                      placeholder={
+                        isTemporaryChat
+                          ? "Message Temporary Chat…"
+                          : "Ask anything, / for commands, @ for context..."
+                      }
+                      selectedModel={selectedModel}
+                      onChangeModel={handleModelChange}
+                      selectedEffort={selectedEffort}
+                      onChangeEffort={setSelectedEffort}
+                      swarmMode={swarmMode}
+                      onChangeSwarmMode={setSwarmMode}
+                      onOpenProjects={() => handleSelectView("projects")}
+                      onOpenPlugins={() => handleSelectView("plugins")}
+                      onOpenSkills={handleOpenSkillsTab}
+                      onOpenBenchmarks={() => handleSelectView("benchmarks")}
+                      onOpenProviders={handleOpenProvidersTab}
+                      onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
+                      onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
+                      onOpenSchedulePrompt={handleOpenSchedulePrompt}
+                      onNewChat={handleNewChat}
+                      onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
+                      onCompactContext={() => void compactActiveConversation()}
+                      canCompactContext={canCompactContext}
+                      isCompactingContext={isCompacting}
+                      compactDisabledReason={compactDisabledReason}
+                      contextUsage={contextUsage}
+                      sandboxPolicy={sandboxPolicy}
+                      onChangeSandboxPolicy={setSandboxPolicy}
                       enabledSkills={enabledSkills}
                       projects={mentionProjects}
                       artifacts={mentionArtifacts}
@@ -2368,7 +2897,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   } as React.CSSProperties
                 }
               >
-                <div ref={chatPreviewMainRef} className="chat-preview-main relative flex min-h-0 min-w-0 flex-1 flex-col">
+                <div
+                  ref={chatPreviewMainRef}
+                  className="chat-preview-main relative flex min-h-0 min-w-0 flex-1 flex-col"
+                >
                   {/* Scrollable Conversation Thread */}
                   <DiagramPreviewContext.Provider value={diagramPreviewController}>
                     <ChatMessages
@@ -2467,7 +2999,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         let persistedUserMessageId: string | undefined = targetMessage.id;
                         if (persistedUserMessageId.startsWith("msg-u-")) {
                           const pendingSave = pendingUserMessageSaves.get(persistedUserMessageId);
-                          if (pendingSave && pendingSave.conversationId === activeConversation?.id) {
+                          if (
+                            pendingSave &&
+                            pendingSave.conversationId === activeConversation?.id
+                          ) {
                             persistedUserMessageId = (await pendingSave.persistedId) ?? undefined;
                           } else {
                             persistedUserMessageId = undefined;
@@ -2535,8 +3070,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           previousUserIndex >= 0 ? currentMessages[previousUserIndex] : undefined;
                         let persistedUserMessageId = previousUserMessage?.id;
                         if (persistedUserMessageId?.startsWith("msg-u-")) {
-                          const pendingSave =
-                            pendingUserMessageSaves.get(persistedUserMessageId);
+                          const pendingSave = pendingUserMessageSaves.get(persistedUserMessageId);
                           if (
                             pendingSave &&
                             pendingSave.conversationId === activeConversation?.id
@@ -2632,7 +3166,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           setConversations((prev) =>
                             prev.map((conversation) =>
                               conversation.id === activeConversation.id
-                                ? { ...conversation, messages: applyFeedback(conversation.messages) }
+                                ? {
+                                    ...conversation,
+                                    messages: applyFeedback(conversation.messages),
+                                  }
                                 : conversation
                             )
                           );
@@ -2700,7 +3237,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         let persistedUserMessageId: string | undefined = previousUserMessage.id;
                         if (persistedUserMessageId.startsWith("msg-u-")) {
                           const pendingSave = pendingUserMessageSaves.get(persistedUserMessageId);
-                          if (pendingSave && pendingSave.conversationId === activeConversation?.id) {
+                          if (
+                            pendingSave &&
+                            pendingSave.conversationId === activeConversation?.id
+                          ) {
                             persistedUserMessageId = (await pendingSave.persistedId) ?? undefined;
                           } else {
                             persistedUserMessageId = undefined;
@@ -2811,14 +3351,27 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </p>
                   )}
                   <div className="chat-preview-composer relative z-10 w-full min-w-0 shrink-0 animate-in fade-in duration-150 pt-3 pb-2 sm:pb-2.5 bg-gradient-to-t from-white from-70% via-white/95 to-transparent">
-                    {activeConversationId && <ContextCompactionControls temporary={isTemporaryChat} status={checkpointStatus} nearLimit={contextNearLimit} canCompact={!isThinking && contextMessages.length >= 10} compacting={isCompacting} onCompact={() => void compactActiveConversation()} onCancel={() => compactAbortControllerRef.current?.abort()} />}
+                    {activeConversationId && (
+                      <ContextCompactionControls
+                        temporary={isTemporaryChat}
+                        status={checkpointStatus}
+                        nearLimit={contextNearLimit}
+                        canCompact={!isThinking && contextMessages.length >= 10}
+                        compacting={isCompacting}
+                        onCompact={() => void compactActiveConversation()}
+                        onCancel={() => compactAbortControllerRef.current?.abort()}
+                      />
+                    )}
                     {showClientLimitNotice && (
                       <p className="mb-2 text-center text-xs text-neutral-500" role="status">
-                        Up to 3 chats can run at once. Wait for one to finish or stop an active chat.
+                        Up to 3 chats can run at once. Wait for one to finish or stop an active
+                        chat.
                       </p>
                     )}
                     {thinkingProgress?.mode === "swarm" &&
-                      !["completed", "failed", "cancelled"].includes(thinkingProgress.swarm.phase) &&
+                      !["completed", "failed", "cancelled"].includes(
+                        thinkingProgress.swarm.phase
+                      ) &&
                       thinkingProgress.swarm.agents.some((agent) => agent.status === "running") && (
                         <SubagentLifecycleDock
                           swarmId={thinkingProgress.swarm.swarmId}
@@ -2861,69 +3414,78 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     ) : (
                       <ChatInput
                         draftScopeId={composerDraftScopeId}
-                      initialText={composerDraftPrompt}
-                      initialTextNonce={composerDraftNonce}
-                      quotes={composerQuotes}
-                      onRemoveQuote={(quoteId) =>
-                        setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
-                      }
-                      onUpdateQuoteNote={(quoteId, note) =>
-                        setComposerQuotes((prev) =>
-                          prev.map((item) => (item.id === quoteId ? { ...item, note } : item))
-                        )
-                      }
-                      isTemporaryChat={isTemporaryChat}
-                      onSendMessage={(msg, m, eff, files) => {
-                        const pendingQuotes = composerQuotes;
-                        setComposerDraftPrompt("");
-                        setComposerQuotes([]);
-                        handleSendMessage(msg, m, eff, undefined, files, undefined, undefined, pendingQuotes);
-                      }}
-                      queuedMessages={queuedMessages}
-                      onQueueMessage={handleQueueMessage}
-                      onSendQueuedNow={handleSendQueuedNow}
-                      onEditQueued={handleEditQueued}
-                      onRemoveQueued={handleRemoveQueued}
-                      isQueueFull={isQueueFull}
-                      isDispatchPending={Boolean(currentRun?.pendingDispatch)}
-                      activePlaceholder="Add follow-up…"
-                      isThinking={isThinking}
-                      isSendDisabled={isSendDisabled}
-                      onStopThinking={stopGeneration}
-                      placeholder={
-                        isTemporaryChat
-                          ? "Message Temporary Chat…"
-                          : "Ask anything, / for commands, @ for context..."
-                      }
-                      selectedModel={selectedModel}
-                      onChangeModel={handleModelChange}
-                      selectedEffort={selectedEffort}
-                      onChangeEffort={setSelectedEffort}
-                      swarmMode={swarmMode}
-                      onChangeSwarmMode={setSwarmMode}
-                      onOpenProjects={() => handleSelectView("projects")}
-                      onOpenPlugins={() => handleSelectView("plugins")}
-                      onOpenSkills={handleOpenSkillsTab}
-                      onOpenBenchmarks={() => handleSelectView("benchmarks")}
-                      onOpenProviders={handleOpenProvidersTab}
-                      onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
-                      onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
-                      onOpenSchedulePrompt={handleOpenSchedulePrompt}
-                      onNewChat={handleNewChat}
-                      onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
-                      onExportChat={
-                        currentMessages.length > 0
-                          ? () => handleExportActiveChat("markdown")
-                          : undefined
-                      }
-                      onOpenFind={currentMessages.length > 0 ? openInThreadFind : undefined}
-                      onCompactContext={() => void compactActiveConversation()}
-                      canCompactContext={canCompactContext}
-                      isCompactingContext={isCompacting}
-                      compactDisabledReason={compactDisabledReason}
-                      contextUsage={contextUsage}
-                      sandboxPolicy={sandboxPolicy}
-                      onChangeSandboxPolicy={setSandboxPolicy}
+                        initialText={composerDraftPrompt}
+                        initialTextNonce={composerDraftNonce}
+                        quotes={composerQuotes}
+                        onRemoveQuote={(quoteId) =>
+                          setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
+                        }
+                        onUpdateQuoteNote={(quoteId, note) =>
+                          setComposerQuotes((prev) =>
+                            prev.map((item) => (item.id === quoteId ? { ...item, note } : item))
+                          )
+                        }
+                        isTemporaryChat={isTemporaryChat}
+                        onSendMessage={(msg, m, eff, files) => {
+                          const pendingQuotes = composerQuotes;
+                          setComposerDraftPrompt("");
+                          setComposerQuotes([]);
+                          handleSendMessage(
+                            msg,
+                            m,
+                            eff,
+                            undefined,
+                            files,
+                            undefined,
+                            undefined,
+                            pendingQuotes
+                          );
+                        }}
+                        queuedMessages={queuedMessages}
+                        onQueueMessage={handleQueueMessage}
+                        onSendQueuedNow={handleSendQueuedNow}
+                        onEditQueued={handleEditQueued}
+                        onRemoveQueued={handleRemoveQueued}
+                        isQueueFull={isQueueFull}
+                        isDispatchPending={Boolean(currentRun?.pendingDispatch)}
+                        activePlaceholder="Add follow-up…"
+                        isThinking={isThinking}
+                        isSendDisabled={isSendDisabled}
+                        onStopThinking={stopGeneration}
+                        placeholder={
+                          isTemporaryChat
+                            ? "Message Temporary Chat…"
+                            : "Ask anything, / for commands, @ for context..."
+                        }
+                        selectedModel={selectedModel}
+                        onChangeModel={handleModelChange}
+                        selectedEffort={selectedEffort}
+                        onChangeEffort={setSelectedEffort}
+                        swarmMode={swarmMode}
+                        onChangeSwarmMode={setSwarmMode}
+                        onOpenProjects={() => handleSelectView("projects")}
+                        onOpenPlugins={() => handleSelectView("plugins")}
+                        onOpenSkills={handleOpenSkillsTab}
+                        onOpenBenchmarks={() => handleSelectView("benchmarks")}
+                        onOpenProviders={handleOpenProvidersTab}
+                        onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
+                        onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
+                        onOpenSchedulePrompt={handleOpenSchedulePrompt}
+                        onNewChat={handleNewChat}
+                        onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
+                        onExportChat={
+                          currentMessages.length > 0
+                            ? () => handleExportActiveChat("markdown")
+                            : undefined
+                        }
+                        onOpenFind={currentMessages.length > 0 ? openInThreadFind : undefined}
+                        onCompactContext={() => void compactActiveConversation()}
+                        canCompactContext={canCompactContext}
+                        isCompactingContext={isCompacting}
+                        compactDisabledReason={compactDisabledReason}
+                        contextUsage={contextUsage}
+                        sandboxPolicy={sandboxPolicy}
+                        onChangeSandboxPolicy={setSandboxPolicy}
                         enabledSkills={enabledSkills}
                         projects={mentionProjects}
                         artifacts={mentionArtifacts}
@@ -2956,46 +3518,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     onSelectAgent={(agentId) =>
                       setInspectedSubagent((prev) => (prev ? { ...prev, agentId } : null))
                     }
-                    childFollowUps={(() => {
-                      const items: Array<{ id: string; role: "user" | "assistant"; content: string }> = [];
-                      for (let i = 0; i < currentMessages.length; i += 1) {
-                        const msg = currentMessages[i];
-                        if (
-                          msg?.role === "user" &&
-                          (msg.quotes?.some((q) => q.sourceLabel === inspectedAgent.name) ||
-                            msg.content.startsWith(`@[${inspectedAgent.name}]`))
-                        ) {
-                          items.push({ id: msg.id, role: "user", content: msg.content });
-                          const next = currentMessages[i + 1];
-                          if (next?.role === "assistant" && next.content.trim()) {
-                            items.push({ id: next.id, role: "assistant", content: next.content });
-                          }
-                        }
-                      }
-                      return items;
-                    })()}
-                    onMessageAgent={(agent, prompt) => {
-                      const agentQuote: ChatQuote = {
-                        id: `agent-quote-${agent.id}-${Date.now()}`,
-                        sourceLabel: agent.name,
-                        text: [agent.objective, agent.summary].filter(Boolean).join("\n"),
-                      };
-                      const targetedPrompt = `@[${agent.name}] ${prompt}`;
-                      if (isThinking) {
-                        handleQueueMessage(targetedPrompt, selectedModel, selectedEffort);
-                      } else {
-                        void handleSendMessage(
-                          targetedPrompt,
-                          selectedModel,
-                          selectedEffort,
-                          undefined,
-                          [],
-                          undefined,
-                          undefined,
-                          [agentQuote]
-                        );
-                      }
-                    }}
+                    childFollowUps={mergePersistedSubagentFollowUps(
+                      inspectedAgent,
+                      inspectedPersistedRun,
+                      currentMessages
+                    )}
+                    toolEvents={inspectedPersistedRun?.toolEvents}
+                    isSendingFollowUp={Boolean(
+                      !isTemporaryChat &&
+                      activeConversationId &&
+                      sendingSubagentKey === `${activeConversationId}:${inspectedAgent.id}`
+                    )}
+                    followUpError={subagentFollowUpError}
+                    onMessageAgent={handleMessageInspectedAgent}
                     onCancelAgent={handleCancelAgent}
                     onResizeStart={handleAgentPreviewResizeStart}
                     onResizeByKeyboard={handleAgentPreviewResizeByKeyboard}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { consumeChatStream } from "./chatApi";
+import { consumeChatStream, fetchConversationSubagents, sendSubagentFollowUp } from "./chatApi";
 
 function sseResponse(events: string[], headers?: HeadersInit): Response {
   const body = new ReadableStream<Uint8Array>({
@@ -243,7 +243,11 @@ test("AI SDK UI invalid visual data degrades to readable text and ignores tools 
         aiSdkChunk("start"),
         aiSdkChunk("reasoning-start", { id: "r1" }),
         aiSdkChunk("reasoning-delta", { id: "r1", delta: "private reasoning" }),
-        aiSdkChunk("tool-input-available", { toolCallId: "t1", toolName: "runAnything", input: {} }),
+        aiSdkChunk("tool-input-available", {
+          toolCallId: "t1",
+          toolName: "runAnything",
+          input: {},
+        }),
         aiSdkChunk("text-start", { id: "t1" }),
         aiSdkChunk("text-delta", { id: "t1", delta: "Surrounding answer." }),
         aiSdkChunk("text-end", { id: "t1" }),
@@ -297,7 +301,11 @@ test("AI SDK UI reset-step replaces streamed draft text and rejects invalid chun
   await assert.rejects(
     consumeChatStream(
       sseResponse(
-        [aiSdkChunk("text-delta", { id: "missing", delta: "bad" }), aiSdkChunk("finish"), "data: [DONE]"],
+        [
+          aiSdkChunk("text-delta", { id: "missing", delta: "bad" }),
+          aiSdkChunk("finish"),
+          "data: [DONE]",
+        ],
         { "x-vercel-ai-ui-message-stream": "v1" }
       ),
       () => undefined
@@ -309,7 +317,10 @@ test("AI SDK UI reset-step replaces streamed draft text and rejects invalid chun
 test("AI SDK UI streams require finish and [DONE] and surface readable failures", async () => {
   const headers = { "x-vercel-ai-ui-message-stream": "v1" };
   await assert.rejects(
-    consumeChatStream(sseResponse([aiSdkChunk("start"), aiSdkChunk("finish")], headers), () => undefined),
+    consumeChatStream(
+      sseResponse([aiSdkChunk("start"), aiSdkChunk("finish")], headers),
+      () => undefined
+    ),
     /before finish and \[DONE\]/
   );
   await assert.rejects(
@@ -319,4 +330,213 @@ test("AI SDK UI streams require finish and [DONE] and surface readable failures"
     ),
     /Provider unavailable/
   );
+});
+
+test("fetchConversationSubagents fetches and normalizes persisted runs with auth headers", async () => {
+  const calls: Array<{ url: string; method?: string; headers: Headers }> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    calls.push({
+      url: String(input),
+      method: init?.method,
+      headers: new Headers(init?.headers),
+    });
+    return new Response(
+      JSON.stringify({
+        runs: [
+          {
+            id: "agent-1",
+            conversationId: "conv/1",
+            parentRunId: "swarm-1",
+            parentAgentId: null,
+            role: "Security Auditor",
+            typeName: "critic",
+            objective: "Audit auth",
+            status: "completed",
+            toolEvents: [
+              {
+                id: "evt-1",
+                agentId: "agent-1",
+                toolName: "Read",
+                status: "completed",
+                summary: "Read routes.ts",
+                durationMs: 14,
+              },
+            ],
+            messages: [
+              { role: "user", content: "Check CSRF", createdAt: 100 },
+              { role: "assistant", content: "SameSite=Lax is set.", createdAt: 200 },
+            ],
+            summary: "Auth verified.",
+            startedAt: 50,
+            updatedAt: 200,
+            finishedAt: 200,
+          },
+        ],
+      }),
+      { status: 200 }
+    );
+  };
+
+  const runs = await fetchConversationSubagents(
+    "conv/1",
+    "user-42",
+    async () => "token-abc",
+    fetcher
+  );
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.url, "/api/chat/conversations/conv%2F1/subagents");
+  assert.equal(calls[0]!.method, "GET");
+  assert.equal(calls[0]!.headers.get("Authorization"), "Bearer token-abc");
+  assert.equal(calls[0]!.headers.get("X-Expected-User-Id"), "user-42");
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0]!.id, "agent-1");
+  assert.equal(runs[0]!.toolEvents.length, 1);
+  assert.equal(runs[0]!.messages.length, 2);
+});
+
+test("fetchConversationSubagents returns empty array on 401, 404, missing token, or network failure", async () => {
+  const token = async () => "token-abc";
+
+  const unauth = await fetchConversationSubagents(
+    "conv-1",
+    "user-1",
+    token,
+    async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 })
+  );
+  assert.deepEqual(unauth, []);
+
+  const missing = await fetchConversationSubagents(
+    "conv-1",
+    "user-1",
+    token,
+    async () => new Response(JSON.stringify({ error: "Not found" }), { status: 404 })
+  );
+  assert.deepEqual(missing, []);
+
+  const noToken = await fetchConversationSubagents(
+    "conv-1",
+    "user-1",
+    async () => null,
+    async () => {
+      throw new Error("should not fetch without token");
+    }
+  );
+  assert.deepEqual(noToken, []);
+
+  const networkFail = await fetchConversationSubagents("conv-1", "user-1", token, async () => {
+    throw new Error("ECONNRESET");
+  });
+  assert.deepEqual(networkFail, []);
+});
+
+test("sendSubagentFollowUp posts BYOK headers, model config, and parses steered/queued/replied outcomes", async () => {
+  let capturedUrl = "";
+  let capturedHeaders = new Headers();
+  let capturedBody: Record<string, unknown> = {};
+  const fetcher: typeof fetch = async (input, init) => {
+    capturedUrl = String(input);
+    capturedHeaders = new Headers(init?.headers);
+    capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        status: "replied",
+        reply: "Checked CORS headers too.",
+        run: {
+          id: "agent-1",
+          conversationId: "conv-1",
+          parentRunId: "swarm-1",
+          parentAgentId: null,
+          role: "Security Auditor",
+          typeName: "critic",
+          objective: "Audit auth",
+          status: "completed",
+          toolEvents: [],
+          messages: [
+            { role: "user", content: "Check CORS", createdAt: 10 },
+            { role: "assistant", content: "Checked CORS headers too.", createdAt: 20 },
+          ],
+          startedAt: 1,
+          updatedAt: 20,
+        },
+      }),
+      { status: 200 }
+    );
+  };
+
+  const res = await sendSubagentFollowUp(
+    {
+      conversationId: "conv-1",
+      subagentId: "agent/1",
+      message: "Check CORS",
+      model: "custom-model",
+      customModel: "gpt-4.1",
+      customProvider: "openai",
+      extraHeaders: {
+        "x-provider-key": "sk-test-key",
+        "x-provider-base-url": "https://api.example.com/v1",
+      },
+      expectedUserId: "user-9",
+    },
+    async () => "tok-9",
+    fetcher
+  );
+
+  assert.equal(capturedUrl, "/api/chat/conversations/conv-1/subagents/agent%2F1/message");
+  assert.equal(capturedHeaders.get("Authorization"), "Bearer tok-9");
+  assert.equal(capturedHeaders.get("X-Expected-User-Id"), "user-9");
+  assert.equal(capturedHeaders.get("x-provider-key"), "sk-test-key");
+  assert.equal(capturedHeaders.get("x-provider-base-url"), "https://api.example.com/v1");
+  assert.equal(capturedHeaders.get("Content-Type"), "application/json");
+  assert.deepEqual(capturedBody, {
+    message: "Check CORS",
+    model: "custom-model",
+    customModel: "gpt-4.1",
+    customProvider: "openai",
+  });
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.equal(res.status, "replied");
+    assert.equal(res.reply, "Checked CORS headers too.");
+    assert.equal(res.run?.messages.length, 2);
+  }
+});
+
+test("sendSubagentFollowUp distinguishes unavailable (404/501) from non-fallback errors", async () => {
+  const token = async () => "tok-1";
+
+  const notFound = await sendSubagentFollowUp(
+    { conversationId: "conv-1", subagentId: "legacy-node", message: "hi" },
+    token,
+    async () => new Response(JSON.stringify({ error: "Subagent run not found." }), { status: 404 })
+  );
+  assert.deepEqual(notFound, {
+    ok: false,
+    unavailable: true,
+    error: "Subagent run not found.",
+  });
+
+  const serverError = await sendSubagentFollowUp(
+    { conversationId: "conv-1", subagentId: "agent-1", message: "hi" },
+    token,
+    async () => new Response(JSON.stringify({ error: "Provider rate limited." }), { status: 429 })
+  );
+  assert.deepEqual(serverError, {
+    ok: false,
+    unavailable: false,
+    error: "Provider rate limited.",
+  });
+
+  const networkError = await sendSubagentFollowUp(
+    { conversationId: "conv-1", subagentId: "agent-1", message: "hi" },
+    token,
+    async () => {
+      throw new Error("Network down");
+    }
+  );
+  assert.deepEqual(networkError, {
+    ok: false,
+    unavailable: false,
+    error: "Network down",
+  });
 });

@@ -1,8 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, Check, Circle, X } from "lucide-react";
-import type { ChatSubagentNode, ChatSwarmState } from "@charan-interiors/contracts";
+import { ArrowLeft, ArrowUp, Check, Circle, LoaderCircle, X } from "lucide-react";
+import type {
+  ChatAgentToolEvent,
+  ChatSubagentNode,
+  ChatSwarmState,
+} from "@charan-interiors/contracts";
 import { SubagentProgressIndicator } from "./SubagentProgressIndicator";
 import { formatSubagentDuration } from "./subagentDuration";
+
+const MAX_VISIBLE_TOOL_EVENTS = 12;
 
 interface AgentInspectorDrawerProps {
   swarm: ChatSwarmState;
@@ -11,12 +17,67 @@ interface AgentInspectorDrawerProps {
   onSelectAgent?: (agentId: string) => void;
   onMessageAgent?: (agent: ChatSubagentNode, prompt: string) => void;
   childFollowUps?: ReadonlyArray<{ id: string; role: "user" | "assistant"; content: string }>;
+  toolEvents?: readonly ChatAgentToolEvent[];
+  isSendingFollowUp?: boolean;
+  followUpError?: string | null;
   onCancelAgent?: (swarmId: string, agentId: string) => Promise<boolean>;
   onResizeStart?: (event: React.PointerEvent<HTMLDivElement>) => void;
   onResizeByKeyboard?: (delta: number) => void;
   previewWidth?: number;
   previewMinWidth?: number;
   previewMaxWidth?: number;
+}
+
+function formatToolDuration(durationMs?: number): string | null {
+  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) {
+    return null;
+  }
+  return durationMs < 1_000 ? `${Math.round(durationMs)}ms` : `${(durationMs / 1_000).toFixed(1)}s`;
+}
+
+function toolEventStatusBadgeClass(status: ChatAgentToolEvent["status"]): string {
+  if (status === "failed") {
+    return "border-red-200/80 bg-red-50 text-red-700";
+  }
+  if (status === "running") {
+    return "border-amber-200/80 bg-amber-50 text-amber-700";
+  }
+  return "border-emerald-200/80 bg-emerald-50 text-emerald-700";
+}
+
+function mergeAgentToolEvents(
+  swarmToolEvents: readonly ChatAgentToolEvent[],
+  agentId: string,
+  extraToolEvents?: readonly ChatAgentToolEvent[]
+): ChatAgentToolEvent[] {
+  const combined = [
+    ...swarmToolEvents.filter((event) => event.agentId === agentId),
+    ...(extraToolEvents ?? []),
+  ];
+  const byId = new Map<string, ChatAgentToolEvent>();
+  for (const event of combined) {
+    const existing = byId.get(event.id);
+    if (!existing) {
+      byId.set(event.id, event);
+      continue;
+    }
+    const existingTerminal = existing.status !== "running";
+    const incomingTerminal = event.status !== "running";
+    if (existingTerminal && !incomingTerminal) {
+      continue;
+    }
+    if (!existingTerminal && incomingTerminal) {
+      byId.set(event.id, event);
+      continue;
+    }
+    if (typeof event.durationMs === "number" && typeof existing.durationMs !== "number") {
+      byId.set(event.id, event);
+    }
+  }
+  const deduped = Array.from(byId.values());
+  return deduped.length > MAX_VISIBLE_TOOL_EVENTS
+    ? deduped.slice(-MAX_VISIBLE_TOOL_EVENTS)
+    : deduped;
 }
 
 function statusLabel(agent: ChatSubagentNode) {
@@ -33,7 +94,10 @@ function statusLabel(agent: ChatSubagentNode) {
 }
 
 function isFailed(agent: ChatSubagentNode) {
-  return ["failed", "timed_out", "aborted", "cancelled"].includes(agent.status) || agent.reviewStatus === "failed";
+  return (
+    ["failed", "timed_out", "aborted", "cancelled"].includes(agent.status) ||
+    agent.reviewStatus === "failed"
+  );
 }
 
 export function AgentInspectorDrawer({
@@ -43,6 +107,9 @@ export function AgentInspectorDrawer({
   onSelectAgent,
   onMessageAgent,
   childFollowUps = [],
+  toolEvents,
+  isSendingFollowUp = false,
+  followUpError = null,
   onCancelAgent,
   onResizeStart,
   onResizeByKeyboard,
@@ -59,24 +126,24 @@ export function AgentInspectorDrawer({
   const [now, setNow] = useState(() => Date.now());
   const result = agent.specialistResult;
   const hasStructuredResult = result && result.parseStatus !== "prose_fallback";
-  const activeToolEvent = swarm.toolEvents.find(
-    (event) => event.agentId === agent.id && event.status === "running"
-  );
+  const displayedToolEvents = mergeAgentToolEvents(swarm.toolEvents, agent.id, toolEvents);
+  const activeToolEvent = displayedToolEvents.find((event) => event.status === "running");
   const agentArchetypeCount = agent.archetype
     ? swarm.agents.filter((candidate) => candidate.archetype === agent.archetype).length
     : 0;
-  const takeaways = swarm.digest?.agentTakeaways
-    .filter(
-      (item) =>
-        item.title === agent.name ||
-        (Boolean(agent.archetype) &&
-          agentArchetypeCount === 1 &&
-          item.archetype === agent.archetype &&
-          !swarm.agents.some(
-            (candidate) => candidate.id !== agent.id && candidate.name === item.title
-          ))
-    )
-    .slice(0, 3) ?? [];
+  const takeaways =
+    swarm.digest?.agentTakeaways
+      .filter(
+        (item) =>
+          item.title === agent.name ||
+          (Boolean(agent.archetype) &&
+            agentArchetypeCount === 1 &&
+            item.archetype === agent.archetype &&
+            !swarm.agents.some(
+              (candidate) => candidate.id !== agent.id && candidate.name === item.title
+            ))
+      )
+      .slice(0, 3) ?? [];
   const coordinationNotes = swarm.messages
     .filter((message) => {
       if (message.from === agent.id && message.to === "coordinator" && message.round === 1) {
@@ -118,7 +185,8 @@ export function AgentInspectorDrawer({
   const resolveAgentDisplayName = (agentRef: string) =>
     agentRef === "coordinator"
       ? "Coordinator"
-      : swarm.agents.find((item) => item.id === agentRef || item.name === agentRef)?.name ?? agentRef;
+      : (swarm.agents.find((item) => item.id === agentRef || item.name === agentRef)?.name ??
+        agentRef);
   const elapsedMs =
     agent.status === "running"
       ? typeof agent.startedAt === "number"
@@ -143,7 +211,8 @@ export function AgentInspectorDrawer({
 
     const drawer = drawerRef.current;
     if (!drawer) return;
-    triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    triggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeRef.current?.focus();
 
     // The pane is a fixed full-screen surface on narrow layouts. Inert every
@@ -188,10 +257,16 @@ export function AgentInspectorDrawer({
       }
       const first = focusable[0]!;
       const last = focusable[focusable.length - 1]!;
-      if (event.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement))) {
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || !drawer.contains(document.activeElement))
+      ) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !drawer.contains(document.activeElement))) {
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === last || !drawer.contains(document.activeElement))
+      ) {
         event.preventDefault();
         first.focus();
       }
@@ -225,280 +300,373 @@ export function AgentInspectorDrawer({
   };
 
   return (
-      <aside
-        ref={drawerRef}
-        role={isMobileModal ? "dialog" : "region"}
-        aria-modal={isMobileModal ? true : undefined}
-        tabIndex={-1}
-        aria-labelledby="agent-inspector-title"
-        data-testid="agent-inspector-drawer"
-        className="agent-preview-pane fixed inset-0 z-[70] flex min-h-0 flex-col border-l border-neutral-200 bg-white text-neutral-800 dark:border-neutral-200 dark:bg-white dark:text-neutral-800"
-      >
-        {onResizeStart && (
-          <div
-            role="separator"
-            aria-label="Resize subagent preview"
-            aria-orientation="vertical"
-            aria-valuemin={previewMinWidth}
-            aria-valuemax={previewMaxWidth}
-            aria-valuenow={previewWidth ?? 560}
-            tabIndex={0}
-            onPointerDown={onResizeStart}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowLeft") {
-                event.preventDefault();
-                onResizeByKeyboard?.(24);
-              } else if (event.key === "ArrowRight") {
-                event.preventDefault();
-                onResizeByKeyboard?.(-24);
-              }
-            }}
-            className="agent-preview-resizer absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400"
-          />
-        )}
-        <header className="shrink-0 border-b border-neutral-100 dark:border-neutral-100">
-          <div
-            data-component="subagent-bar"
-            className="flex h-8 min-w-0 items-center gap-2 bg-white px-3 text-xs font-[440] leading-4 tracking-[-0.04px] text-neutral-500 dark:bg-white dark:text-neutral-500"
+    <aside
+      ref={drawerRef}
+      role={isMobileModal ? "dialog" : "region"}
+      aria-modal={isMobileModal ? true : undefined}
+      tabIndex={-1}
+      aria-labelledby="agent-inspector-title"
+      data-testid="agent-inspector-drawer"
+      className="agent-preview-pane fixed inset-0 z-[70] flex min-h-0 flex-col border-l border-neutral-200 bg-white text-neutral-800 dark:border-neutral-200 dark:bg-white dark:text-neutral-800"
+    >
+      {onResizeStart && (
+        <div
+          role="separator"
+          aria-label="Resize subagent preview"
+          aria-orientation="vertical"
+          aria-valuemin={previewMinWidth}
+          aria-valuemax={previewMaxWidth}
+          aria-valuenow={previewWidth ?? 560}
+          tabIndex={0}
+          onPointerDown={onResizeStart}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              onResizeByKeyboard?.(24);
+            } else if (event.key === "ArrowRight") {
+              event.preventDefault();
+              onResizeByKeyboard?.(-24);
+            }
+          }}
+          className="agent-preview-resizer absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400"
+        />
+      )}
+      <header className="shrink-0 border-b border-neutral-100 dark:border-neutral-100">
+        <div
+          data-component="subagent-bar"
+          className="flex h-8 min-w-0 items-center gap-2 bg-white px-3 text-xs font-[440] leading-4 tracking-[-0.04px] text-neutral-500 dark:bg-white dark:text-neutral-500"
+        >
+          <span
+            className="flex h-4 w-4 shrink-0 items-center justify-center text-neutral-500"
+            aria-hidden="true"
           >
-            <span className="flex h-4 w-4 shrink-0 items-center justify-center text-neutral-500" aria-hidden="true">
-              {agent.status === "running" ? (
-                <SubagentProgressIndicator />
-              ) : isFailed(agent) ? (
-                <X size={14} />
-              ) : agent.status === "completed" || agent.status === "idle" || agent.status === "released" || agent.status === "closed" ? (
-                <Check size={14} />
-              ) : (
-                <Circle size={12} />
-              )}
-            </span>
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap tabular-nums">
-              <span className="shrink-0">{statusLabel(agent)}</span>
-              {elapsedLabel && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span
-                    role="timer"
-                    aria-label={`${statusLabel(agent)} time ${elapsedLabel}`}
-                    data-testid="agent-thinking-timer"
-                    className="shrink-0"
-                  >
-                    {elapsedLabel}
-                  </span>
-                </>
-              )}
-              {agent.archetype && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="shrink-0 capitalize">{agent.archetype}</span>
-                </>
-              )}
-            </div>
-            <button
-              ref={closeRef}
-              type="button"
-              aria-label="Back to chat"
-              onClick={onClose}
-              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-700 dark:hover:bg-neutral-100"
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back to chat</span>
-            </button>
+            {agent.status === "running" ? (
+              <SubagentProgressIndicator />
+            ) : isFailed(agent) ? (
+              <X size={14} />
+            ) : agent.status === "completed" ||
+              agent.status === "idle" ||
+              agent.status === "released" ||
+              agent.status === "closed" ? (
+              <Check size={14} />
+            ) : (
+              <Circle size={12} />
+            )}
+          </span>
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap tabular-nums">
+            <span className="shrink-0">{statusLabel(agent)}</span>
+            {elapsedLabel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span
+                  role="timer"
+                  aria-label={`${statusLabel(agent)} time ${elapsedLabel}`}
+                  data-testid="agent-thinking-timer"
+                  className="shrink-0"
+                >
+                  {elapsedLabel}
+                </span>
+              </>
+            )}
+            {agent.archetype && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="shrink-0 capitalize">{agent.archetype}</span>
+              </>
+            )}
           </div>
-          <div className="flex min-w-0 items-start justify-between gap-4 px-5 py-3 sm:px-7">
-            <div className="min-w-0">
-              <h2 id="agent-inspector-title" className="truncate font-serif text-xl text-neutral-950 dark:text-neutral-950">
-                {agent.name}
-              </h2>
-              <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-700">{agent.role}</p>
-            </div>
-          </div>
-          {swarm.agents.length > 1 && onSelectAgent && (
-            <nav
-              aria-label="Child agent sessions"
-              className="flex items-center gap-1.5 overflow-x-auto px-5 pb-2.5 sm:px-7"
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label="Back to chat"
+            onClick={onClose}
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-700 dark:hover:bg-neutral-100"
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Back to chat</span>
+          </button>
+        </div>
+        <div className="flex min-w-0 items-start justify-between gap-4 px-5 py-3 sm:px-7">
+          <div className="min-w-0">
+            <h2
+              id="agent-inspector-title"
+              className="truncate font-serif text-xl text-neutral-950 dark:text-neutral-950"
             >
-              {swarm.agents.map((sibling) => {
-                const isCurrent = sibling.id === agent.id;
-                return (
-                  <button
-                    key={sibling.id}
-                    type="button"
-                    onClick={() => onSelectAgent(sibling.id)}
-                    aria-current={isCurrent ? "page" : undefined}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                      isCurrent
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-                    }`}
-                  >
-                    <span className="truncate max-w-[140px]">{sibling.name}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          )}
-        </header>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm text-neutral-700 dark:text-neutral-800 sm:px-8">
-          <div className="mx-auto max-w-3xl space-y-4">
-            <div className="flex justify-end">
-              <div className="max-w-[88%] rounded-2xl bg-neutral-100 px-4 py-2.5 text-neutral-800 dark:bg-neutral-100 dark:text-neutral-800">
-                {agent.objective}
-              </div>
-            </div>
-
-            {agent.handoffFrom?.length ? (
-              <section aria-label="Handoff lineage">
-                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Handoff lineage</h3>
-                <ul className="mt-1 list-disc pl-5">
-                  {agent.handoffFrom.slice(0, 4).map((agentId) => (
-                    <li key={agentId}>{resolveAgentDisplayName(agentId)}</li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            <section className="space-y-2.5" aria-label="Agent response" aria-live="polite">
-              {agent.status === "running" && (
-                <div className="mb-2 text-[13px] text-neutral-600 dark:text-neutral-600" role="status">
-                  {activeToolEvent?.summary ?? "Thinking through the assignment…"}
-                </div>
-              )}
-              {hasStructuredResult && result ? (
-                <div className="space-y-3">
-                  <p className="whitespace-pre-wrap leading-7">{result.conclusion || result.headline}</p>
-                  {result.keyPoints.length > 0 && (
-                    <ul className="list-disc space-y-1.5 pl-5 leading-6">
-                      {result.keyPoints.map((point, index) => (
-                        <li key={`${index}-${point.claim}`}>
-                          {point.claim}{" "}
-                          <span className="text-xs text-neutral-500 dark:text-neutral-600">
-                            {point.basis} · {point.confidence}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {result.assumptions.length > 0 && (
-                    <div><h3 className="font-medium text-neutral-950 dark:text-neutral-950">Assumptions</h3><ul className="mt-1 list-disc pl-5">{result.assumptions.map((value) => <li key={value}>{value}</li>)}</ul></div>
-                  )}
-                  {result.gaps.length > 0 && (
-                    <div><h3 className="font-medium text-neutral-950 dark:text-neutral-950">Open questions</h3><ul className="mt-1 list-disc pl-5">{result.gaps.map((value) => <li key={value}>{value}</li>)}</ul></div>
-                  )}
-                </div>
-              ) : result?.parseStatus === "prose_fallback" ? (
-                <p className="text-sm text-neutral-500">The agent&apos;s answer could not be formatted.</p>
-              ) : agent.summary ? (
-                <p className="whitespace-pre-wrap leading-7">{agent.summary}</p>
-              ) : agent.status === "running" ? (
-                  null
-              ) : (
-                <p className="text-sm text-neutral-500">No answer was returned.</p>
-              )}
-            </section>
-            {agent.recoveryStatus && (
-              <p className="text-xs text-neutral-500">
-                {agent.recoveryStatus === "primary_model" ? "Recovered on primary model" : "Recovered after retry"}
-              </p>
-            )}
-            {takeaways.map((item, index) => (
-              <section key={`${item.title}-${index}`}>
-                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Takeaway</h3>
-                <p className="mt-1">{item.takeaway}</p>
-              </section>
-            ))}
-            {agent.scratchFiles?.length ? (
-              <section aria-label="Scratch artifacts" className="space-y-1.5">
-                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Scratch artifacts</h3>
-                <ul className="flex flex-wrap gap-1.5" role="list">
-                  {agent.scratchFiles.slice(0, 8).map((file) => (
-                    <li
-                      key={file}
-                      className="inline-flex items-center rounded-md bg-[#fafafa] px-2 py-1 font-mono text-[12px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
-                    >
-                      {file}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            {coordinationNotes.length > 0 && (
-              <section aria-label="Peer and coordination notes" className="space-y-1.5">
-                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
-                  Peer &amp; coordination notes
-                </h3>
-                <ul className="space-y-1.5">
-                  {coordinationNotes.map((note) => (
-                    <li
-                      key={note.id}
-                      className="rounded-lg bg-[#fafafa] px-3 py-1.5 text-[13px] leading-5 text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
-                    >
-                      <span className="font-medium">
-                        {resolveAgentDisplayName(note.from)} → {resolveAgentDisplayName(note.to)}
-                      </span>
-                      {note.kind ? (
-                        <span className="ml-1.5 text-[11px] uppercase tracking-[0.06em] text-[#808080]">
-                          {note.kind}
-                        </span>
-                      ) : null}
-                      <p className="mt-0.5 text-[#5c5c5c]">{note.content}</p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {agreedDecisions.length > 0 && (
-              <section aria-label="Agreed constraints" className="space-y-1.5">
-                <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Agreed constraints</h3>
-                <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#5c5c5c]">
-                  {agreedDecisions.map((item) => (
-                    <li key={`${item.topic}-${item.decision}`}>
-                      <span className="font-medium text-[#161616]">{item.topic}:</span>{" "}
-                      {item.decision}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {childFollowUps.length > 0 && (
-              <section aria-label="Child session follow-ups" className="space-y-2.5 pt-2 border-t border-neutral-100">
-                {childFollowUps.map((item) => (
-                  <div
-                    key={item.id}
-                    className={item.role === "user" ? "flex justify-end" : "text-[13px] leading-relaxed text-neutral-800"}
-                  >
-                    {item.role === "user" ? (
-                      <div className="max-w-[88%] rounded-2xl bg-neutral-100 px-3.5 py-2 text-[13px] text-neutral-900">
-                        {item.content}
-                      </div>
-                    ) : (
-                      <p className="whitespace-pre-wrap">{item.content}</p>
-                    )}
-                  </div>
-                ))}
-              </section>
-            )}
+              {agent.name}
+            </h2>
+            <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-700">{agent.role}</p>
           </div>
         </div>
-
-        {(canCancel || onMessageAgent) ? (
-          <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
-            <div className="mx-auto max-w-3xl space-y-2">
-              {canCancel && onCancelAgent && (
+        {swarm.agents.length > 1 && onSelectAgent && (
+          <nav
+            aria-label="Child agent sessions"
+            className="flex items-center gap-1.5 overflow-x-auto px-5 pb-2.5 sm:px-7"
+          >
+            {swarm.agents.map((sibling) => {
+              const isCurrent = sibling.id === agent.id;
+              return (
                 <button
+                  key={sibling.id}
                   type="button"
-                  disabled={isCancelling}
-                  onClick={() => void cancelAgent()}
-                  className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+                  onClick={() => onSelectAgent(sibling.id)}
+                  aria-current={isCurrent ? "page" : undefined}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                    isCurrent
+                      ? "border-neutral-900 bg-neutral-900 text-white"
+                      : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                  }`}
                 >
-                  {isCancelling ? "Stopping…" : "Stop agent"}
+                  <span className="truncate max-w-[140px]">{sibling.name}</span>
                 </button>
-              )}
-              {onMessageAgent ? (
+              );
+            })}
+          </nav>
+        )}
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm text-neutral-700 dark:text-neutral-800 sm:px-8">
+        <div className="mx-auto max-w-3xl space-y-4">
+          <div className="flex justify-end">
+            <div className="max-w-[88%] rounded-2xl bg-neutral-100 px-4 py-2.5 text-neutral-800 dark:bg-neutral-100 dark:text-neutral-800">
+              {agent.objective}
+            </div>
+          </div>
+
+          {agent.handoffFrom?.length ? (
+            <section aria-label="Handoff lineage">
+              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
+                Handoff lineage
+              </h3>
+              <ul className="mt-1 list-disc pl-5">
+                {agent.handoffFrom.slice(0, 4).map((agentId) => (
+                  <li key={agentId}>{resolveAgentDisplayName(agentId)}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <section className="space-y-2.5" aria-label="Agent response" aria-live="polite">
+            {agent.status === "running" && (
+              <div
+                className="mb-2 text-[13px] text-neutral-600 dark:text-neutral-600"
+                role="status"
+              >
+                {activeToolEvent?.summary ?? "Thinking through the assignment…"}
+              </div>
+            )}
+            {hasStructuredResult && result ? (
+              <div className="space-y-3">
+                <p className="whitespace-pre-wrap leading-7">
+                  {result.conclusion || result.headline}
+                </p>
+                {result.keyPoints.length > 0 && (
+                  <ul className="list-disc space-y-1.5 pl-5 leading-6">
+                    {result.keyPoints.map((point, index) => (
+                      <li key={`${index}-${point.claim}`}>
+                        {point.claim}{" "}
+                        <span className="text-xs text-neutral-500 dark:text-neutral-600">
+                          {point.basis} · {point.confidence}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {result.assumptions.length > 0 && (
+                  <div>
+                    <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
+                      Assumptions
+                    </h3>
+                    <ul className="mt-1 list-disc pl-5">
+                      {result.assumptions.map((value) => (
+                        <li key={value}>{value}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {result.gaps.length > 0 && (
+                  <div>
+                    <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
+                      Open questions
+                    </h3>
+                    <ul className="mt-1 list-disc pl-5">
+                      {result.gaps.map((value) => (
+                        <li key={value}>{value}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : result?.parseStatus === "prose_fallback" ? (
+              <p className="text-sm text-neutral-500">
+                The agent&apos;s answer could not be formatted.
+              </p>
+            ) : agent.summary ? (
+              <p className="whitespace-pre-wrap leading-7">{agent.summary}</p>
+            ) : agent.status === "running" ? null : (
+              <p className="text-sm text-neutral-500">No answer was returned.</p>
+            )}
+          </section>
+          {agent.recoveryStatus && (
+            <p className="text-xs text-neutral-500">
+              {agent.recoveryStatus === "primary_model"
+                ? "Recovered on primary model"
+                : "Recovered after retry"}
+            </p>
+          )}
+          {takeaways.map((item, index) => (
+            <section key={`${item.title}-${index}`}>
+              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Takeaway</h3>
+              <p className="mt-1">{item.takeaway}</p>
+            </section>
+          ))}
+          {agent.scratchFiles?.length ? (
+            <section aria-label="Scratch artifacts" className="space-y-1.5">
+              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
+                Scratch artifacts
+              </h3>
+              <ul className="flex flex-wrap gap-1.5" role="list">
+                {agent.scratchFiles.slice(0, 8).map((file) => (
+                  <li
+                    key={file}
+                    className="inline-flex items-center rounded-md bg-[#fafafa] px-2 py-1 font-mono text-[12px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                  >
+                    {file}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {displayedToolEvents.length > 0 && (
+            <section aria-label="Tool activity" className="space-y-1.5">
+              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">Tool activity</h3>
+              <ul className="space-y-1.5">
+                {displayedToolEvents.map((event) => {
+                  const durationLabel = formatToolDuration(event.durationMs);
+                  return (
+                    <li
+                      key={event.id}
+                      className="flex items-start justify-between gap-3 rounded-lg bg-[#fafafa] px-3 py-2 text-[13px] leading-5 text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-[12px] font-medium text-neutral-900">
+                            {event.toolName}
+                          </span>
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${toolEventStatusBadgeClass(event.status)}`}
+                          >
+                            {event.status}
+                          </span>
+                        </div>
+                        {event.summary ? (
+                          <p className="mt-0.5 break-words text-[12px] leading-4 text-[#5c5c5c]">
+                            {event.summary}
+                          </p>
+                        ) : null}
+                      </div>
+                      {durationLabel ? (
+                        <span className="shrink-0 text-[11px] leading-5 tabular-nums text-[#808080]">
+                          {durationLabel}
+                        </span>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+          {coordinationNotes.length > 0 && (
+            <section aria-label="Peer and coordination notes" className="space-y-1.5">
+              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
+                Peer &amp; coordination notes
+              </h3>
+              <ul className="space-y-1.5">
+                {coordinationNotes.map((note) => (
+                  <li
+                    key={note.id}
+                    className="rounded-lg bg-[#fafafa] px-3 py-1.5 text-[13px] leading-5 text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                  >
+                    <span className="font-medium">
+                      {resolveAgentDisplayName(note.from)} → {resolveAgentDisplayName(note.to)}
+                    </span>
+                    {note.kind ? (
+                      <span className="ml-1.5 text-[11px] uppercase tracking-[0.06em] text-[#808080]">
+                        {note.kind}
+                      </span>
+                    ) : null}
+                    <p className="mt-0.5 text-[#5c5c5c]">{note.content}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {agreedDecisions.length > 0 && (
+            <section aria-label="Agreed constraints" className="space-y-1.5">
+              <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
+                Agreed constraints
+              </h3>
+              <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#5c5c5c]">
+                {agreedDecisions.map((item) => (
+                  <li key={`${item.topic}-${item.decision}`}>
+                    <span className="font-medium text-[#161616]">{item.topic}:</span>{" "}
+                    {item.decision}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {childFollowUps.length > 0 && (
+            <section
+              aria-label="Child session follow-ups"
+              className="space-y-2.5 pt-2 border-t border-neutral-100"
+            >
+              {childFollowUps.map((item) => (
+                <div
+                  key={item.id}
+                  className={
+                    item.role === "user"
+                      ? "flex justify-end"
+                      : "text-[13px] leading-relaxed text-neutral-800"
+                  }
+                >
+                  {item.role === "user" ? (
+                    <div className="max-w-[88%] rounded-2xl bg-neutral-100 px-3.5 py-2 text-[13px] text-neutral-900">
+                      {item.content}
+                    </div>
+                  ) : (
+                    <p className="whitespace-pre-wrap">{item.content}</p>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+      </div>
+
+      {canCancel || onMessageAgent ? (
+        <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
+          <div className="mx-auto max-w-3xl space-y-2">
+            {canCancel && onCancelAgent && (
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={() => void cancelAgent()}
+                className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+              >
+                {isCancelling ? "Stopping…" : "Stop agent"}
+              </button>
+            )}
+            {onMessageAgent ? (
+              <>
+                {followUpError ? (
+                  <p role="alert" className="text-xs text-red-700">
+                    {followUpError}
+                  </p>
+                ) : null}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (isSendingFollowUp) return;
                     const trimmed = childPrompt.trim();
                     if (!trimmed) return;
                     onMessageAgent(agent, trimmed);
@@ -511,39 +679,58 @@ export function AgentInspectorDrawer({
                     value={childPrompt}
                     onChange={(e) => setChildPrompt(e.target.value)}
                     placeholder={
-                      canCancel
-                        ? `Steer ${agent.name} or queue follow-up…`
-                        : `Follow up with ${agent.name}…`
+                      isSendingFollowUp
+                        ? `Sending to ${agent.name}…`
+                        : canCancel
+                          ? `Steer ${agent.name} or queue follow-up…`
+                          : `Follow up with ${agent.name}…`
                     }
                     aria-label={`Message ${agent.name}`}
                     className="min-w-0 flex-1 bg-transparent text-[13px] text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
                   />
+                  {isSendingFollowUp ? (
+                    <span role="status" className="shrink-0 text-[11px] text-neutral-500">
+                      Sending…
+                    </span>
+                  ) : null}
                   <button
                     type="submit"
-                    disabled={!childPrompt.trim()}
+                    disabled={isSendingFollowUp || !childPrompt.trim()}
                     aria-label={`Send message to ${agent.name}`}
+                    aria-busy={isSendingFollowUp || undefined}
                     className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-neutral-900 text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 border-0"
                   >
-                    <ArrowUp size={14} strokeWidth={2.25} />
+                    {isSendingFollowUp ? (
+                      <LoaderCircle
+                        size={14}
+                        className="animate-spin motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <ArrowUp size={14} strokeWidth={2.25} />
+                    )}
                   </button>
                 </form>
-              ) : (
-                <textarea
-                  aria-label="Subagent composer is locked"
-                  disabled
-                  value="This agent is working independently…"
-                  readOnly
-                  rows={1}
-                  className="block w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600 disabled:cursor-not-allowed disabled:opacity-100 dark:border-neutral-200 dark:bg-neutral-50 dark:text-neutral-600"
-                />
-              )}
-            </div>
-          </footer>
-        ) : (
-          <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
-            <p className="mx-auto max-w-3xl text-xs text-neutral-500">This agent&apos;s preview is read-only.</p>
-          </footer>
-        )}
-      </aside>
+              </>
+            ) : (
+              <textarea
+                aria-label="Subagent composer is locked"
+                disabled
+                value="This agent is working independently…"
+                readOnly
+                rows={1}
+                className="block w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600 disabled:cursor-not-allowed disabled:opacity-100 dark:border-neutral-200 dark:bg-neutral-50 dark:text-neutral-600"
+              />
+            )}
+          </div>
+        </footer>
+      ) : (
+        <footer className="shrink-0 border-t border-neutral-200 bg-white px-5 py-3 dark:border-neutral-200 dark:bg-white sm:px-7">
+          <p className="mx-auto max-w-3xl text-xs text-neutral-500">
+            This agent&apos;s preview is read-only.
+          </p>
+        </footer>
+      )}
+    </aside>
   );
 }
