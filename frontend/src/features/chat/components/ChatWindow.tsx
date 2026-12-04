@@ -1948,6 +1948,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         providerConfig.customModelFields.customProvider ??
         (selectedModel === "custom-model" && customModelProvider ? customModelProvider : undefined);
 
+      const existingPersisted = persistedSubagentsByConversation[conversationId]?.[agent.id];
+      const fallbackSummary =
+        agent.specialistResult?.conclusion || agent.specialistResult?.headline || agent.summary;
+
       void sendSubagentFollowUp({
         conversationId,
         subagentId: agent.id,
@@ -1957,6 +1961,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         ...(customProvider ? { customProvider } : {}),
         extraHeaders: providerConfig.headers,
         expectedUserId: userId,
+        agentContext: {
+          name: agent.name,
+          role: agent.role,
+          ...(agent.objective ? { objective: agent.objective } : {}),
+          ...(fallbackSummary ? { summary: fallbackSummary } : {}),
+          ...(existingPersisted?.messages.length ? { messages: existingPersisted.messages } : {}),
+        },
       })
         .then((res) => {
           if (!isMountedRef.current || currentUserIdRef.current !== userId) return;
@@ -2004,6 +2015,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       dispatchLegacyAgentFollowUp,
       inspectedSwarm?.swarmId,
       isTemporaryChat,
+      persistedSubagentsByConversation,
       selectedModel,
       sendingSubagentKey,
       user?.uid,

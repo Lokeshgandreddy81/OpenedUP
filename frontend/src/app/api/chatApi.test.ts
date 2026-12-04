@@ -540,3 +540,35 @@ test("sendSubagentFollowUp distinguishes unavailable (404/501) from non-fallback
     error: "Network down",
   });
 });
+
+test("sendSubagentFollowUp forwards agentContext when provided for legacy or unpersisted agents", async () => {
+  let body: Record<string, unknown> | null = null;
+  const res = await sendSubagentFollowUp(
+    {
+      conversationId: "conv-legacy",
+      subagentId: "researcher-1",
+      message: "Check queue churn",
+      agentContext: {
+        name: "Researcher",
+        role: "Explorer",
+        objective: "Compare queues",
+        summary: "Event-driven reduces polling.",
+      },
+    },
+    async () => "tok-1",
+    async (_url, init) => {
+      body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({ ok: true, status: "replied", reply: "Detail on churn.", run: null }),
+        { status: 200 }
+      );
+    }
+  );
+  assert.equal(res.ok, true);
+  assert.deepEqual(body?.["agentContext"], {
+    name: "Researcher",
+    role: "Explorer",
+    objective: "Compare queues",
+    summary: "Event-driven reduces polling.",
+  });
+});

@@ -193,6 +193,14 @@ export async function fetchConversationSubagents(
   }
 }
 
+export interface SubagentFollowUpContext {
+  name?: string | undefined;
+  role?: string | undefined;
+  objective?: string | undefined;
+  summary?: string | undefined;
+  messages?: Array<{ role: "user" | "assistant"; content: string; createdAt?: number }> | undefined;
+}
+
 export async function sendSubagentFollowUp(
   params: {
     conversationId: string;
@@ -203,6 +211,7 @@ export async function sendSubagentFollowUp(
     customProvider?: string;
     extraHeaders?: Record<string, string>;
     expectedUserId?: string;
+    agentContext?: SubagentFollowUpContext;
   },
   getAccessToken: typeof getSupabaseAccessToken = getSupabaseAccessToken,
   fetcher: typeof fetch = fetch
@@ -235,6 +244,7 @@ export async function sendSubagentFollowUp(
           ...(params.model ? { model: params.model } : {}),
           ...(params.customModel ? { customModel: params.customModel } : {}),
           ...(params.customProvider ? { customProvider: params.customProvider } : {}),
+          ...(params.agentContext ? { agentContext: params.agentContext } : {}),
         }),
       },
       params.expectedUserId,
