@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { ChatProgressEvent, ChatRequest } from "@charan-interiors/contracts";
-import { resolveAgentSwarmRoute, runAgentSwarmOrchestration } from "./agentSwarmOrchestrator.js";
+import {
+  resolveAgentSwarmRoute,
+  runAgentSwarmOrchestration,
+  type SwarmLlmDeps,
+} from "./agentSwarmOrchestrator.js";
 import { SwarmBudgetClock } from "./swarmBudgetClock.js";
 
 function makeRequest(overrides?: Partial<ChatRequest>): ChatRequest {
@@ -2291,4 +2295,70 @@ test("tool telemetry is aggregated, privacy-safe, and counts supervision aborts 
     assert.doesNotMatch(serializedTelemetry, new RegExp(sentinel));
   assert.equal(runResult.swarmState.toolEvents.length, 0);
   assert.equal(runResult.swarmState.agents[0]?.toolSummary?.calls, 4);
+});
+
+test("resolveAgentSwarmRoute defers explicit todowrite/invoke_subagent/run_workflow prompts in auto mode to unified tools", async () => {
+  let plannerCalls = 0;
+  const deps: SwarmLlmDeps = {
+    generateChat: async () => {
+      plannerCalls += 1;
+      return {
+        text: JSON.stringify({
+          mode: "swarm",
+          goal: "Should not run",
+          decisionAxis: null,
+          specialists: [
+            {
+              id: "a",
+              name: "A",
+              role: "A",
+              objective: "A",
+              doNotCover: [],
+              allowedCapabilities: [],
+            },
+            {
+              id: "b",
+              name: "B",
+              role: "B",
+              objective: "B",
+              doNotCover: [],
+              allowedCapabilities: [],
+            },
+          ],
+        }),
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      };
+    },
+    generateChatStream: async () => {
+      throw new Error("Streaming is not expected.");
+    },
+  };
+
+  const unifiedRoute = await resolveAgentSwarmRoute({
+    payload: makeRequest({
+      swarmMode: "auto",
+      messages: [
+        {
+          role: "user",
+          content:
+            "Use todowrite to track a 3-step plan, then run 2 parallel subagents via invoke_subagent (not the legacy swarm).",
+        },
+      ],
+    }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    deps,
+  });
+  assert.equal(unifiedRoute.mode, "direct");
+  assert.equal(plannerCalls, 0);
+
+  const slashSwarmRoute = await resolveAgentSwarmRoute({
+    payload: makeRequest({
+      swarmMode: "auto",
+      messages: [{ role: "user", content: "/swarm Compare queues" }],
+    }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    deps,
+  });
+  assert.equal(slashSwarmRoute.mode, "swarm");
 });

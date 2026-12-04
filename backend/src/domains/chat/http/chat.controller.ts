@@ -2,6 +2,8 @@ import type { Request, Response, NextFunction } from "express";
 import type {
   ChapterChatRequest,
   ChatRequest,
+  ChatSubagentNode,
+  ChatSwarmState,
   UpdateChatPreferencesRequest,
   WorkspaceRulesRequest,
 } from "@charan-interiors/contracts";
@@ -53,7 +55,11 @@ import {
   resolveRunPermission,
   type PermissionRememberScope,
 } from "../application/toolPermissionGate.js";
-import { SubagentRunRepository } from "../repositories/subagentRunRepository.js";
+import {
+  SubagentRunRepository,
+  type StoredSubagentRun,
+  type SubagentRunTranscriptMessage,
+} from "../repositories/subagentRunRepository.js";
 import { generateMultiProviderChat } from "../providers/llm.service.js";
 import {
   formatSubagentsCheckpointBlock,
@@ -784,6 +790,143 @@ export async function handleCancelSwarmAgent(req: Request, res: Response): Promi
   res.status(200).json({ status: result === "cancelled" ? "cancelled" : "already_settled" });
 }
 
+function buildSummaryFromSwarmAgent(agent: ChatSubagentNode): string | null {
+  const result = agent.specialistResult;
+  if (!result || result.parseStatus === "prose_fallback") {
+    return typeof agent.summary === "string" && agent.summary.trim() ? agent.summary.trim() : null;
+  }
+  const parts: string[] = [];
+  const main = result.conclusion?.trim() || result.headline?.trim();
+  if (main) parts.push(main);
+  if (Array.isArray(result.keyPoints) && result.keyPoints.length > 0) {
+    parts.push(
+      result.keyPoints
+        .slice(0, 8)
+        .map((kp) => `- ${kp.claim}`)
+        .join("\n")
+    );
+  }
+  if (Array.isArray(result.assumptions) && result.assumptions.length > 0) {
+    parts.push(`Assumptions: ${result.assumptions.slice(0, 6).join("; ")}`);
+  }
+  if (Array.isArray(result.gaps) && result.gaps.length > 0) {
+    parts.push(`Open questions: ${result.gaps.slice(0, 6).join("; ")}`);
+  }
+  return parts.join("\n\n").slice(0, 4_000) || null;
+}
+
+function findSwarmAgentSnapshotInMessages(
+  messages: Array<{ metadata?: Record<string, unknown>; createdAt?: number }>,
+  userId: string,
+  conversationId: string,
+  subagentId: string
+): StoredSubagentRun | null {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    const swarm = msg?.metadata?.["swarmState"] as ChatSwarmState | undefined;
+    if (!swarm || !Array.isArray(swarm.agents)) continue;
+    const matched = swarm.agents.find((agent) => agent?.id === subagentId);
+    if (!matched) continue;
+    const ts =
+      typeof matched.startedAt === "number" && Number.isFinite(matched.startedAt)
+        ? matched.startedAt
+        : typeof msg?.createdAt === "number" && Number.isFinite(msg.createdAt)
+          ? msg.createdAt
+          : Date.now();
+    const swarmTranscript: SubagentRunTranscriptMessage[] = Array.isArray(swarm.messages)
+      ? swarm.messages
+          .filter(
+            (entry) =>
+              (entry.from === subagentId || entry.to === subagentId) &&
+              typeof entry.content === "string" &&
+              entry.content.trim().length > 0
+          )
+          .slice(-12)
+          .map((entry) => ({
+            role: entry.to === subagentId ? ("user" as const) : ("assistant" as const),
+            content: entry.content.slice(0, 4_000),
+            createdAt: ts,
+          }))
+      : [];
+    return {
+      id: subagentId,
+      userId,
+      conversationId,
+      parentRunId: typeof swarm.swarmId === "string" ? swarm.swarmId : null,
+      parentAgentId: null,
+      role: matched.name || matched.role || "Specialist",
+      typeName: matched.archetype || matched.role || "specialist",
+      objective: matched.objective || "",
+      status: matched.status ?? "completed",
+      cancelRequested: matched.status === "cancelled",
+      toolEvents: Array.isArray(swarm.toolEvents)
+        ? swarm.toolEvents.filter((event) => event.agentId === subagentId).slice(-50)
+        : [],
+      messages: swarmTranscript,
+      summary: buildSummaryFromSwarmAgent(matched),
+      error: matched.status === "failed" ? (matched.summary ?? "Subagent failed") : null,
+      startedAt: ts,
+      updatedAt: ts,
+      finishedAt: matched.durationMs ? ts + matched.durationMs : ts,
+    };
+  }
+  return null;
+}
+
+function parseSubagentFallbackContext(
+  raw: unknown,
+  userId: string,
+  conversationId: string,
+  subagentId: string
+): StoredSubagentRun | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const ctx = raw as Record<string, unknown>;
+  const name = typeof ctx["name"] === "string" ? ctx["name"].trim().slice(0, 100) : "";
+  const role = typeof ctx["role"] === "string" ? ctx["role"].trim().slice(0, 140) : "";
+  const objective =
+    typeof ctx["objective"] === "string" ? ctx["objective"].trim().slice(0, 1_500) : "";
+  const summary =
+    typeof ctx["summary"] === "string" && ctx["summary"].trim()
+      ? ctx["summary"].trim().slice(0, 4_000)
+      : null;
+  if (!name && !role && !objective && !summary) return null;
+  const now = Date.now();
+  const rawMessages = Array.isArray(ctx["messages"]) ? ctx["messages"] : [];
+  const messages: SubagentRunTranscriptMessage[] = rawMessages
+    .flatMap((entry): SubagentRunTranscriptMessage[] => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+      const item = entry as Record<string, unknown>;
+      const msgRole = item["role"];
+      const content = typeof item["content"] === "string" ? item["content"].trim() : "";
+      if ((msgRole !== "user" && msgRole !== "assistant") || !content) return [];
+      const createdAt =
+        typeof item["createdAt"] === "number" && Number.isFinite(item["createdAt"])
+          ? item["createdAt"]
+          : now;
+      return [{ role: msgRole, content: content.slice(0, 4_000), createdAt }];
+    })
+    .slice(-16);
+  return {
+    id: subagentId,
+    userId,
+    conversationId,
+    parentRunId: null,
+    parentAgentId: null,
+    role: name || role || "Specialist",
+    typeName: role || "specialist",
+    objective,
+    status: "completed",
+    cancelRequested: false,
+    toolEvents: [],
+    messages,
+    summary,
+    error: null,
+    startedAt: now,
+    updatedAt: now,
+    finishedAt: now,
+  };
+}
+
 /** Lists durable subagent runs for a conversation owned by the signed-in user. */
 export async function handleListSubagentRuns(req: Request, res: Response): Promise<void> {
   const userId = req.principal?.uid;
@@ -800,11 +943,19 @@ export async function handleListSubagentRuns(req: Request, res: Response): Promi
   const parsedLimit =
     typeof rawLimit === "string" && rawLimit.trim() !== "" ? Number(rawLimit) : undefined;
   const repo = new SubagentRunRepository();
-  const runs =
-    parsedLimit !== undefined && Number.isFinite(parsedLimit)
-      ? await repo.listByConversation(userId, conversationId, parsedLimit)
-      : await repo.listByConversation(userId, conversationId);
-  res.status(200).json({ runs });
+  try {
+    const runs =
+      parsedLimit !== undefined && Number.isFinite(parsedLimit)
+        ? await repo.listByConversation(userId, conversationId, parsedLimit)
+        : await repo.listByConversation(userId, conversationId);
+    res.status(200).json({ runs });
+  } catch (error) {
+    logEvent("WARN /api/chat/conversations/:conversationId/subagents list failed", {
+      requestId: req.id,
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
+    res.status(200).json({ runs: [] });
+  }
 }
 
 /** Sends a follow-up or steering message to a live or persisted subagent run. */
@@ -881,8 +1032,23 @@ export async function handleMessageSubagentRun(req: Request, res: Response): Pro
     return;
   }
 
-  const run = await repo.getRun(userId, subagentId);
-  if (!run || run.conversationId !== conversationId) {
+  const persistedRun = await repo.getRun(userId, subagentId).catch((error) => {
+    logEvent(
+      "WARN /api/chat/conversations/:conversationId/subagents/:subagentId/message getRun failed",
+      {
+        requestId: req.id,
+        errorType: error instanceof Error ? error.name : "UnknownError",
+      }
+    );
+    return null;
+  });
+  const scopedPersistedRun =
+    persistedRun && persistedRun.conversationId === conversationId ? persistedRun : null;
+  const run =
+    scopedPersistedRun ??
+    findSwarmAgentSnapshotInMessages(owned.messages, userId, conversationId, subagentId) ??
+    parseSubagentFallbackContext(body["agentContext"], userId, conversationId, subagentId);
+  if (!run) {
     res.status(404).json({ error: "Subagent run not found.", requestId: req.id });
     return;
   }
@@ -906,14 +1072,42 @@ export async function handleMessageSubagentRun(req: Request, res: Response): Pro
     const credential = await resolveRequestProviderCredential(req, credentialPayload);
     if (!requireUserCredential(req, res, credentialPayload, credential.apiKey)) return;
 
-    await repo.appendTranscriptMessage(userId, subagentId, {
-      role: "user",
-      content: message,
-      createdAt: Date.now(),
-    });
+    const userTs = Date.now();
+    if (scopedPersistedRun) {
+      await repo
+        .appendTranscriptMessage(userId, subagentId, {
+          role: "user",
+          content: message,
+          createdAt: userTs,
+        })
+        .catch(() => undefined);
+    } else {
+      await repo
+        .upsertRun(userId, {
+          id: run.id,
+          conversationId: run.conversationId,
+          parentRunId: run.parentRunId,
+          parentAgentId: run.parentAgentId,
+          role: run.role,
+          typeName: run.typeName,
+          objective: run.objective,
+          status: run.status,
+          toolEvents: run.toolEvents,
+          messages: [...run.messages, { role: "user", content: message, createdAt: userTs }],
+          summary: run.summary,
+          error: run.error,
+          startedAt: run.startedAt,
+          updatedAt: userTs,
+          finishedAt: run.finishedAt,
+        })
+        .catch(() => undefined);
+    }
 
     const continuationMessages: ChatRequest["messages"] = [
-      ...(run.summary ? [{ role: "assistant" as const, content: run.summary }] : []),
+      ...(run.summary &&
+      !run.messages.some((m) => m.role === "assistant" && m.content === run.summary)
+        ? [{ role: "assistant" as const, content: run.summary }]
+        : []),
       ...run.messages.slice(-16).map((m) => ({
         role: m.role,
         content: m.content,
@@ -945,23 +1139,39 @@ export async function handleMessageSubagentRun(req: Request, res: Response): Pro
     if (abortController.signal.aborted || res.writableEnded) return;
 
     const assistantTs = Date.now();
-    await repo.appendTranscriptMessage(userId, subagentId, {
-      role: "assistant",
-      content: reply.text,
-      createdAt: assistantTs,
-    });
-    const updatedRun = await repo.upsertRun(userId, {
-      id: run.id,
-      conversationId: run.conversationId,
-      role: run.role,
-      typeName: run.typeName,
-      objective: run.objective,
-      status: "completed",
-      summary: reply.text.slice(0, 2_000),
-      error: null,
-      updatedAt: assistantTs,
-      finishedAt: assistantTs,
-    });
+    await repo
+      .appendTranscriptMessage(userId, subagentId, {
+        role: "assistant",
+        content: reply.text,
+        createdAt: assistantTs,
+      })
+      .catch(() => undefined);
+    const updatedRun = await repo
+      .upsertRun(userId, {
+        id: run.id,
+        conversationId: run.conversationId,
+        role: run.role,
+        typeName: run.typeName,
+        objective: run.objective,
+        status: "completed",
+        summary: reply.text.slice(0, 2_000),
+        error: null,
+        updatedAt: assistantTs,
+        finishedAt: assistantTs,
+      })
+      .catch((): StoredSubagentRun => ({
+        ...run,
+        status: "completed",
+        summary: reply.text.slice(0, 2_000),
+        error: null,
+        updatedAt: assistantTs,
+        finishedAt: assistantTs,
+        messages: [
+          ...run.messages,
+          { role: "user" as const, content: message, createdAt: userTs },
+          { role: "assistant" as const, content: reply.text, createdAt: assistantTs },
+        ].slice(-50),
+      }));
     res.status(200).json({
       ok: true,
       status: "replied",

@@ -69,6 +69,7 @@ import {
 import { generateComparisonWorkspace, isComparisonIntent } from "./comparisonGeneration.js";
 import { isIntelligentUiAdaptiveEnabled } from "./intelligentUiAdaptiveGate.js";
 import {
+  explicitlyPrefersUnifiedTools,
   resolveAgentSwarmRoute,
   runAgentSwarmOrchestration,
   type SwarmLlmDeps,
@@ -361,7 +362,8 @@ async function runAnthropicSkillsToolLoop(params: {
 
   const subagentPersistence: SubagentUiPersistenceConfig | undefined =
     params.options.subagentPersistence ??
-    (process.env["SARA_DURABLE_SUBAGENTS"] === "true" && params.options.userId
+    (process.env["SARA_DURABLE_SUBAGENTS"]?.trim().toLowerCase() !== "false" &&
+    params.options.userId
       ? { userId: params.options.userId, conversationId: params.conversationId }
       : undefined);
 
@@ -977,9 +979,17 @@ async function finalizeChatPresentation(
           ...(options?.onProgress ? { onProgress: options.onProgress } : {}),
         });
         if (comparison?.valid) return comparison.content;
-        if (comparison && !comparison.valid && comparison.content.trim()) {
+        const isGenericUnavailableTable =
+          comparison?.content.includes("Details unavailable right now") ?? false;
+        if (
+          comparison &&
+          !comparison.valid &&
+          comparison.content.trim() &&
+          !isGenericUnavailableTable
+        ) {
           return comparison.content;
         }
+        return draft;
       }
       const issueSummary = context?.issues.length
         ? `\n\nValidation diagnostics to fix (attempt ${context.attempt}):\n- ${context.issues.join("\n- ")}`
@@ -1144,17 +1154,30 @@ async function prepareTurnExecution(
   });
 
   try {
+    const latestUserMessage =
+      [...messages].reverse().find((message) => message.role === "user")?.content ?? "";
+    const canRunPrimaryToolLoop =
+      !hasImages &&
+      Boolean(payload.conversationId) &&
+      Boolean(options?.injectedApiKey) &&
+      supportsSwarmTools(effectiveProvider) &&
+      (conversationSkills.length > 0 || isMultiagentToolsEnabled());
+    const preferUnifiedToolLoop =
+      canRunPrimaryToolLoop &&
+      payload.swarmMode !== "swarm" &&
+      !/(?:^|\s)\/swarm(?:\s|$)/i.test(latestUserMessage) &&
+      (conversationSkills.length > 0 || explicitlyPrefersUnifiedTools(latestUserMessage));
     const bypassedDynamicLead =
-      isDynamicLeadEnabled() &&
-      shouldBypassDynamicLead({
-        userMessage:
-          [...messages].reverse().find((message) => message.role === "user")?.content ?? "",
-        workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
-        workspaceManifest: swarmRuntime.workspaceManifest,
-        priorDigest: options?.priorSwarmDigest,
-        priorThreads: options?.priorSwarmThreads,
-        swarmMode: payload.swarmMode,
-      });
+      preferUnifiedToolLoop ||
+      (isDynamicLeadEnabled() &&
+        shouldBypassDynamicLead({
+          userMessage: latestUserMessage,
+          workspaceToolsEnabled: swarmRuntime.workspaceToolsEnabled,
+          workspaceManifest: swarmRuntime.workspaceManifest,
+          priorDigest: options?.priorSwarmDigest,
+          priorThreads: options?.priorSwarmThreads,
+          swarmMode: payload.swarmMode,
+        }));
     const swarmPayload = messages === payload.messages ? payload : { ...payload, messages };
     const swarmRoute = bypassedDynamicLead
       ? { mode: "direct" as const }
@@ -1170,13 +1193,7 @@ async function prepareTurnExecution(
           onProgress: options?.onProgress,
           budgetClock,
         });
-    const willUsePrimaryToolLoop =
-      swarmRoute.mode !== "swarm" &&
-      !hasImages &&
-      Boolean(payload.conversationId) &&
-      Boolean(options?.injectedApiKey) &&
-      supportsSwarmTools(effectiveProvider) &&
-      (conversationSkills.length > 0 || isMultiagentToolsEnabled());
+    const willUsePrimaryToolLoop = swarmRoute.mode !== "swarm" && canRunPrimaryToolLoop;
     const useProgressiveAdaptiveUi = isAdaptiveUiOn && willUsePrimaryToolLoop;
     const systemInstruction = buildCompositeSystemInstruction({
       enrichedSystemInstruction: toolTraces.enrichedSystemInstruction,

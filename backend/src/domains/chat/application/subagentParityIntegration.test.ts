@@ -1011,4 +1011,111 @@ test("POST /api/chat/conversations/:conversationId/subagents/:subagentId/message
   assert.ok(persistedAfter);
   assert.equal(persistedAfter.messages.length, 3);
   assert.equal(persistedAfter.summary, "Issue #2 is in chat.routes.ts.");
+
+  // 6. Legacy swarm specialist stored in conversation metadata (not in subagent_runs) can still receive follow-ups
+  await convRepo.appendMessage("owner-a", ownerConv.id, {
+    role: "assistant",
+    content: "Architecture comparison finished.",
+    status: "complete",
+    metadata: {
+      swarmState: {
+        swarmId: "swarm-legacy-1",
+        goal: "Evaluate queuing models",
+        phase: "completed",
+        toolsAvailable: false,
+        agents: [
+          {
+            id: "researcher-legacy",
+            name: "Researcher",
+            role: "Explorer and investigator",
+            archetype: "explorer",
+            objective: "Evaluate event-driven vs polling queues.",
+            status: "completed",
+            summary: "Event-driven minimizes latency.",
+            specialistResult: {
+              confidence: "high",
+              unverifiedAssumptionsCount: 0,
+              hasBlockingGap: false,
+              axisPosition: null,
+              headline: "Event-driven reduces idle overhead",
+              conclusion: "Event-driven queues push notifications immediately.",
+              keyPoints: [
+                {
+                  claim: "Polling increases idle broker reads.",
+                  basis: "reasoning",
+                  confidence: "high",
+                },
+              ],
+              assumptions: ["Persistent connections remain available."],
+              gaps: [],
+              parseStatus: "valid",
+            },
+          },
+        ],
+        messages: [],
+        toolEvents: [],
+      },
+    },
+  });
+
+  capturedProviderCalls.length = 0;
+  const legacyFollowUpRes = await nativeFetch(
+    `${apiBase}/chat/conversations/${ownerConv.id}/subagents/researcher-legacy/message`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-access-token:owner-a",
+        "Content-Type": "application/json",
+        "x-provider-key": "sk-ant-fixture",
+        "x-provider-base-url": "https://1.1.1.1/v1",
+      },
+      body: JSON.stringify({ message: "Expand on connection churn." }),
+    }
+  );
+  assert.equal(legacyFollowUpRes.status, 200);
+  const legacyFollowUpBody = (await legacyFollowUpRes.json()) as {
+    ok: boolean;
+    status: string;
+    reply: string;
+    run: { role: string; objective: string; messages: Array<{ role: string; content: string }> };
+  };
+  assert.equal(legacyFollowUpBody.ok, true);
+  assert.equal(legacyFollowUpBody.status, "replied");
+  assert.equal(legacyFollowUpBody.run.role, "Researcher");
+  assert.match(capturedProviderCalls[0]!.system, /Researcher/);
+  assert.match(
+    JSON.stringify(capturedProviderCalls[0]!.messages),
+    /Event-driven queues push notifications immediately/
+  );
+  assert.match(JSON.stringify(capturedProviderCalls[0]!.messages), /Expand on connection churn\./);
+
+  // 7. Client fallback agentContext allows drawer continuation even before DB persistence finishes
+  capturedProviderCalls.length = 0;
+  const fallbackCtxRes = await nativeFetch(
+    `${apiBase}/chat/conversations/${ownerConv.id}/subagents/ephemeral-agent-9/message`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-access-token:owner-a",
+        "Content-Type": "application/json",
+        "x-provider-key": "sk-ant-fixture",
+        "x-provider-base-url": "https://1.1.1.1/v1",
+      },
+      body: JSON.stringify({
+        message: "Summarize risk #1",
+        agentContext: {
+          name: "Reviewer",
+          role: "Critic",
+          objective: "Stress-test findings",
+          summary: "Identified dead-letter queue gap.",
+        },
+      }),
+    }
+  );
+  assert.equal(fallbackCtxRes.status, 200);
+  assert.match(capturedProviderCalls[0]!.system, /Reviewer/);
+  assert.match(
+    JSON.stringify(capturedProviderCalls[0]!.messages),
+    /Identified dead-letter queue gap\./
+  );
 });

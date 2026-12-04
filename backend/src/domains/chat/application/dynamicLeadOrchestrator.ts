@@ -294,7 +294,11 @@ function safeNarration(value: string): string {
       ?.slice(0, 2)
       .join("")
       .trim() ?? text;
-  return sentences.slice(0, 360);
+  if (sentences.length <= 360) return sentences;
+  const sliced = sentences.slice(0, 359);
+  const lastSpace = sliced.lastIndexOf(" ");
+  const boundary = lastSpace > 200 ? sliced.slice(0, lastSpace) : sliced;
+  return `${boundary.trimEnd()}…`;
 }
 
 function safeAgentTitle(value: unknown, fallback: string): string {

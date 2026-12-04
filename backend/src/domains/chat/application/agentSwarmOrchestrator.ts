@@ -418,12 +418,19 @@ function isVoiceRequest(payload: ChatRequest, requestedTier?: "full" | "voice"):
   return promptTier === "voice";
 }
 
-function explicitlyRequestsDelegation(message: string): boolean {
+export function explicitlyPrefersUnifiedTools(message: string): boolean {
   return (
-    /(?:^|\s)\/swarm(?:\s|$)/i.test(message) ||
-    /\b(?:use|launch|spawn|delegate|coordinate|ask|have|work as|work with)\b[\s\S]{0,80}\b(?:agents?|subagents?|specialists?|swarm)\b/i.test(
+    /\b(?:todowrite|invoke_subagent|run_workflow|send_message|manage_subagents|load_ui_schema)\b/i.test(
       message
-    )
+    ) || /\b(?:not|avoid|skip|without|instead\s+of)\s+(?:the\s+)?legacy\s+swarm\b/i.test(message)
+  );
+}
+
+function explicitlyRequestsDelegation(message: string): boolean {
+  if (/(?:^|\s)\/swarm(?:\s|$)/i.test(message)) return true;
+  if (explicitlyPrefersUnifiedTools(message)) return false;
+  return /\b(?:use|launch|spawn|delegate|coordinate|ask|have|work as|work with)\b[\s\S]{0,80}\b(?:agents?|subagents?|specialists?|swarm)\b/i.test(
+    message
   );
 }
 
@@ -622,6 +629,13 @@ export async function resolveAgentSwarmRoute(params: {
   }
   const latestUserMessage =
     [...payload.messages].reverse().find((message) => message.role === "user")?.content ?? "";
+  if (
+    payload.swarmMode !== "swarm" &&
+    !/(?:^|\s)\/swarm(?:\s|$)/i.test(latestUserMessage) &&
+    explicitlyPrefersUnifiedTools(latestUserMessage)
+  ) {
+    return { mode: "direct" };
+  }
   const forceSwarm =
     payload.swarmMode === "swarm" || explicitlyRequestsDelegation(latestUserMessage);
   params.onProgress?.({
