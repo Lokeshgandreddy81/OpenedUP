@@ -437,3 +437,45 @@ test("follow-up composer shows sending indicator and disables submit while isSen
   assert.match(markup, /<textarea[^>]*chat-composer-input/);
   assert.match(markup, /chat-composer-actions/);
 });
+
+test("compact subagent navbar combines title, single timer, and sibling tabs without stacked header bars", () => {
+  const swarm: ChatSwarmState = {
+    swarmId: "swarm-compact-hdr",
+    goal: "Review architecture",
+    phase: "completed",
+    agents: [
+      {
+        id: "r1",
+        name: "Researcher",
+        role: "Explorer",
+        objective: "Gather facts",
+        status: "completed",
+        durationMs: 8_000,
+      },
+      {
+        id: "r2",
+        name: "Reviewer",
+        role: "General stress-tester",
+        objective: "Check edge cases",
+        status: "completed",
+        durationMs: 10_000,
+      },
+    ],
+    messages: [],
+    toolEvents: [],
+  };
+
+  const markup = renderToStaticMarkup(
+    createElement(AgentInspectorDrawer, {
+      swarm,
+      agent: swarm.agents[1]!,
+      onClose: () => {},
+      onSelectAgent: () => {},
+    })
+  );
+
+  assert.equal((markup.match(/data-testid="agent-thinking-timer"/g) ?? []).length, 1);
+  assert.match(markup, /id="agent-inspector-title"[^>]*>Reviewer</);
+  assert.match(markup, /aria-label="Child agent sessions"/);
+  assert.match(markup, /aria-current="page"[^>]*><span[^>]*>Reviewer</);
+});

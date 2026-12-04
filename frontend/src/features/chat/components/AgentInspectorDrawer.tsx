@@ -347,97 +347,101 @@ export function AgentInspectorDrawer({
           className="agent-preview-resizer absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400"
         />
       )}
-      <header className="shrink-0 border-b border-neutral-100 dark:border-neutral-100">
+      <header className="shrink-0 border-b border-neutral-100 bg-white px-4 py-2 dark:border-neutral-100 dark:bg-white sm:px-5">
         <div
           data-component="subagent-bar"
-          className="flex h-8 min-w-0 items-center gap-2 bg-white px-3 text-xs font-[440] leading-4 tracking-[-0.04px] text-neutral-500 dark:bg-white dark:text-neutral-500"
+          className="flex min-w-0 items-center justify-between gap-2"
         >
-          <span
-            className="flex h-4 w-4 shrink-0 items-center justify-center text-neutral-500"
-            aria-hidden="true"
-          >
-            {agent.status === "running" ? (
-              <SubagentProgressIndicator />
-            ) : isFailed(agent) ? (
-              <X size={14} />
-            ) : agent.status === "completed" ||
-              agent.status === "idle" ||
-              agent.status === "released" ||
-              agent.status === "closed" ? (
-              <Check size={14} />
-            ) : (
-              <Circle size={12} />
-            )}
-          </span>
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap tabular-nums">
-            <span className="shrink-0">{statusLabel(agent)}</span>
-            {elapsedLabel && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span
-                  role="timer"
-                  aria-label={`${statusLabel(agent)} time ${elapsedLabel}`}
-                  data-testid="agent-thinking-timer"
-                  className="shrink-0"
-                >
-                  {elapsedLabel}
-                </span>
-              </>
-            )}
-            {agent.archetype && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="shrink-0 capitalize">{agent.archetype}</span>
-              </>
-            )}
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span
+              className="flex h-4 w-4 shrink-0 items-center justify-center text-neutral-500"
+              aria-hidden="true"
+            >
+              {agent.status === "running" ? (
+                <SubagentProgressIndicator />
+              ) : isFailed(agent) ? (
+                <X size={14} />
+              ) : agent.status === "completed" ||
+                agent.status === "idle" ||
+                agent.status === "released" ||
+                agent.status === "closed" ? (
+                <Check size={14} />
+              ) : (
+                <Circle size={12} />
+              )}
+            </span>
+            <h2
+              id="agent-inspector-title"
+              className="truncate font-serif text-[16px] leading-5 text-neutral-950 dark:text-neutral-950"
+            >
+              {agent.name}
+            </h2>
           </div>
           <button
             ref={closeRef}
             type="button"
             aria-label="Back to chat"
             onClick={onClose}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-700 dark:hover:bg-neutral-100"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-700 dark:hover:bg-neutral-100"
           >
-            <ArrowLeft size={14} aria-hidden="true" />
+            <ArrowLeft size={13} aria-hidden="true" />
             <span>Back to chat</span>
           </button>
         </div>
-        <div className="flex min-w-0 items-start justify-between gap-4 px-5 py-3 sm:px-7">
-          <div className="min-w-0">
-            <h2
-              id="agent-inspector-title"
-              className="truncate font-serif text-xl text-neutral-950 dark:text-neutral-950"
-            >
-              {agent.name}
-            </h2>
-            <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-700">{agent.role}</p>
+
+        <div className="mt-0.5 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 pl-6">
+          <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-4 text-neutral-500">
+            <span className="truncate">{agent.role}</span>
+            <span className="flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
+              <span aria-hidden="true">·</span>
+              <span>{statusLabel(agent)}</span>
+              {elapsedLabel && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span
+                    role="timer"
+                    aria-label={`${statusLabel(agent)} time ${elapsedLabel}`}
+                    data-testid="agent-thinking-timer"
+                    className="shrink-0"
+                  >
+                    {elapsedLabel}
+                  </span>
+                </>
+              )}
+              {agent.archetype && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="capitalize">{agent.archetype}</span>
+                </>
+              )}
+            </span>
           </div>
+          {swarm.agents.length > 1 && onSelectAgent && (
+            <nav
+              aria-label="Child agent sessions"
+              className="flex max-w-full items-center gap-1 overflow-x-auto"
+            >
+              {swarm.agents.map((sibling) => {
+                const isCurrent = sibling.id === agent.id;
+                return (
+                  <button
+                    key={sibling.id}
+                    type="button"
+                    onClick={() => onSelectAgent(sibling.id)}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                      isCurrent
+                        ? "border-neutral-900 bg-neutral-900 text-white"
+                        : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                    }`}
+                  >
+                    <span className="truncate max-w-[120px]">{sibling.name}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </div>
-        {swarm.agents.length > 1 && onSelectAgent && (
-          <nav
-            aria-label="Child agent sessions"
-            className="flex items-center gap-1.5 overflow-x-auto px-5 pb-2.5 sm:px-7"
-          >
-            {swarm.agents.map((sibling) => {
-              const isCurrent = sibling.id === agent.id;
-              return (
-                <button
-                  key={sibling.id}
-                  type="button"
-                  onClick={() => onSelectAgent(sibling.id)}
-                  aria-current={isCurrent ? "page" : undefined}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                    isCurrent
-                      ? "border-neutral-900 bg-neutral-900 text-white"
-                      : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-                  }`}
-                >
-                  <span className="truncate max-w-[140px]">{sibling.name}</span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm text-neutral-700 dark:text-neutral-800 sm:px-8">
