@@ -180,7 +180,7 @@ export function AgentSwarmPanel({
         <>
           {swarm.planningFallback && (
             <p className="mb-2 text-[12px] font-[440] text-[#808080]" role="status">
-              Built-in assignments · planner unavailable
+              Using default specialist assignments
             </p>
           )}
           <button
@@ -242,7 +242,7 @@ export function AgentSwarmPanel({
                             </span>
                           ) : toolSummary ? (
                             <span data-slot="basic-tool-tool-subtitle" className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#5c5c5c]" data-testid="chat-agent-tool-summary">
-                              {toolSummary.calls} {toolSummary.calls === 1 ? "check" : "checks"} · {toolSummary.partialEvidence ? "partial evidence" : `${toolSummary.grounded} grounded`}
+                              {toolSummary.calls} {toolSummary.calls === 1 ? "tool result" : "tool results"} · {toolSummary.grounded} succeeded
                             </span>
                           ) : null}
                         </div>

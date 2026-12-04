@@ -57,13 +57,13 @@ export const TosaraThinkingAnimation: React.FC<TosaraThinkingAnimationProps> = (
       aria-label={isTerminal ? (safeState === "complete" ? "Done thinking" : label) : label}
     >
       <ellipse className="constellation-halo" cx="0" cy="0" rx="32" ry="21" />
-      <g className="constellation-satellites" fill="#38bdf8">
+      <g className="constellation-satellites" fill="#0047ff">
         <circle cx="0" cy="-28" r="4" />
         <circle cx="24" cy="14" r="4" />
         <circle cx="-24" cy="14" r="4" />
       </g>
       <circle className="constellation-core-glow" cx="0" cy="0" r="13" />
-      <g className="constellation-core" fill={safeState === "complete" ? "#10b981" : color}>
+      <g className="constellation-core" fill={color}>
         <circle cx="0" cy="0" r="9" />
         <circle className="constellation-core-light" cx="-3" cy="-3" r="2.5" />
       </g>

@@ -379,6 +379,131 @@ test("processChatStream streams live tokens during tool execution without duplic
   }
 });
 
+test("Plan mode hides write and orchestration tools and rejects a provider's attempted write", async (t) => {
+  const db = openChatDatabase(":memory:");
+  const repo = new SkillRepository(db);
+  setSkillRepository(repo);
+  const previousSandboxDir = process.env["SANDBOX_BASE_DIR"];
+  const previousMcpEnv = {
+    servers: process.env["SUBAGENT_MCP_SERVERS_JSON"],
+    allowLocalhost: process.env["SUBAGENT_ALLOW_LOCALHOST_TOOLS"],
+  };
+  const sandboxBase = await fs.mkdtemp(path.join(os.tmpdir(), "plan-mode-readonly-"));
+  process.env["SANDBOX_BASE_DIR"] = sandboxBase;
+  process.env["SUBAGENT_MCP_SERVERS_JSON"] = JSON.stringify([
+    { name: "plan-audit", url: "https://example.com/mcp" },
+  ]);
+  const conversationId = "plan-mode-readonly-conversation";
+  const sandboxPaths = initSandbox(conversationId, []);
+  const targetPath = path.join(sandboxPaths.workspaceDir, "plan.txt");
+  await fs.writeFile(targetPath, "original", "utf8");
+
+  let turnNumber = 0;
+  let advertisedTools: string[] = [];
+  let returnedToolResult = "";
+  const mcpRequests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === "https://example.com/mcp") {
+      mcpRequests.push(String(JSON.parse(String(init?.body ?? "{}"))?.method ?? "unknown"));
+      return Response.json({ result: { tools: [] } });
+    }
+    const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    turnNumber += 1;
+    if (turnNumber === 1) {
+      advertisedTools = Array.isArray(body["tools"])
+        ? (body["tools"] as Array<{ name?: string }>).map((tool) => String(tool.name ?? ""))
+        : [];
+      return new Response(
+        anthropicSseResponse([
+          {
+            event: "content_block_start",
+            data: {
+              type: "content_block_start",
+              index: 0,
+              content_block: { type: "tool_use", id: "plan-mode-write", name: "Write" },
+            },
+          },
+          {
+            event: "content_block_delta",
+            data: {
+              type: "content_block_delta",
+              index: 0,
+              delta: {
+                type: "input_json_delta",
+                partial_json: JSON.stringify({ path: "plan.txt", content: "mutated" }),
+              },
+            },
+          },
+          { event: "content_block_stop", data: { type: "content_block_stop", index: 0 } },
+          {
+            event: "message_delta",
+            data: { type: "message_delta", delta: { stop_reason: "tool_use" } },
+          },
+        ]),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } }
+      );
+    }
+
+    const messages = body["messages"] as Array<{ content?: unknown }>;
+    returnedToolResult = JSON.stringify(messages);
+    return new Response(
+      anthropicSseResponse([
+        {
+          event: "content_block_start",
+          data: {
+            type: "content_block_start",
+            index: 0,
+            content_block: { type: "text", text: "Plan prepared without changing files." },
+          },
+        },
+        { event: "content_block_stop", data: { type: "content_block_stop", index: 0 } },
+        {
+          event: "message_delta",
+          data: { type: "message_delta", delta: { stop_reason: "end_turn" } },
+        },
+      ]),
+      { status: 200, headers: { "Content-Type": "text/event-stream" } }
+    );
+  });
+
+  try {
+    const result = await processChatStream(
+      {
+        model: "claude-sonnet-5.5",
+        conversationId,
+        swarmMode: "plan",
+        messages: [{ role: "user", content: "Plan the change and do not edit files." }],
+      },
+      {
+        userId: "plan-mode-readonly-user",
+        injectedApiKey: "sk-ant-plan-fixture",
+        injectedBaseUrl: "https://1.1.1.1/v1",
+      },
+      () => undefined
+    );
+
+    assert.equal(result.content, "Plan prepared without changing files.");
+    assert.equal(turnNumber, 2);
+    assert.deepEqual(mcpRequests, []);
+    assert.ok(advertisedTools.includes("Read"));
+    assert.ok(advertisedTools.includes("Glob"));
+    assert.ok(!advertisedTools.some((name) => ["Write", "Edit", "Bash", "SendUserFile", "todowrite", "invoke_subagent", "Subagent"].includes(name)));
+    assert.match(returnedToolResult, /Blocked in Plan mode \(read-only\)/);
+    assert.equal(await fs.readFile(targetPath, "utf8"), "original");
+  } finally {
+    setSkillRepository(null);
+    db.close();
+    await fs.rm(sandboxBase, { recursive: true, force: true });
+    if (previousSandboxDir === undefined) delete process.env["SANDBOX_BASE_DIR"];
+    else process.env["SANDBOX_BASE_DIR"] = previousSandboxDir;
+    if (previousMcpEnv.servers === undefined) delete process.env["SUBAGENT_MCP_SERVERS_JSON"];
+    else process.env["SUBAGENT_MCP_SERVERS_JSON"] = previousMcpEnv.servers;
+    if (previousMcpEnv.allowLocalhost === undefined)
+      delete process.env["SUBAGENT_ALLOW_LOCALHOST_TOOLS"];
+    else process.env["SUBAGENT_ALLOW_LOCALHOST_TOOLS"] = previousMcpEnv.allowLocalhost;
+  }
+});
+
 test("interactive permissionMode 'ask' allows orchestration tools, suspends Write mid-stream, enforces steerToken on resolveRunPermission, and completes cleanly", async (t) => {
   assert.equal(
     classifyToolAction("invoke_subagent", { TypeName: "research" }).action,

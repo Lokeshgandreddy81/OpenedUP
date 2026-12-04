@@ -75,7 +75,7 @@ export function ActivityTimeline({ activities }: { activities?: LiveChatActivity
               aria-live={activity.status === "active" ? "polite" : undefined}
             >
               <span
-                className={`mt-0.5 shrink-0 ${activity.status === "failed" ? "text-red-600" : activity.status === "completed" ? "text-emerald-600" : "text-blue-600"}`}
+                className={`mt-0.5 shrink-0 ${activity.status === "active" ? "text-[#0047ff]" : "text-[#5c5c5c]"}`}
               >
                 <ActivityIcon activity={activity} />
               </span>
@@ -91,7 +91,6 @@ export function ActivityTimeline({ activities }: { activities?: LiveChatActivity
 
         const isOpen = Boolean(openGroups[entry.id]);
         const hasActive = entry.items.some((item) => item.status === "active");
-        const hasFailed = entry.items.some((item) => item.status === "failed");
         const latestItem = entry.items[entry.items.length - 1];
 
         return (
@@ -105,7 +104,7 @@ export function ActivityTimeline({ activities }: { activities?: LiveChatActivity
               className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-neutral-100/80 border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
             >
               <span
-                className={`shrink-0 ${hasFailed ? "text-red-600" : hasActive ? "text-blue-600" : "text-emerald-600"}`}
+                className={`shrink-0 ${hasActive ? "text-[#0047ff]" : "text-[#5c5c5c]"}`}
               >
                 <Wrench size={13} aria-hidden="true" />
               </span>

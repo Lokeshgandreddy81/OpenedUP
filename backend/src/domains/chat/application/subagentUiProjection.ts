@@ -294,7 +294,8 @@ export function createSubagentUiProjector(params: {
       finalized = true;
       for (const agent of state.agents) {
         if (agent.status === "running" || agent.status === "queued") {
-          agent.status = outcome === "cancelled" ? "cancelled" : "completed";
+          agent.status = "cancelled";
+          agent.summary = "Parent run ended before this subagent completed.";
           params.onProgress?.({
             type: "swarm_agent_update",
             swarmId: state.swarmId,

@@ -269,27 +269,7 @@ test("recordMidTurnSteer dequeues follow-up and updates live progress without ab
 test("enqueueMessage and createQueuedRunRequest preserve swarmMode", () => {
   chatRunStore.setIdentity("user-swarm");
   try {
-    const startResult = chatRunStore.startRun({
-      runKey: "conversation-swarm",
-      conversationId: "conversation-swarm",
-      ownerUserId: "user-swarm",
-    });
-    assert.equal(startResult.ok, true);
-
-    const modes: SwarmMode[] = ["swarm", "off", "auto"];
-    for (const mode of modes) {
-      assert.equal(
-        chatRunStore.enqueueMessage("conversation-swarm", {
-          ...queued(`msg-${mode}`, `prompt-${mode}`),
-          swarmMode: mode,
-        }),
-        "queued"
-      );
-    }
-
-    assert.equal(chatRunStore.completeRun("conversation-swarm", "conversation-swarm"), true);
-    assert.equal(chatRunStore.settleRun("conversation-swarm"), true);
-
+    const modes: SwarmMode[] = ["swarm", "off", "auto", "plan"];
     const baseContext = {
       activeConversation: null,
       activeConversationId: "conversation-swarm",
@@ -304,6 +284,22 @@ test("enqueueMessage and createQueuedRunRequest preserve swarmMode", () => {
     };
 
     for (const mode of modes) {
+      const startResult = chatRunStore.startRun({
+        runKey: "conversation-swarm",
+        conversationId: "conversation-swarm",
+        ownerUserId: "user-swarm",
+      });
+      assert.equal(startResult.ok, true);
+      assert.equal(
+        chatRunStore.enqueueMessage("conversation-swarm", {
+          ...queued(`msg-${mode}`, `prompt-${mode}`),
+          swarmMode: mode,
+        }),
+        "queued"
+      );
+      assert.equal(chatRunStore.completeRun("conversation-swarm", "conversation-swarm"), true);
+      assert.equal(chatRunStore.settleRun("conversation-swarm"), true);
+
       const nextQueued = chatRunStore.takeNextCompletedMessage("conversation-swarm");
       assert.ok(nextQueued);
       assert.equal(nextQueued.swarmMode, mode);

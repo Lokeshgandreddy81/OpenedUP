@@ -21,7 +21,7 @@ test("swarm cards show live tool status, compact settled summaries, and legacy a
   );
 
   const settled = page.getByRole("region", { name: "Settled tool summary" });
-  await expect(settled.getByTestId("chat-agent-tool-summary")).toHaveText("3 checks · 2 grounded");
+  await expect(settled.getByTestId("chat-agent-tool-summary")).toHaveText("3 tool results · 2 succeeded");
 
   const legacy = page.getByRole("region", { name: "Legacy tool-less archive" });
   await expect(legacy.getByTestId("chat-agent-tool-summary")).toHaveCount(0);

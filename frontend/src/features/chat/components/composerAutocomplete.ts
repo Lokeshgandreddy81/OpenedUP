@@ -243,7 +243,21 @@ export function buildSlashCommands(
             ? "Active · Single direct response"
             : "Answer directly without spawning a swarm",
         keywords: ["off", "single", "fast"],
-      }
+      },
+      ...(options.hasPlan
+        ? []
+        : [
+            {
+              id: "plan" as const,
+              command: "/plan",
+              label: "Plan mode",
+              description:
+                options.swarmMode === "plan"
+                  ? "Active · Read-only planning before acting"
+                  : "Switch to Plan mode (read-only planning before acting)",
+              keywords: ["steps", "roadmap", "checklist", "blueprint", "readonly"],
+            },
+          ])
     );
   }
 
@@ -342,7 +356,10 @@ export function buildSlashCommands(
       id: "plan",
       command: "/plan",
       label: "Plan workflow",
-      description: "Outline a step-by-step plan and ask approval before acting",
+      description:
+        options.swarmMode === "plan"
+          ? "Active · Read-only planning before acting"
+          : "Outline a step-by-step plan and ask approval before acting",
       keywords: ["steps", "roadmap", "checklist", "blueprint"],
     });
   }

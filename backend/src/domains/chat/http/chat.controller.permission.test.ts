@@ -24,7 +24,12 @@ resetDatabaseClientForTests();
 const [
   { createApp },
   { closeChatDatabase },
-  { handleCancelSwarmAgent, handleListSubagentRuns, handleResolvePermission },
+  {
+    handleCancelSwarmAgent,
+    handleListSubagentRuns,
+    handleResolvePermission,
+    normalizeLegacySubagentStatus,
+  },
   { registerActiveChatRun },
   { registerActiveSwarm },
   { createSubagentUiProjector },
@@ -40,6 +45,12 @@ const [
   import("../application/toolPermissionGate.js"),
   import("../repositories/subagentRunRepository.js"),
 ]);
+
+test("legacy subagent records preserve known statuses and report missing or invalid status as unknown", () => {
+  assert.equal(normalizeLegacySubagentStatus("failed"), "failed");
+  assert.equal(normalizeLegacySubagentStatus(undefined), "unknown");
+  assert.equal(normalizeLegacySubagentStatus("not-a-status"), "unknown");
+});
 
 const supabaseUserUrl = `${process.env["SUPABASE_URL"]}/auth/v1/user`;
 const nativeFetch = globalThis.fetch.bind(globalThis);
@@ -593,7 +604,7 @@ test("createSubagentUiProjector best-effort persists runs, tool events, and mess
   // Wait for queued async persistence chain to flush
   for (let i = 0; i < 30; i += 1) {
     const run = await repo.getRun("proj-owner", "proj-agent-1");
-    if (run?.status === "completed" && run.toolEvents.length === 1 && run.messages.length === 1) {
+    if (run?.status === "cancelled" && run.toolEvents.length === 1 && run.messages.length === 1) {
       break;
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -601,7 +612,7 @@ test("createSubagentUiProjector best-effort persists runs, tool events, and mess
 
   const persisted = await repo.getRun("proj-owner", "proj-agent-1");
   assert.ok(persisted);
-  assert.equal(persisted.status, "completed");
+  assert.equal(persisted.status, "cancelled");
   assert.equal(persisted.role, "Security Auditor");
   assert.equal(persisted.typeName, "research");
   assert.equal(persisted.toolEvents.length, 1);

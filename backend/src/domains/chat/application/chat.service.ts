@@ -320,6 +320,20 @@ function resolveWorkflowLlmModelParams(
   };
 }
 
+const PLAN_MODE_READ_ONLY_TOOLS = new Set(["read", "glob", "skill", "loaduischema"]);
+
+export function isPlanModeToolAllowed(toolName: string): boolean {
+  return PLAN_MODE_READ_ONLY_TOOLS.has(toolName.toLowerCase().replace(/[^a-z0-9]/g, ""));
+}
+
+const PLAN_MODE_SYSTEM_INSTRUCTION = `PLAN MODE ACTIVE (READ-ONLY):
+You are in Plan mode (like OpenCode Plan). Inspect, search, and analyze using read-only tools only — do NOT modify files, run mutating commands, or execute changes.
+Produce a clear, structured, actionable plan covering:
+1. Goal & constraints
+2. Concrete sequenced steps (with exact file paths or components)
+3. Key trade-offs, risks, and verification checks
+End by asking the user for approval before switching out of Plan mode to implement.`;
+
 async function runAnthropicSkillsToolLoop(params: {
   upstreamModelId: string;
   modelId: ChatRequest["model"];
@@ -337,13 +351,13 @@ async function runAnthropicSkillsToolLoop(params: {
   includeSteering?: boolean;
   onDelta?: ((delta: string) => void) | undefined;
   includeLoadUiSchemaTool?: boolean | undefined;
+  planMode?: boolean | undefined;
 }) {
   let getLiveHistory: (() => Array<{ role: "user" | "assistant"; content: unknown }>) | undefined;
   const webSearchFn = createDefaultWebSearchFn();
-  const mcpBindings = await discoverMcpToolBindings(
-    parseMcpServersFromEnv(),
-    params.options.signal
-  );
+  const mcpBindings = params.planMode
+    ? []
+    : await discoverMcpToolBindings(parseMcpServersFromEnv(), params.options.signal);
 
   const interactiveAskEnabled =
     params.options.permissionMode === "ask" && Boolean(params.options.onProgress);
@@ -528,8 +542,15 @@ async function runAnthropicSkillsToolLoop(params: {
           };
         }
       },
-      executeSandboxTool: (toolName, toolInput, ctx) =>
-        executeSandboxTool(
+      executeSandboxTool: (toolName, toolInput, ctx) => {
+        if (params.planMode && !isPlanModeToolAllowed(toolName)) {
+          return Promise.resolve({
+            content:
+              "Blocked in Plan mode (read-only). Switch to Auto, Swarm, or Direct mode after user approval to modify files or run commands.",
+            isError: true,
+          });
+        }
+        return executeSandboxTool(
           toolName,
           toolInput,
           ctx?.conversationId ?? params.conversationId,
@@ -539,18 +560,28 @@ async function runAnthropicSkillsToolLoop(params: {
           params.skillRepo,
           params.options.userId,
           params.options.orgId
-        ),
+        );
+      },
     });
 
-    const allTools = [
-      SKILL_TOOL_DEFINITION,
-      SUBAGENT_TOOL_DEFINITION,
-      ...coordinator.getToolDefinitions(),
-      TODO_WRITE_TOOL_DEFINITION,
-      ...SANDBOX_TOOLS,
-      ...(params.includeLoadUiSchemaTool ? [LOAD_UI_SCHEMA_TOOL_DEFINITION] : []),
-      ...mcpBindings.map((b) => b.definition),
-    ];
+    const availableSandboxTools = params.planMode
+      ? SANDBOX_TOOLS.filter((tool) => isPlanModeToolAllowed(tool.name))
+      : SANDBOX_TOOLS;
+    const allTools = params.planMode
+      ? [
+          SKILL_TOOL_DEFINITION,
+          ...availableSandboxTools,
+          ...(params.includeLoadUiSchemaTool ? [LOAD_UI_SCHEMA_TOOL_DEFINITION] : []),
+        ]
+      : [
+          SKILL_TOOL_DEFINITION,
+          SUBAGENT_TOOL_DEFINITION,
+          ...coordinator.getToolDefinitions(),
+          TODO_WRITE_TOOL_DEFINITION,
+          ...availableSandboxTools,
+          ...(params.includeLoadUiSchemaTool ? [LOAD_UI_SCHEMA_TOOL_DEFINITION] : []),
+          ...mcpBindings.map((b) => b.definition),
+        ];
     const hasTodoWriteTool = allTools.some(
       (tool) => (tool as { name?: unknown }).name === "todowrite"
     );
@@ -564,6 +595,12 @@ async function runAnthropicSkillsToolLoop(params: {
       toolName: string,
       toolInput: Record<string, unknown>
     ): Promise<{ content: string; isError?: boolean }> => {
+      if (params.planMode && !isPlanModeToolAllowed(toolName)) {
+        return {
+          content: "Blocked in Plan mode (read-only). Only read and planning tools are available.",
+          isError: true,
+        };
+      }
       if (toolName === "Skill" && primaryAdapter) {
         return handleSkillToolCall(
           String(toolInput["skill"] || ""),
@@ -1060,6 +1097,7 @@ export function buildCompositeSystemInstruction(params: {
   promptTier?: "full" | "voice";
   adaptiveUiEnabled?: boolean;
   adaptiveUiMode?: "full" | "progressive" | undefined;
+  planMode?: boolean | undefined;
 }): string {
   const isVoice = params.promptTier === "voice";
   const adaptiveUiSection =
@@ -1074,6 +1112,7 @@ export function buildCompositeSystemInstruction(params: {
     params.progressiveSkillsPrompt,
     // Preferences stay below governing prompts and tool/form contracts.
     params.customInstructionsSection,
+    !isVoice && params.planMode ? PLAN_MODE_SYSTEM_INSTRUCTION : null,
     isVoice ? null : RESPONSE_TASK_PLAN_INSTRUCTION,
     adaptiveUiSection,
   ]
@@ -1191,12 +1230,16 @@ async function prepareTurnExecution(
       Boolean(options?.injectedApiKey) &&
       supportsSwarmTools(effectiveProvider) &&
       (conversationSkills.length > 0 || isMultiagentToolsEnabled());
+    const isPlanMode = payload.swarmMode === "plan";
     const preferUnifiedToolLoop =
       canRunPrimaryToolLoop &&
       payload.swarmMode !== "swarm" &&
       !/(?:^|\s)\/swarm(?:\s|$)/i.test(latestUserMessage) &&
-      (conversationSkills.length > 0 || explicitlyPrefersUnifiedTools(latestUserMessage));
+      (isPlanMode ||
+        conversationSkills.length > 0 ||
+        explicitlyPrefersUnifiedTools(latestUserMessage));
     const bypassedDynamicLead =
+      isPlanMode ||
       preferUnifiedToolLoop ||
       (isDynamicLeadEnabled() &&
         shouldBypassDynamicLead({
@@ -1232,6 +1275,7 @@ async function prepareTurnExecution(
       promptTier,
       adaptiveUiEnabled: isAdaptiveUiOn,
       adaptiveUiMode: useProgressiveAdaptiveUi ? "progressive" : "full",
+      planMode: isPlanMode,
     });
 
     return {
@@ -1256,6 +1300,7 @@ async function prepareTurnExecution(
       swarmRoute,
       willUsePrimaryToolLoop,
       useProgressiveAdaptiveUi,
+      isPlanMode,
       systemInstruction,
     };
   } catch (error) {
@@ -1303,6 +1348,7 @@ export async function processChat(
     swarmRoute,
     willUsePrimaryToolLoop,
     useProgressiveAdaptiveUi,
+    isPlanMode,
     systemInstruction,
   } = ctx;
   try {
@@ -1390,6 +1436,7 @@ export async function processChat(
         ...(skillAgents?.length ? { skillAgents } : {}),
         options: options ?? {},
         includeLoadUiSchemaTool: useProgressiveAdaptiveUi,
+        planMode: isPlanMode,
       });
       const content = await finalizeChatPresentation(
         stripChatProgressMetadata(loopResult.finalText),
@@ -1537,6 +1584,7 @@ export async function processChatStream(
     swarmRoute,
     willUsePrimaryToolLoop,
     useProgressiveAdaptiveUi,
+    isPlanMode,
     systemInstruction,
   } = ctx;
   try {
@@ -1628,6 +1676,7 @@ export async function processChatStream(
         includeSteering: true,
         onDelta: progressHandler.push,
         includeLoadUiSchemaTool: useProgressiveAdaptiveUi,
+        planMode: isPlanMode,
       });
       if (!("streamedDelta" in loopResult && loopResult.streamedDelta) && loopResult.finalText) {
         progressHandler.push(loopResult.finalText);

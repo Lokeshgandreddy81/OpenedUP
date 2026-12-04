@@ -83,6 +83,7 @@ export const ChatMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
   content: z.string().max(40_000),
   sequence: z.number().int().nonnegative().optional(),
+  createdAt: z.number().int().nonnegative().optional(),
 });
 
 export const ChatRequestSchema = z.object({
@@ -133,7 +134,7 @@ export const ChatRequestSchema = z.object({
   customProvider: z.enum(PROVIDER_IDS).optional(),
   effort: z.enum(["Low", "Medium", "High", "Extra", "Max"]).optional(),
   promptTier: z.enum(["full", "voice"]).optional(),
-  swarmMode: z.enum(["auto", "swarm", "off"]).optional(),
+  swarmMode: z.enum(["auto", "swarm", "off", "plan"]).optional(),
   skillIds: z
     .array(z.enum(["document-grounding", "workspace-context", "executive-directness"]))
     .max(3)

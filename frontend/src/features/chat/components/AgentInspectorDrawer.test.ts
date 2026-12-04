@@ -107,6 +107,35 @@ test("queued specialists render Queued status and Stop agent action", () => {
   assert.match(markup, />Stop agent</);
 });
 
+test("legacy agents with no recoverable status display Status unavailable", () => {
+  const swarm: ChatSwarmState = {
+    swarmId: "swarm-legacy-status",
+    goal: "Inspect an older run",
+    phase: "completed",
+    agents: [
+      {
+        id: "legacy-agent",
+        name: "Legacy agent",
+        role: "Specialist",
+        objective: "Review the archived task",
+        status: "unknown",
+      },
+    ],
+    messages: [],
+    toolEvents: [],
+  };
+  const markup = renderToStaticMarkup(
+    createElement(AgentInspectorDrawer, {
+      swarm,
+      agent: swarm.agents[0]!,
+      onClose: () => undefined,
+    })
+  );
+
+  assert.match(markup, />Status unavailable</);
+  assert.doesNotMatch(markup, />Complete</);
+});
+
 test("takeaways remain isolated across peers with matching or missing archetypes", () => {
   const swarm: ChatSwarmState = {
     swarmId: "swarm-isolation-1",

@@ -401,9 +401,9 @@ export function createSwarmToolSession(params: {
               const failureCode = toolCall.inputError ?? "not_found";
               request.onToolEvent?.({
                 toolCallId: toolCall.id,
-                toolName: "workspace_files",
+                toolName: toolCall.name,
                 status: "running",
-                summary: "Checking workspace files",
+                summary: "Tool request rejected",
               });
               const record = request.evidenceLedger.register({
                 toolName: toolCall.name,
@@ -421,9 +421,9 @@ export function createSwarmToolSession(params: {
               };
               request.onToolEvent?.({
                 toolCallId: toolCall.id,
-                toolName: "workspace_files",
+                toolName: toolCall.name,
                 status: "failed",
-                summary: "Workspace check failed",
+                summary: "Tool request rejected",
                 resultStatus: "failed",
                 coalescedHit: false,
                 durationMs: 0,

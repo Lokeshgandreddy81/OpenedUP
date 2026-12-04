@@ -191,6 +191,7 @@ test("malformed provider arguments become a safe tool error without executing th
   let toolExecutions = 0;
   let turnIndex = 0;
   let returnedToolResult: unknown;
+  const toolEvents: Array<Parameters<NonNullable<SwarmToolSessionRequest["onToolEvent"]>>[0]> = [];
   const session = createSwarmToolSession({
     adapter: adapter(async (params) => {
       if (params.tools.length === 0) return turn({ text: envelope });
@@ -220,7 +221,7 @@ test("malformed provider arguments become a safe tool error without executing th
     ],
   });
 
-  const result = await session.run(request());
+  const result = await session.run(request({ onToolEvent: (event) => toolEvents.push(event) }));
   assert.equal(result.text, envelope);
   assert.equal(toolExecutions, 0);
   assert.deepEqual(JSON.parse(String((returnedToolResult as { content?: unknown })?.content)), {
@@ -231,6 +232,13 @@ test("malformed provider arguments become a safe tool error without executing th
     errorCode: "invalid_arguments",
   });
   assert.equal((returnedToolResult as { is_error?: unknown })?.is_error, true);
+  assert.deepEqual(
+    toolEvents.map(({ toolName, status, summary }) => ({ toolName, status, summary })),
+    [
+      { toolName: "read_file", status: "running", summary: "Tool request rejected" },
+      { toolName: "read_file", status: "failed", summary: "Tool request rejected" },
+    ]
+  );
 });
 
 test("three tool steps force one stateless wrap-up turn", async () => {

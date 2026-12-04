@@ -171,6 +171,13 @@ const SHARE_NOTE_TOOL: SwarmToolTurnDefinition = {
 type AgentLifecycle =
   "queued" | "running" | "idle" | "closed" | "aborted" | "failed" | "timed_out" | "cancelled";
 
+export function parseHandoffSources(value: unknown): { sources: string[]; exceedsLimit: boolean } {
+  const allSources = Array.isArray(value)
+    ? [...new Set(value.filter((id): id is string => typeof id === "string"))]
+    : [];
+  return { sources: allSources.slice(0, 4), exceedsLimit: allSources.length > 4 };
+}
+
 interface StatefulAgentThread {
   node: ChatSubagentNode;
   messages: ChatMessage[];
@@ -877,13 +884,6 @@ export async function runDynamicLeadOrchestrator(
       status: "completed",
     });
     activeLeadTurnController?.abort("provider_circuit_open");
-    for (const candidate of threads.values()) {
-      if (
-        candidate.node.id !== thread.node.id &&
-        (candidate.node.status === "running" || candidate.node.status === "queued")
-      )
-        candidate.controller.abort("provider_circuit_open");
-    }
   };
   const leadScratchTools = params.conversationId
     ? createAgentScratchTools({
@@ -1118,7 +1118,7 @@ export async function runDynamicLeadOrchestrator(
       round: Math.max(1, thread.followupCount),
       content:
         kind === "handoff" || kind === "reconciliation"
-          ? "Sara shared verified findings for this handoff."
+          ? "Sara shared available findings for this handoff."
           : "Sara sent a focused follow-up.",
       kind,
       status: "sent",
@@ -1480,12 +1480,9 @@ export async function runDynamicLeadOrchestrator(
         reason: "provider_degraded",
         hint: "Synthesize directly using available settled findings",
       };
-    const requestedHandoffs = Array.isArray(input.handoffFrom)
-      ? [...new Set(input.handoffFrom.filter((id): id is string => typeof id === "string"))].slice(
-          0,
-          4
-        )
-      : [];
+    const { sources: requestedHandoffs, exceedsLimit: tooManyHandoffs } = parseHandoffSources(
+      input.handoffFrom
+    );
     const allowPartialHandoff = input.allowPartialHandoff === true;
     const nextAgentId = `${params.swarmId}-dynamic-${spawnCount + 1}`;
     if (hasHandoffCycle(nextAgentId, requestedHandoffs)) {
@@ -1496,7 +1493,7 @@ export async function runDynamicLeadOrchestrator(
       return upstream && (upstream.node.status === "running" || upstream.node.status === "queued");
     });
     const hasInvalidHandoff =
-      requestedHandoffs.length > 4 ||
+      tooManyHandoffs ||
       requestedHandoffs.some((id) => {
         const upstream = threads.get(id);
         if (!upstream) return true;
@@ -2131,9 +2128,13 @@ export async function runDynamicLeadOrchestrator(
           signal: leadController.signal,
           maxOutputTokens: 2_048,
         });
-      } catch (error) {
+      } catch {
         if (params.signal.aborted) throw abortError(params.signal);
-        if (!circuitBreakerTripped) throw error;
+        if (!circuitBreakerTripped) {
+          thoughtDetails.push(
+            "Coordinator model call failed; collecting available specialist findings."
+          );
+        }
         forceSynthesis = true;
         break;
       } finally {
@@ -2318,18 +2319,41 @@ export async function runDynamicLeadOrchestrator(
       const convergenceBrief = buildConvergenceBrief(agents, blackboard, conflictEvents);
       const synthesisPrompt = `${params.systemInstruction}\n\nYou are now answering the user's request using the bounded specialist findings below. This is a fresh tool-free synthesis turn. Do not call tools or expose internal coordination JSON. Cite only evidence IDs present in the findings. Preserve the stated agreements, resolved conflicts, and unresolved caveats.\n\n${params.priorDigest ? formatPriorDigest(params.priorDigest) + "\n\n" : ""}${formatFindings(agents, evidenceLedger) || "No specialist findings were completed; answer from the user context and clearly state any coverage gap."}\n\n${convergenceBrief}`;
       params.telemetry.totalModelCalls += 1;
-      const synthesis = await params.generateChatStream(
-        {
-          ...params.baseParams,
-          messages: params.payload.messages,
-          systemInstruction: synthesisPrompt,
-          signal: params.signal,
-        },
-        (delta) => params.onDelta?.(delta)
-      );
-      latestText = synthesis.text;
-      finishReason = synthesis.finishReason ?? "end_turn";
-      recordUsage(params.telemetry, synthesis.usage ?? null);
+      let usedPartialFindings = false;
+      let streamedSynthesis = "";
+      try {
+        const synthesis = await params.generateChatStream(
+          {
+            ...params.baseParams,
+            messages: params.payload.messages,
+            systemInstruction: synthesisPrompt,
+            signal: params.signal,
+          },
+          (delta) => {
+            streamedSynthesis += delta;
+            params.onDelta?.(delta);
+          }
+        );
+        latestText = synthesis.text;
+        finishReason = synthesis.finishReason ?? "end_turn";
+        recordUsage(params.telemetry, synthesis.usage ?? null);
+      } catch (error) {
+        if (params.signal.aborted) throw abortError(params.signal);
+        const availableFindings = formatFindings(agents, evidenceLedger);
+        if (!availableFindings && !latestText.trim()) throw error;
+        const fallbackText = [
+          "The model provider could not finish Sara’s synthesis. This response includes the findings available from completed specialists.",
+          availableFindings || latestText.trim(),
+        ].join("\n\n");
+        latestText = streamedSynthesis
+          ? `${streamedSynthesis}\n\n${fallbackText}`
+          : fallbackText;
+        finishReason = "stop";
+        usedPartialFindings = true;
+        thoughtDetails.push("Final synthesis was unavailable; returned the findings already collected.");
+      }
+      if (usedPartialFindings)
+        params.onDelta?.(latestText.slice(streamedSynthesis.length));
     } else {
       params.onDelta?.(latestText);
     }

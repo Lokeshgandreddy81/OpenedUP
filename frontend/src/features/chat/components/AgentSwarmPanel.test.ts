@@ -80,6 +80,29 @@ test("settled agent rows remain compact and the completion label appears once", 
   assert.doesNotMatch(markup, /Find blocking release risks|rollback path is ready|Verify rollback readiness/);
 });
 
+test("agent tool summaries report recorded results and successful outcomes", () => {
+  const markup = renderSwarm({
+    swarmId: "tool-results-run",
+    goal: "Review the release plan",
+    phase: "completed",
+    agents: [
+      {
+        id: "reviewer",
+        name: "Release reviewer",
+        role: "Risk review",
+        objective: "Find blocking release risks.",
+        status: "completed",
+        toolSummary: { calls: 2, grounded: 1, partialEvidence: true },
+      },
+    ],
+    messages: [],
+    toolEvents: [],
+  });
+
+  assert.match(markup, />2 tool results · 1 succeeded</);
+  assert.doesNotMatch(markup, />2 checks|grounded</);
+});
+
 test("planning shows one delegation placeholder before agent rows arrive", () => {
   const markup = renderSwarm({
     swarmId: "planning-run",

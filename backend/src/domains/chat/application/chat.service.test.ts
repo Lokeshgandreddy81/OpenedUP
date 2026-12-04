@@ -3,8 +3,25 @@ import test from "node:test";
 import { openChatDatabase } from "../../../platform/database/chatDatabase.js";
 import { setSkillRepository } from "../../skills/application/skillRepositoryProvider.js";
 import { SkillRepository } from "../../skills/repositories/skillRepository.js";
-import { resolveChatSkillsContext } from "./chat.service.js";
+import { isPlanModeToolAllowed, resolveChatSkillsContext } from "./chat.service.js";
 import { executeSkills } from "./skillRegistry.js";
+
+test("Plan mode allows only read-only tools at the execution boundary", () => {
+  for (const toolName of ["Read", "Glob", "Skill", "load_ui_schema"])
+    assert.equal(isPlanModeToolAllowed(toolName), true, `${toolName} should remain available`);
+
+  for (const toolName of [
+    "Write",
+    "Edit",
+    "Bash",
+    "SendUserFile",
+    "todowrite",
+    "invoke_subagent",
+    "spawn_agent",
+    "mcp__workspace__write",
+  ])
+    assert.equal(isPlanModeToolAllowed(toolName), false, `${toolName} must be blocked`);
+});
 
 test("chat prompt only loads skills from a conversation owned by the requesting user", async () => {
   const db = openChatDatabase(":memory:");

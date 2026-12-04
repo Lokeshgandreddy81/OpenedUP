@@ -38,13 +38,9 @@ function formatToolDuration(durationMs?: number): string | null {
 }
 
 function toolEventStatusBadgeClass(status: ChatAgentToolEvent["status"]): string {
-  if (status === "failed") {
-    return "border-red-200/80 bg-red-50 text-red-700";
-  }
-  if (status === "running") {
-    return "border-amber-200/80 bg-amber-50 text-amber-700";
-  }
-  return "border-emerald-200/80 bg-emerald-50 text-emerald-700";
+  return status === "running"
+    ? "border-[#0047ff]/15 bg-[#ebf2ff] text-[#5c5c5c]"
+    : "border-black/[0.08] bg-[#f5f5f5] text-[#5c5c5c]";
 }
 
 function mergeAgentToolEvents(
@@ -92,6 +88,7 @@ function statusLabel(agent: ChatSubagentNode) {
   if (agent.status === "timed_out") return "Timed out";
   if (agent.status === "failed") return "Failed";
   if (agent.status === "completed") return "Complete";
+  if (agent.status === "unknown") return "Status unavailable";
   return agent.status.replaceAll("_", " ");
 }
 

@@ -6,6 +6,7 @@ import { createWorkspaceFileTools } from "./swarmWorkspaceTools.js";
 export type BuiltinSubagentTypeName =
   | "self"
   | "research"
+  | "planner"
   | "browser"
   | "image-generator"
   | "ai-architect"
@@ -42,6 +43,18 @@ export const BUILTIN_SUBAGENT_SPECS: readonly BuiltinSubagentSpec[] = [
       "Read-only subagent for exploring the codebase, reading files, and performing read-only web research.",
     systemPrompt:
       "You are a read-only research subagent. Inspect workspace files and search context thoroughly, cite exact file paths or URLs, and never mutate files.",
+    enableWriteTools: false,
+    enableMcpTools: false,
+    enableSubagentTools: false,
+    defaultModelTier: "inherit",
+    builtinToolNames: ["list_files", "read_file", "search_files", "web_search"],
+  },
+  {
+    name: "planner",
+    description:
+      "Read-only planning subagent that decomposes goals into sequenced implementation steps, dependencies, risks, and verification gates without modifying files.",
+    systemPrompt:
+      "You are a read-only planning subagent. Inspect the codebase or problem constraints using read-only tools only, never mutate files, and return a concrete step-by-step plan with file paths, dependencies, edge cases, and verification steps.",
     enableWriteTools: false,
     enableMcpTools: false,
     enableSubagentTools: false,

@@ -13,6 +13,7 @@ import { EvidenceLedger } from "./evidenceLedger.js";
 import { SwarmBudgetClock } from "./swarmBudgetClock.js";
 import {
   buildConvergenceBrief,
+  parseHandoffSources,
   runDynamicLeadOrchestrator,
   shouldBypassDynamicLead,
   type DynamicLeadTelemetry,
@@ -86,6 +87,7 @@ function setup(options: {
   userId?: string;
   generateChat?: Parameters<typeof runDynamicLeadOrchestrator>[0]["generateChat"];
   generateChatStream?: Parameters<typeof runDynamicLeadOrchestrator>[0]["generateChatStream"];
+  onDelta?: Parameters<typeof runDynamicLeadOrchestrator>[0]["onDelta"];
 }) {
   const defaultWorkspaceTool: SwarmToolDefinition = {
     name: "read_file",
@@ -137,9 +139,21 @@ function setup(options: {
       ? { extraSpecialistTools: options.extraSpecialistTools }
       : {}),
     ...(options.events ? { onProgress: (event) => options.events!.push(event) } : {}),
+    ...(options.onDelta ? { onDelta: options.onDelta } : {}),
     telemetry: options.telemetry ?? telemetry(),
   });
 }
+
+test("handoff source parsing rejects more than four distinct sources before truncating", () => {
+  assert.deepEqual(parseHandoffSources(["a", "b", "c", "d", "e"]), {
+    sources: ["a", "b", "c", "d"],
+    exceedsLimit: true,
+  });
+  assert.deepEqual(parseHandoffSources(["a", "a", "b", null, "c", "d"]), {
+    sources: ["a", "b", "c", "d"],
+    exceedsLimit: false,
+  });
+});
 
 test("smart direct bypass is conservative around orchestration and continuity signals", () => {
   const bypass = (
@@ -400,6 +414,86 @@ test("dynamic lead narrates, launches specialists in parallel, waits, then answe
       (event) => event.type === "activity" && event.kind === "wait" && event.summary === "Waited"
     )
   );
+});
+
+test("provider failures preserve a running specialist and return its findings when synthesis fails", async () => {
+  let turnIndex = 0;
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.8-flash",
+    async runToolTurn() {
+      turnIndex += 1;
+      if (turnIndex === 1) {
+        return turn({
+          toolCalls: [
+            { id: "spawn-a", name: "spawn_agent", input: { title: "Quota failure A", objective: "Review A." } },
+            { id: "spawn-b", name: "spawn_agent", input: { title: "Quota failure B", objective: "Review B." } },
+            { id: "spawn-c", name: "spawn_agent", input: { title: "Surviving specialist", objective: "Review C." } },
+          ],
+        });
+      }
+      throw Object.assign(new Error("Provider rate limit reached"), { status: 429 });
+    },
+  };
+  const events: ChatProgressEvent[] = [];
+  const streamedDeltas: string[] = [];
+  const result = await setup({
+    adapter,
+    events,
+    runAgentSession: async ({ agentId, evidenceLedger, slotIndex, signal }) => {
+      if (agentId.endsWith("-1") || agentId.endsWith("-2")) {
+        throw Object.assign(new Error("Provider rate limit reached"), { status: 429 });
+      }
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, 700);
+        signal.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(timer);
+            const error = new Error("Specialist aborted");
+            error.name = "AbortError";
+            reject(error);
+          },
+          { once: true }
+        );
+      });
+      const evidence = evidenceLedger.register({
+        toolName: "read_file",
+        slotIndex,
+        capabilityId: "workspace_files",
+        sourceLabel: "survivor.md",
+        excerpt: "The release has a tested rollback path.",
+        status: "ok",
+      });
+      return {
+        text: JSON.stringify({
+          confidence: "high",
+          hasBlockingGap: false,
+          headline: "Rollback is ready.",
+          conclusion: "The release has a tested rollback path.",
+          keyPoints: [{ claim: "Rollback is tested", basis: "tool_evidence", confidence: "high", evidenceRefs: [evidence.id] }],
+          assumptions: [],
+          gaps: [],
+        }),
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      };
+    },
+    onDelta: (delta) => streamedDeltas.push(delta),
+    generateChatStream: async (_params, onDelta) => {
+      onDelta("Partial synthesis");
+      throw Object.assign(new Error("Provider quota reached"), { status: 429 });
+    },
+  });
+
+  assert.equal(result.swarmState.phase, "completed");
+  assert.deepEqual(result.swarmState.agents.map(({ status }) => status), ["failed", "failed", "idle"]);
+  assert.match(result.text, /could not finish Sara’s synthesis/);
+  assert.match(result.text, /^Partial synthesis/);
+  assert.match(result.text, /The release has a tested rollback path/);
+  assert.equal(streamedDeltas.join(""), result.text);
+  assert.ok(events.some((event) => event.type === "swarm_agent_update" && event.agent.id.endsWith("-3") && event.agent.status === "idle"));
+  assert.equal(events.some((event) => event.type === "swarm_agent_update" && event.agent.status === "aborted"), false);
 });
 
 test("all five dynamic coordination schemas map through Gemini and OpenAI-compatible adapters", async (context) => {

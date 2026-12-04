@@ -32,6 +32,7 @@ import {
   Route,
   Sparkles,
   Minimize2,
+  ClipboardList,
 } from "lucide-react";
 import type { SandboxPolicyMode } from "../state/permissionGate";
 import {
@@ -235,6 +236,11 @@ const SWARM_MODE_OPTIONS: ReadonlyArray<{
     label: "Direct",
     description: "Single direct response",
   },
+  {
+    mode: "plan",
+    label: "Plan",
+    description: "Read-only planning before acting",
+  },
 ];
 
 function renderSwarmModeIcon(mode: SwarmMode, size = 13, className = "shrink-0") {
@@ -246,6 +252,8 @@ function renderSwarmModeIcon(mode: SwarmMode, size = 13, className = "shrink-0")
       return <GitBranch {...props} />;
     case "off":
       return <MoveRight {...props} />;
+    case "plan":
+      return <ClipboardList {...props} />;
   }
 }
 
@@ -1021,6 +1029,19 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     }
 
     if (command.id === "plan") {
+      onChangeSwarmMode?.("plan");
+      const hasExistingPrompt = Boolean(
+        replaceTriggerToken(visibleText, activeTrigger, "").nextText.trim()
+      );
+      if (hasExistingPrompt) {
+        const { nextText, nextCursor } = replaceTriggerToken(visibleText, activeTrigger, "");
+        setTextForCurrentDraft(nextText);
+        setCursorPosition(nextCursor);
+        setDismissedTriggerKey(null);
+        setMenuActiveIndex(0);
+        focusComposerAt(nextCursor, true);
+        return;
+      }
       const planTemplate =
         "Create a step-by-step plan with checkpoints and wait for approval before executing:\n";
       const { nextText: planText, nextCursor: planCursor } = replaceTriggerToken(

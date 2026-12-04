@@ -655,13 +655,14 @@ test("built-in subagent types: self, research, browser, image-generator, and dom
   });
 
   try {
-    // Registry lists all 7 built-ins and prevents overwriting them
+    // Registry lists all built-ins and prevents overwriting them
     const registry = new SubagentTypeRegistry();
     assert.deepEqual(
       registry.list().map((d) => d.name),
       [
         "self",
         "research",
+        "planner",
         "browser",
         "image-generator",
         "ai-architect",

@@ -7,9 +7,9 @@
 @keyframes sara-verify-scan { 0%, 100% { opacity: .35; transform: scale(.82); } 50% { opacity: 1; transform: scale(1.12); } }
 @keyframes sara-nodes-settle { from { opacity: 1; transform: scale(1); } to { opacity: .3; transform: scale(.25); } }
 .tosara-constellation { overflow: visible; }
-.constellation-halo { fill: none; stroke: #38bdf8; stroke-width: 2; transform-origin: center; }
+.constellation-halo { fill: none; stroke: #0047ff; stroke-width: 2; transform-origin: center; }
 .constellation-satellites { opacity: 0; transform-origin: center; }
-.constellation-core-glow { fill: #38bdf8; opacity: .18; }
+.constellation-core-glow { fill: #0047ff; opacity: .18; }
 .constellation-core-light { fill: white; opacity: .82; }
 .tosara-constellation[data-state="thinking"] .constellation-core { animation: sara-core-breathe 1.8s ease-in-out infinite; transform-origin: center; }
 .tosara-constellation[data-state="thinking"] .constellation-halo { animation: sara-halo-breathe 2.6s ease-in-out infinite; transform-origin: center; }
@@ -268,10 +268,10 @@
   --color-brand-purple-dark: #0038cc;
   --color-brand-yellow: #0284c7;
   --color-brand-yellow-light: #38bdf8;
-  --color-brand-orange: #10b981;
-  --color-brand-orange-light: #34d399;
+  --color-brand-orange: #5c5c5c;
+  --color-brand-orange-light: #e5e5e5;
   --color-brand-mint: #bedbff;
-  --color-brand-mint-dark: #10b981;
+  --color-brand-mint-dark: #0047ff;
   --color-brand-plum: #001e80;
   --color-brand-plum-dark: #001040;
   --color-brand-blue-light: #ebf2ff;
@@ -288,10 +288,10 @@
   --brand-purple-dark: #0038cc;
   --brand-yellow: #0284c7;
   --brand-yellow-light: #38bdf8;
-  --brand-orange: #10b981;
-  --brand-orange-light: #34d399;
+  --brand-orange: #5c5c5c;
+  --brand-orange-light: #e5e5e5;
   --brand-mint: #bedbff;
-  --brand-mint-dark: #10b981;
+  --brand-mint-dark: #0047ff;
   --brand-plum: #001e80;
   --brand-plum-dark: #001040;
   --brand-blue-light: #ebf2ff;

@@ -16,7 +16,8 @@ export type ChatSubagentStatus =
   | "released"
   | "failed"
   | "timed_out"
-  | "cancelled";
+  | "cancelled"
+  | "unknown";
 export const CHAT_AGENT_ARCHETYPES = ["explorer", "analyst", "critic", "planner"] as const;
 export type ChatAgentArchetype = (typeof CHAT_AGENT_ARCHETYPES)[number];
 export type ChatSubagentReviewStatus = "pending" | "completed" | "failed" | "not_required";

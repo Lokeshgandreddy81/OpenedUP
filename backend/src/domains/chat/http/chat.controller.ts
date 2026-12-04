@@ -3,6 +3,7 @@ import type {
   ChapterChatRequest,
   ChatRequest,
   ChatSubagentNode,
+  ChatSubagentStatus,
   ChatSwarmState,
   UpdateChatPreferencesRequest,
   WorkspaceRulesRequest,
@@ -67,6 +68,26 @@ import {
   selectMessagesForCompaction,
   selectSubagentsForCompaction,
 } from "../application/contextProjection.js";
+
+const CHAT_SUBAGENT_STATUSES = new Set<ChatSubagentStatus>([
+  "queued",
+  "running",
+  "idle",
+  "closed",
+  "aborted",
+  "completed",
+  "released",
+  "failed",
+  "timed_out",
+  "cancelled",
+  "unknown",
+]);
+
+export function normalizeLegacySubagentStatus(value: unknown): ChatSubagentStatus {
+  return typeof value === "string" && CHAT_SUBAGENT_STATUSES.has(value as ChatSubagentStatus)
+    ? (value as ChatSubagentStatus)
+    : "unknown";
+}
 
 const PROVIDER_CREDENTIAL_UNAVAILABLE =
   "The saved provider key could not be opened. Re-enter it in Customize → Providers.";
@@ -857,7 +878,7 @@ function findSwarmAgentSnapshotInMessages(
       role: matched.name || matched.role || "Specialist",
       typeName: matched.archetype || matched.role || "specialist",
       objective: matched.objective || "",
-      status: matched.status ?? "completed",
+      status: normalizeLegacySubagentStatus(matched.status),
       cancelRequested: matched.status === "cancelled",
       toolEvents: Array.isArray(swarm.toolEvents)
         ? swarm.toolEvents.filter((event) => event.agentId === subagentId).slice(-50)
@@ -915,7 +936,7 @@ function parseSubagentFallbackContext(
     role: name || role || "Specialist",
     typeName: role || "specialist",
     objective,
-    status: "completed",
+    status: normalizeLegacySubagentStatus(ctx["status"]),
     cancelRequested: false,
     toolEvents: [],
     messages,

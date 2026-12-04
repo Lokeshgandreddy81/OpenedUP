@@ -119,7 +119,7 @@ export type AiModelId =
 
 export type EffortLevel = "Low" | "Medium" | "High" | "Extra" | "Max";
 
-export type SwarmMode = "auto" | "swarm" | "off";
+export type SwarmMode = "auto" | "swarm" | "off" | "plan";
 
 export interface AiModelOption {
   id: AiModelId;

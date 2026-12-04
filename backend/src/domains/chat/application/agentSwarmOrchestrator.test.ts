@@ -144,8 +144,8 @@ test("planner deadline falls back to Sara's direct route", async (context) => {
     },
   });
 
-  context.mock.timers.tick(10_000);
-  now = 10_000;
+  context.mock.timers.tick(20_000);
+  now = 20_000;
   const result = await resultPromise;
   assert.deepEqual(result, { mode: "direct" });
   assert.equal(plannerSignal?.aborted, true);
@@ -375,7 +375,7 @@ test("explicit swarm mode forces a fallback plan; off and voice skip the coordin
   });
   assert.deepEqual(off, { mode: "direct" });
   assert.deepEqual(voice, { mode: "direct" });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
 });
 
 test("runAgentSwarmOrchestration skips routine peer chatter and streams synthesis", async () => {
@@ -1072,17 +1072,20 @@ test("an injected tool-capable session adapter publishes observed tool lifecycle
 
   assert.equal(sessionIds.size, 2);
   assert.equal(result.swarmState.toolsAvailable, true);
-  assert.equal(result.swarmState.toolEvents.length, 0);
+  assert.equal(result.swarmState.toolEvents.length, 2);
+  assert.ok(result.swarmState.toolEvents.every((event) => event.status === "completed"));
+  assert.ok(result.swarmState.toolEvents.every((event) => event.durationMs === 25));
   assert.ok(result.swarmState.agents.every((agent) => agent.toolSummary?.calls === 1));
   const liveToolUpdates = events.filter((event) => event.type === "swarm_tool_update");
-  assert.equal(liveToolUpdates.length, 2);
-  if (
-    liveToolUpdates[0]?.type !== "swarm_tool_update" ||
-    liveToolUpdates[1]?.type !== "swarm_tool_update"
-  ) {
-    assert.fail("Expected one ephemeral running activity per specialist.");
-  }
-  assert.notEqual(liveToolUpdates[0].toolEvent.id, liveToolUpdates[1].toolEvent.id);
+  assert.equal(liveToolUpdates.length, 4);
+  const terminalUpdates = liveToolUpdates.filter(
+    (event) => event.type === "swarm_tool_update" && event.toolEvent.status === "completed"
+  );
+  assert.equal(terminalUpdates.length, 2);
+  assert.deepEqual(
+    new Set(terminalUpdates.map((event) => event.type === "swarm_tool_update" && event.toolEvent.agentId)),
+    new Set(["security", "reliability"])
+  );
 });
 
 test("tool-session accounting aggregates turns and keeps partial evidence for Sara", async () => {
@@ -2293,7 +2296,16 @@ test("tool telemetry is aggregated, privacy-safe, and counts supervision aborts 
   const serializedTelemetry = JSON.stringify(telemetry);
   for (const sentinel of sentinelValues)
     assert.doesNotMatch(serializedTelemetry, new RegExp(sentinel));
-  assert.equal(runResult.swarmState.toolEvents.length, 0);
+  assert.equal(runResult.swarmState.toolEvents.length, 5);
+  assert.equal(
+    runResult.swarmState.toolEvents.filter((event) => event.status === "completed").length,
+    3
+  );
+  assert.equal(
+    runResult.swarmState.toolEvents.filter((event) => event.status === "failed").length,
+    2
+  );
+  assert.equal(runResult.swarmState.toolEvents.some((event) => event.status === "running"), false);
   assert.equal(runResult.swarmState.agents[0]?.toolSummary?.calls, 4);
 });
 
@@ -2361,4 +2373,74 @@ test("resolveAgentSwarmRoute defers explicit todowrite/invoke_subagent/run_workf
     deps,
   });
   assert.equal(slashSwarmRoute.mode, "swarm");
+});
+
+test("resolveAgentSwarmRoute returns direct in plan mode and retries without responseFormat when JSON mode is unsupported", async () => {
+  let plannerCalls = 0;
+  const deps: SwarmLlmDeps = {
+    generateChat: async (params) => {
+      plannerCalls += 1;
+      if (params.responseFormat === "json") {
+        throw new Error("response_format is unsupported for this model");
+      }
+      return {
+        text: [
+          "```json",
+          JSON.stringify({
+            mode: "swarm",
+            goal: "Audit architecture and edge cases",
+            decisionAxis: null,
+            specialists: [
+              {
+                id: "architect",
+                name: "Architect",
+                role: "System structure",
+                objective: "Map core components",
+                doNotCover: ["edge cases"],
+              },
+              {
+                id: "auditor",
+                name: "Auditor",
+                role: "Risk review",
+                objective: "Check edge cases and failure modes",
+                doNotCover: ["system structure"],
+              },
+            ],
+          }),
+          "```",
+        ].join("\n"),
+        modelUsed: "gemini-3.8-flash",
+        providerUsed: "google",
+      };
+    },
+    generateChatStream: async () => {
+      throw new Error("Streaming is not expected.");
+    },
+  };
+
+  const planRoute = await resolveAgentSwarmRoute({
+    payload: makeRequest({
+      swarmMode: "plan",
+      messages: [{ role: "user", content: "Plan a refactor of the auth module" }],
+    }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    deps,
+  });
+  assert.equal(planRoute.mode, "direct");
+  assert.equal(plannerCalls, 0);
+
+  const swarmRoute = await resolveAgentSwarmRoute({
+    payload: makeRequest({
+      swarmMode: "swarm",
+      messages: [{ role: "user", content: "Compare queueing architectures" }],
+    }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    deps,
+  });
+  assert.equal(swarmRoute.mode, "swarm");
+  if (swarmRoute.mode === "swarm") {
+    assert.equal(swarmRoute.planningFallback, false);
+    assert.equal(swarmRoute.specialists.length, 2);
+  }
+  assert.equal(plannerCalls, 2);
 });

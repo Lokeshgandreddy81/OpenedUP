@@ -214,6 +214,15 @@ test("buildSlashCommands includes /auto, /swarm, and /direct when hasSwarmMode i
     directActive.find((cmd) => cmd.id === "direct")?.description,
     "Active · Single direct response"
   );
+
+  const planActive = buildSlashCommands(
+    makeSlashOptions({ hasSwarmMode: true, swarmMode: "plan" })
+  );
+  assert.equal(planActive.find((cmd) => cmd.id === "plan")?.command, "/plan");
+  assert.equal(
+    planActive.find((cmd) => cmd.id === "plan")?.description,
+    "Active · Read-only planning before acting"
+  );
 });
 
 test("filterSlashCommands prioritizes command prefix matches and matches keywords", () => {

@@ -519,7 +519,10 @@ function parsePlannerResponse(
   forceSwarm: boolean,
   availableCapabilities: CapabilityId[] = []
 ): AgentSwarmRoute {
-  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+  const unfenced = rawText
+    .replace(/```(?:json)?\s*([\s\S]*?)```/gi, "$1")
+    .trim();
+  const jsonMatch = unfenced.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
     return forceSwarm
       ? { mode: "swarm", ...buildFallbackSpecialists(userQuery) }
@@ -624,7 +627,11 @@ export async function resolveAgentSwarmRoute(params: {
   budgetClock?: SwarmBudgetClock | undefined;
 }): Promise<AgentSwarmRoute> {
   const { payload } = params;
-  if (isVoiceRequest(payload, params.promptTier) || payload.swarmMode === "off") {
+  if (
+    isVoiceRequest(payload, params.promptTier) ||
+    payload.swarmMode === "off" ||
+    payload.swarmMode === "plan"
+  ) {
     return { mode: "direct" };
   }
   const latestUserMessage =
@@ -659,7 +666,7 @@ Return ONLY JSON using this schema: {"mode":"direct"} OR {"mode":"swarm","goal":
   const budgetClock = params.budgetClock ?? new SwarmBudgetClock();
   const plannerLease = budgetClock.leasePhase(
     params.baseParams.signal,
-    Math.min(10_000, budgetClock.remainingPreSynthesisMs()),
+    Math.min(20_000, budgetClock.remainingPreSynthesisMs()),
     "planning"
   );
   if (plannerLease.budgetMs <= 0) {
@@ -668,21 +675,32 @@ Return ONLY JSON using this schema: {"mode":"direct"} OR {"mode":"swarm","goal":
   }
   try {
     const planningTierCounters: TierCallCounters = { totalModelCalls: 1 };
-    const planned = await runWithPhaseLease(
-      generateTieredChat(
-        deps.generateChat,
-        {
-          ...params.baseParams,
-          signal: plannerLease.signal,
-          messages: payload.messages.slice(-6),
-          systemInstruction: plannerPrompt,
-          responseFormat: "json",
-        },
-        "planning",
-        planningTierCounters
-      ),
-      plannerLease
-    );
+    const plannerRequest = {
+      ...params.baseParams,
+      signal: plannerLease.signal,
+      messages: payload.messages.slice(-6),
+      systemInstruction: plannerPrompt,
+    };
+    let planned: LlmGenerateResult;
+    try {
+      planned = await runWithPhaseLease(
+        generateTieredChat(
+          deps.generateChat,
+          { ...plannerRequest, responseFormat: "json" },
+          "planning",
+          planningTierCounters
+        ),
+        plannerLease
+      );
+    } catch (jsonModeError) {
+      if (params.baseParams.signal?.aborted) throwIfAborted(params.baseParams.signal);
+      if (plannerLease.didPhaseTimeout()) throw jsonModeError;
+      increment(planningTierCounters, "totalModelCalls");
+      planned = await runWithPhaseLease(
+        generateTieredChat(deps.generateChat, plannerRequest, "planning", planningTierCounters),
+        plannerLease
+      );
+    }
     const route = parsePlannerResponse(
       planned.text,
       latestUserMessage,
@@ -1249,7 +1267,6 @@ async function runAgentSwarmOrchestrationInternal(
               }
             };
             const onToolEvent = (activity: AgentSessionToolActivity) => {
-              if (!toolsAvailable) return;
               const slotIndex = agents.indexOf(agent);
               if (activity.status === "running") {
                 telemetry.tools.callsAttempted += 1;
@@ -1272,7 +1289,6 @@ async function runAgentSwarmOrchestrationInternal(
                 }
                 updateToolSummary(agent, slotIndex);
               }
-              if (activity.status !== "running") return;
               const safeCallId =
                 activity.toolCallId.replace(/[^a-zA-Z0-9._:-]/g, "_").slice(0, 40) || "call";
               const toolEvent: ChatAgentToolEvent = {
@@ -1281,6 +1297,9 @@ async function runAgentSwarmOrchestrationInternal(
                 toolName: activity.toolName.slice(0, 80),
                 status: activity.status,
                 summary: activity.summary.slice(0, 240),
+                ...(activity.durationMs !== undefined
+                  ? { durationMs: Math.max(0, activity.durationMs) }
+                  : {}),
               };
               const existing = toolEvents.findIndex((event) => event.id === toolEvent.id);
               if (existing >= 0) toolEvents[existing] = toolEvent;
@@ -1754,7 +1773,7 @@ ${dossier.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
     toolsAvailable,
     agents,
     messages,
-    toolEvents: [],
+    toolEvents: toolEvents.map((event) => ({ ...event })),
     digest: buildSwarmDigest(agents, [], verificationCaveats),
   };
 
