@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, Check, Circle, LoaderCircle, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Check, Circle, CornerDownRight, LoaderCircle, X } from "lucide-react";
 import type {
   ChatAgentToolEvent,
   ChatSubagentNode,
@@ -26,6 +26,8 @@ interface AgentInspectorDrawerProps {
   previewWidth?: number;
   previewMinWidth?: number;
   previewMaxWidth?: number;
+  embedded?: boolean;
+  headerActions?: React.ReactNode;
 }
 
 function formatToolDuration(durationMs?: number): string | null {
@@ -104,7 +106,6 @@ export function AgentInspectorDrawer({
   swarm,
   agent,
   onClose,
-  onSelectAgent,
   onMessageAgent,
   childFollowUps = [],
   toolEvents,
@@ -116,6 +117,8 @@ export function AgentInspectorDrawer({
   previewWidth,
   previewMinWidth = 360,
   previewMaxWidth = 900,
+  embedded = false,
+  headerActions,
 }: AgentInspectorDrawerProps) {
   const drawerRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -208,7 +211,7 @@ export function AgentInspectorDrawer({
   }, []);
 
   useEffect(() => {
-    if (!isMobileModal) return;
+    if (!isMobileModal || embedded) return;
 
     const drawer = drawerRef.current;
     if (!drawer) return;
@@ -234,7 +237,7 @@ export function AgentInspectorDrawer({
       for (const [element, wasInert] of previousInert) element.inert = wasInert;
       if (triggerRef.current?.isConnected) triggerRef.current.focus();
     };
-  }, [isMobileModal]);
+  }, [embedded, isMobileModal]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -315,17 +318,24 @@ export function AgentInspectorDrawer({
     }
   };
 
+  const titleId = embedded ? `agent-inspector-title-${agent.id}` : "agent-inspector-title";
+
   return (
     <aside
       ref={drawerRef}
-      role={isMobileModal ? "dialog" : "region"}
-      aria-modal={isMobileModal ? true : undefined}
+      role={!embedded && isMobileModal ? "dialog" : "region"}
+      aria-modal={!embedded && isMobileModal ? true : undefined}
       tabIndex={-1}
-      aria-labelledby="agent-inspector-title"
+      aria-labelledby={titleId}
       data-testid="agent-inspector-drawer"
-      className="agent-preview-pane fixed inset-0 z-[70] flex min-h-0 flex-col border-l border-neutral-200 bg-white text-neutral-800 dark:border-neutral-200 dark:bg-white dark:text-neutral-800"
+      data-agent-id={agent.id}
+      className={
+        embedded
+          ? "flex h-full min-h-0 min-w-0 flex-col bg-white text-neutral-800 dark:bg-white dark:text-neutral-800"
+          : "agent-preview-pane fixed inset-0 z-[70] flex min-h-0 flex-col border-l border-neutral-200 bg-white text-neutral-800 dark:border-neutral-200 dark:bg-white dark:text-neutral-800"
+      }
     >
-      {onResizeStart && (
+      {!embedded && onResizeStart && (
         <div
           role="separator"
           aria-label="Resize subagent preview"
@@ -347,7 +357,7 @@ export function AgentInspectorDrawer({
           className="agent-preview-resizer absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400"
         />
       )}
-      <header className="shrink-0 border-b border-neutral-100 bg-white px-4 py-2 dark:border-neutral-100 dark:bg-white sm:px-5">
+      <header className="shrink-0 border-b border-neutral-100 bg-white px-4 py-2.5 dark:border-neutral-100 dark:bg-white sm:px-5">
         <div
           data-component="subagent-bar"
           className="flex min-w-0 items-center justify-between gap-2"
@@ -371,76 +381,52 @@ export function AgentInspectorDrawer({
               )}
             </span>
             <h2
-              id="agent-inspector-title"
+              id={titleId}
               className="truncate font-serif text-[16px] leading-5 text-neutral-950 dark:text-neutral-950"
             >
               {agent.name}
             </h2>
           </div>
-          <button
-            ref={closeRef}
-            type="button"
-            aria-label="Back to chat"
-            onClick={onClose}
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-700 dark:hover:bg-neutral-100"
-          >
-            <ArrowLeft size={13} aria-hidden="true" />
-            <span>Back to chat</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-0.5">
+            {headerActions}
+            <button
+              ref={closeRef}
+              type="button"
+              aria-label={embedded ? `Close ${agent.name}` : "Back to chat"}
+              title={embedded ? `Close ${agent.name}` : "Back to chat"}
+              onClick={onClose}
+              className="inline-flex h-8 w-8 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 dark:text-neutral-600 dark:hover:bg-neutral-100 dark:hover:text-neutral-900"
+            >
+              <ArrowLeft size={15} strokeWidth={1.85} aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <div className="mt-0.5 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 pl-6">
-          <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-4 text-neutral-500">
-            <span className="truncate">{agent.role}</span>
-            <span className="flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
-              <span aria-hidden="true">·</span>
-              <span>{statusLabel(agent)}</span>
-              {elapsedLabel && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span
-                    role="timer"
-                    aria-label={`${statusLabel(agent)} time ${elapsedLabel}`}
-                    data-testid="agent-thinking-timer"
-                    className="shrink-0"
-                  >
-                    {elapsedLabel}
-                  </span>
-                </>
-              )}
-              {agent.archetype && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="capitalize">{agent.archetype}</span>
-                </>
-              )}
-            </span>
-          </div>
-          {swarm.agents.length > 1 && onSelectAgent && (
-            <nav
-              aria-label="Child agent sessions"
-              className="flex max-w-full items-center gap-1 overflow-x-auto"
-            >
-              {swarm.agents.map((sibling) => {
-                const isCurrent = sibling.id === agent.id;
-                return (
-                  <button
-                    key={sibling.id}
-                    type="button"
-                    onClick={() => onSelectAgent(sibling.id)}
-                    aria-current={isCurrent ? "page" : undefined}
-                    className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                      isCurrent
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-                    }`}
-                  >
-                    <span className="truncate max-w-[120px]">{sibling.name}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          )}
+        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 pl-6 text-[11.5px] leading-4 text-neutral-500">
+          <span className="truncate">{agent.role}</span>
+          <span className="flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
+            <span aria-hidden="true">·</span>
+            <span>{statusLabel(agent)}</span>
+            {elapsedLabel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span
+                  role="timer"
+                  aria-label={`${statusLabel(agent)} time ${elapsedLabel}`}
+                  data-testid="agent-thinking-timer"
+                  className="shrink-0"
+                >
+                  {elapsedLabel}
+                </span>
+              </>
+            )}
+            {agent.archetype && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="capitalize">{agent.archetype}</span>
+              </>
+            )}
+          </span>
         </div>
       </header>
 
@@ -704,13 +690,29 @@ export function AgentInspectorDrawer({
                   rows={1}
                   className="chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[#161616] text-left outline-none placeholder:font-[440] placeholder:text-[#8c8c8c] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto"
                 />
-                <div className="chat-composer-actions mt-auto flex min-h-11 sm:h-11 shrink-0 items-center justify-between select-none px-0.5 sm:px-2 pb-1 sm:pb-0">
-                  <div className="flex min-w-0 items-center gap-1.5 px-2">
-                    <span className="inline-flex max-w-[180px] items-center rounded-full border border-neutral-200/80 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-medium text-neutral-600 truncate">
-                      @{agent.name}
+                <div className="chat-composer-actions mt-auto flex min-h-11 sm:h-11 shrink-0 items-center justify-between gap-2 select-none px-0.5 sm:px-2 pb-1 sm:pb-0">
+                  <div className="flex min-w-0 items-center gap-2 ps-3.5 sm:ps-2 pe-2">
+                    <span
+                      data-testid="agent-composer-target"
+                      title={agent.role ? `${agent.name} — ${agent.role}` : agent.name}
+                      className="inline-flex h-[28px] min-w-0 max-w-[240px] sm:max-w-[340px] items-center gap-1.5 border-0 border-transparent bg-transparent p-0 text-[12px] leading-[18px] shadow-none"
+                    >
+                      <CornerDownRight
+                        size={13}
+                        strokeWidth={1.75}
+                        className="shrink-0 text-neutral-400"
+                        aria-hidden="true"
+                      />
+                      <span className="shrink-0 font-[440] text-neutral-400">To</span>
+                      <span className="min-w-0 truncate font-medium text-neutral-700">
+                        {agent.name}
+                      </span>
                     </span>
                     {isSendingFollowUp ? (
-                      <span role="status" className="shrink-0 text-[11px] text-neutral-500">
+                      <span
+                        role="status"
+                        className="shrink-0 text-[11px] font-[440] text-neutral-500"
+                      >
                         Sending…
                       </span>
                     ) : null}

@@ -436,9 +436,14 @@ test("follow-up composer shows sending indicator and disables submit while isSen
   assert.match(markup, /data-testid="agent-composer-shell"/);
   assert.match(markup, /<textarea[^>]*chat-composer-input/);
   assert.match(markup, /chat-composer-actions/);
+  assert.match(
+    markup,
+    /data-testid="agent-composer-target"[^>]*border-0 border-transparent bg-transparent[^>]*>.*<span[^>]*>To<\/span><span[^>]*>Spec Reviewer<\/span><\/span>/
+  );
+  assert.doesNotMatch(markup, /@Spec Reviewer/);
 });
 
-test("compact subagent navbar combines title, single timer, and sibling tabs without stacked header bars", () => {
+test("compact subagent navbar uses arrow-only back button and omits sibling pill tabs", () => {
   const swarm: ChatSwarmState = {
     swarmId: "swarm-compact-hdr",
     goal: "Review architecture",
@@ -476,6 +481,8 @@ test("compact subagent navbar combines title, single timer, and sibling tabs wit
 
   assert.equal((markup.match(/data-testid="agent-thinking-timer"/g) ?? []).length, 1);
   assert.match(markup, /id="agent-inspector-title"[^>]*>Reviewer</);
-  assert.match(markup, /aria-label="Child agent sessions"/);
-  assert.match(markup, /aria-current="page"[^>]*><span[^>]*>Reviewer</);
+  assert.match(markup, /aria-label="Back to chat"/);
+  assert.doesNotMatch(markup, />Back to chat</);
+  assert.doesNotMatch(markup, /aria-label="Child agent sessions"/);
+  assert.doesNotMatch(markup, /aria-current="page"/);
 });

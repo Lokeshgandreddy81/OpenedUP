@@ -11,6 +11,11 @@ import { ChatSidebar, type ActiveRunSidebarItem } from "./ChatSidebar";
 import { ChatMessages } from "./ChatMessages";
 import { ConversationScrubber } from "./ConversationScrubber";
 import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
+import {
+  AgentWorkspaceLayoutMenu,
+  resolveAgentWorkspaceGridSpec,
+  type AgentWorkspaceLayout,
+} from "./AgentWorkspaceLayoutMenu";
 import { SessionReviewDrawer } from "./SessionReviewDrawer";
 import { SourcesPanel } from "./SourcesPanel";
 import { formatContextMeterSummary } from "../state/contextCompaction";
@@ -445,11 +450,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [isReviewPaneOpen, setIsReviewPaneOpen] = useState(false);
   const [reviewFocusMessageId, setReviewFocusMessageId] = useState<string | null>(null);
   const [activeSourcesMessage, setActiveSourcesMessage] = useState<ChatMessage | null>(null);
-  const [inspectedSubagent, setInspectedSubagent] = useState<{
-    runKey: string;
-    swarmId: string;
-    agentId: string;
-  } | null>(null);
+  const [inspectedSubagents, setInspectedSubagents] = useState<
+    Array<{
+      runKey: string;
+      swarmId: string;
+      agentId: string;
+    }>
+  >([]);
+  const [agentWorkspaceLayout, setAgentWorkspaceLayout] = useState<AgentWorkspaceLayout>("auto");
+  const inspectedSubagent = inspectedSubagents[0] ?? null;
   const [persistedSubagentsByConversation, setPersistedSubagentsByConversation] = useState<
     Record<string, Record<string, PersistedSubagentRun>>
   >({});
@@ -1526,23 +1535,36 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     (swarmId: string, agentId: string) => {
       if (!currentRunKey) return;
       setDiagramPreview(null);
-      setInspectedSubagent({ runKey: currentRunKey, swarmId, agentId });
+      setIsSidebarOpen(false);
+      setInspectedSubagents((prev) => {
+        const scoped = prev.filter((item) => item.runKey === currentRunKey);
+        if (scoped.some((item) => item.swarmId === swarmId && item.agentId === agentId)) {
+          return scoped;
+        }
+        return [...scoped, { runKey: currentRunKey, swarmId, agentId }];
+      });
     },
     [currentRunKey]
   );
-  const handleCloseAgentInspector = useCallback(() => {
-    setInspectedSubagent(null);
-    const agentId = inspectedSubagent?.agentId;
-    if (agentId) {
-      window.requestAnimationFrame(() => {
-        document
-          .querySelector<HTMLButtonElement>(
-            `[data-testid="chat-agent-row"][data-agent-id="${CSS.escape(agentId)}"]`
-          )
-          ?.focus();
+  const handleCloseAgentInspector = useCallback(
+    (agentId?: string) => {
+      const targetId = agentId ?? inspectedSubagents[0]?.agentId;
+      setInspectedSubagents((prev) => {
+        if (!agentId) return [];
+        return prev.filter((item) => item.agentId !== agentId);
       });
-    }
-  }, [inspectedSubagent]);
+      if (targetId && (!agentId || inspectedSubagents.length <= 1)) {
+        window.requestAnimationFrame(() => {
+          document
+            .querySelector<HTMLButtonElement>(
+              `[data-testid="chat-agent-row"][data-agent-id="${CSS.escape(targetId)}"]`
+            )
+            ?.focus();
+        });
+      }
+    },
+    [inspectedSubagents]
+  );
   const getAgentPreviewWidthBounds = useCallback(() => {
     const width = previewSplitRef.current?.getBoundingClientRect().width ?? window.innerWidth;
     return calculateAgentPreviewWidthBounds(width);
@@ -1587,10 +1609,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     [currentUserId]
   );
   useEffect(() => {
-    if (inspectedSubagent && inspectedSubagent.runKey !== currentRunKey) {
-      setInspectedSubagent(null);
+    if (inspectedSubagents.some((item) => item.runKey !== currentRunKey)) {
+      setInspectedSubagents((prev) => prev.filter((item) => item.runKey === currentRunKey));
     }
-  }, [currentRunKey, inspectedSubagent]);
+  }, [currentRunKey, inspectedSubagents]);
 
   const currentMessages = useMemo(
     () => (isTemporaryChat ? temporaryMessages : (activeConversation?.messages ?? [])),
@@ -1835,18 +1857,41 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     isThinking,
   ]);
 
-  const inspectedSwarm =
-    inspectedSubagent?.runKey === currentRunKey
-      ? thinkingProgress?.mode === "swarm" &&
-        thinkingProgress.swarm.swarmId === inspectedSubagent.swarmId
-        ? thinkingProgress.swarm
-        : (currentMessages.find(
-            (message) => message.swarmState?.swarmId === inspectedSubagent.swarmId
-          )?.swarmState ?? null)
-      : null;
-  const inspectedAgent =
-    inspectedSwarm?.agents.find((agent) => agent.id === inspectedSubagent?.agentId) ?? null;
+  const openAgentEntries = useMemo(() => {
+    return inspectedSubagents.flatMap((item) => {
+      if (item.runKey !== currentRunKey) return [];
+      const swarm =
+        thinkingProgress?.mode === "swarm" && thinkingProgress.swarm.swarmId === item.swarmId
+          ? thinkingProgress.swarm
+          : (currentMessages.find((message) => message.swarmState?.swarmId === item.swarmId)
+              ?.swarmState ?? null);
+      const agent = swarm?.agents.find((candidate) => candidate.id === item.agentId) ?? null;
+      if (!swarm || !agent) return [];
+      const persistedRun =
+        !isTemporaryChat && activeConversationId && !isDraftConversationId(activeConversationId)
+          ? persistedSubagentsByConversation[activeConversationId]?.[agent.id]
+          : undefined;
+      return [{ swarm, agent, persistedRun }];
+    });
+  }, [
+    activeConversationId,
+    currentMessages,
+    currentRunKey,
+    inspectedSubagents,
+    isTemporaryChat,
+    persistedSubagentsByConversation,
+    thinkingProgress,
+  ]);
+  const inspectedSwarm = openAgentEntries[0]?.swarm ?? null;
+  const inspectedAgent = openAgentEntries[0]?.agent ?? null;
   const inspectedAgentId = inspectedAgent?.id ?? null;
+  const hasMultiAgentWorkspace =
+    openAgentEntries.length > 1 ||
+    (openAgentEntries.length === 1 && agentWorkspaceLayout === "full");
+  const workspaceGridSpec = resolveAgentWorkspaceGridSpec(
+    openAgentEntries.length,
+    agentWorkspaceLayout
+  );
 
   useEffect(() => {
     setSubagentFollowUpError(null);
@@ -1878,14 +1923,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       cancelled = true;
     };
   }, [activeConversationId, inspectedAgentId, isTemporaryChat, user?.uid]);
-
-  const inspectedPersistedRun =
-    !isTemporaryChat &&
-    activeConversationId &&
-    !isDraftConversationId(activeConversationId) &&
-    inspectedAgent
-      ? persistedSubagentsByConversation[activeConversationId]?.[inspectedAgent.id]
-      : undefined;
 
   const dispatchLegacyAgentFollowUp = useCallback(
     (agent: ChatSubagentNode, prompt: string) => {
@@ -2026,6 +2063,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     agentPreviewBounds.min,
     Math.min(agentPreviewBounds.max, agentPreviewWidth)
   );
+  const agentWorkspaceWidthCss =
+    agentWorkspaceLayout === "full"
+      ? "100%"
+      : openAgentEntries.length >= 4
+        ? `min(max(${effectiveAgentPreviewWidth}px, 64%), 72%)`
+        : openAgentEntries.length >= 2
+          ? `min(max(${effectiveAgentPreviewWidth}px, 56%), 66%)`
+          : undefined;
   const isEmptyChat = currentMessages.length === 0 && !isThinking;
   const handleModelChange = useCallback(
     (model: AiModelId) => {
@@ -2473,12 +2518,22 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       {activeView === "chat" ? (
         <main
           aria-label="Chat canvas"
+          style={
+            openAgentEntries.length > 0
+              ? ({
+                  "--agent-preview-width": `${effectiveAgentPreviewWidth}px`,
+                  ...(agentWorkspaceWidthCss
+                    ? { "--agent-workspace-width": agentWorkspaceWidthCss }
+                    : {}),
+                } as React.CSSProperties)
+              : undefined
+          }
           className={`relative flex h-full min-w-0 flex-1 flex-col justify-between bg-white md:my-2 md:mr-2 md:h-[calc(100%-1rem)] md:rounded-xl md:border md:border-[#ededed] ${
             !isSidebarOpen ? "md:ml-2" : ""
-          } ${diagramPreviewFullscreen ? "!z-[150] !overflow-visible" : "overflow-hidden"}`}
+          } ${openAgentEntries.length > 0 ? "has-agent-preview" : ""} ${diagramPreviewFullscreen ? "!z-[150] !overflow-visible" : "overflow-hidden"}`}
         >
           {/* Top Header Bar: Responsive Navigation, Brand, Temporary Chat Indicator & Profile */}
-          <header className="w-full min-h-[48px] flex items-center justify-between gap-3 px-4 sm:px-5 py-2 z-30 shrink-0 relative bg-white border-b-0">
+          <header className="chat-main-header w-full min-h-[48px] flex items-center justify-between gap-3 px-4 sm:px-5 py-2 z-30 shrink-0 relative bg-white border-b-0">
             {/* Left: Sidebar toggle (when sidebar closed) + Conversation Title with subtle dropdown chevron */}
             <div className="flex items-center gap-2 min-w-0">
               {!isSidebarOpen && (
@@ -2901,11 +2956,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             <>
               <div
                 ref={previewSplitRef}
-                className={`chat-preview-split relative flex min-h-0 flex-1 ${diagramPreviewFullscreen ? "overflow-visible" : "overflow-hidden"} ${diagramPreview ? "has-diagram-preview" : ""} ${inspectedAgent ? "has-agent-preview" : ""}`}
+                className={`chat-preview-split relative flex min-h-0 flex-1 ${diagramPreviewFullscreen ? "overflow-visible" : "overflow-hidden"} ${diagramPreview ? "has-diagram-preview" : ""} ${openAgentEntries.length > 0 ? "has-agent-preview" : ""}`}
                 style={
                   {
                     "--diagram-preview-width": `${diagramPreviewWidth ?? getDefaultPreviewWidth()}px`,
                     "--agent-preview-width": `${effectiveAgentPreviewWidth}px`,
+                    ...(agentWorkspaceWidthCss
+                      ? { "--agent-workspace-width": agentWorkspaceWidthCss }
+                      : {}),
                   } as React.CSSProperties
                 }
               >
@@ -2996,7 +3054,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           handleOpenProvidersTab();
                           return;
                         }
-                        handleSendMessage(chip, selectedModel);
+                        handleSendMessage(chip, selectedModel, selectedEffort);
                       }}
                       onEditMessage={handleEditMessage}
                       onRevertMessage={async (messageId) => {
@@ -3522,35 +3580,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     }}
                   />
                 )}
-                {inspectedAgent && inspectedSwarm && (
-                  <AgentInspectorDrawer
-                    swarm={inspectedSwarm}
-                    agent={inspectedAgent}
-                    onClose={handleCloseAgentInspector}
-                    onSelectAgent={(agentId) =>
-                      setInspectedSubagent((prev) => (prev ? { ...prev, agentId } : null))
-                    }
-                    childFollowUps={mergePersistedSubagentFollowUps(
-                      inspectedAgent,
-                      inspectedPersistedRun,
-                      currentMessages
-                    )}
-                    toolEvents={inspectedPersistedRun?.toolEvents}
-                    isSendingFollowUp={Boolean(
-                      !isTemporaryChat &&
-                      activeConversationId &&
-                      sendingSubagentKey === `${activeConversationId}:${inspectedAgent.id}`
-                    )}
-                    followUpError={subagentFollowUpError}
-                    onMessageAgent={handleMessageInspectedAgent}
-                    onCancelAgent={handleCancelAgent}
-                    onResizeStart={handleAgentPreviewResizeStart}
-                    onResizeByKeyboard={handleAgentPreviewResizeByKeyboard}
-                    previewWidth={effectiveAgentPreviewWidth}
-                    previewMinWidth={agentPreviewBounds.min}
-                    previewMaxWidth={agentPreviewBounds.max}
-                  />
-                )}
                 {diagramPreview && (
                   <>
                     <div
@@ -3698,6 +3727,141 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 )}
               </div>
             </>
+          )}
+          {!isEmptyChat && openAgentEntries.length === 1 && !hasMultiAgentWorkspace && (
+            <AgentInspectorDrawer
+              swarm={openAgentEntries[0]!.swarm}
+              agent={openAgentEntries[0]!.agent}
+              onClose={() => handleCloseAgentInspector(openAgentEntries[0]!.agent.id)}
+              headerActions={
+                <AgentWorkspaceLayoutMenu
+                  layout={agentWorkspaceLayout}
+                  onChangeLayout={setAgentWorkspaceLayout}
+                />
+              }
+              childFollowUps={mergePersistedSubagentFollowUps(
+                openAgentEntries[0]!.agent,
+                openAgentEntries[0]!.persistedRun,
+                currentMessages
+              )}
+              toolEvents={openAgentEntries[0]!.persistedRun?.toolEvents}
+              isSendingFollowUp={Boolean(
+                !isTemporaryChat &&
+                activeConversationId &&
+                sendingSubagentKey === `${activeConversationId}:${openAgentEntries[0]!.agent.id}`
+              )}
+              followUpError={subagentFollowUpError}
+              onMessageAgent={handleMessageInspectedAgent}
+              onCancelAgent={handleCancelAgent}
+              onResizeStart={handleAgentPreviewResizeStart}
+              onResizeByKeyboard={handleAgentPreviewResizeByKeyboard}
+              previewWidth={effectiveAgentPreviewWidth}
+              previewMinWidth={agentPreviewBounds.min}
+              previewMaxWidth={agentPreviewBounds.max}
+            />
+          )}
+          {!isEmptyChat && openAgentEntries.length > 0 && hasMultiAgentWorkspace && (
+            <section
+              aria-label="Subagent workspace"
+              data-testid="agent-workspace-grid"
+              className={`agent-preview-pane fixed inset-0 z-[70] flex min-h-0 flex-col border-l border-neutral-200 bg-white text-neutral-800 ${
+                agentWorkspaceLayout === "full" ? "is-full-workspace" : ""
+              }`}
+            >
+              {agentWorkspaceLayout !== "full" && (
+                <div
+                  role="separator"
+                  aria-label="Resize subagent preview"
+                  aria-orientation="vertical"
+                  aria-valuemin={agentPreviewBounds.min}
+                  aria-valuemax={agentPreviewBounds.max}
+                  aria-valuenow={effectiveAgentPreviewWidth}
+                  tabIndex={0}
+                  onPointerDown={handleAgentPreviewResizeStart}
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowLeft") {
+                      event.preventDefault();
+                      handleAgentPreviewResizeByKeyboard(24);
+                    } else if (event.key === "ArrowRight") {
+                      event.preventDefault();
+                      handleAgentPreviewResizeByKeyboard(-24);
+                    }
+                  }}
+                  className="agent-preview-resizer absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400"
+                />
+              )}
+              <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-neutral-100 bg-white px-4 sm:px-5">
+                <div className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-neutral-600 tabular-nums">
+                  <span>
+                    {openAgentEntries.length}{" "}
+                    {openAgentEntries.length === 1 ? "subagent" : "subagents"}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <AgentWorkspaceLayoutMenu
+                    layout={agentWorkspaceLayout}
+                    onChangeLayout={setAgentWorkspaceLayout}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleCloseAgentInspector()}
+                    className="rounded-md border-0 bg-transparent px-2 py-1 text-[11.5px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    Close all
+                  </button>
+                </div>
+              </div>
+              <div
+                className={`grid min-h-0 flex-1 gap-px bg-neutral-200 ${
+                  workspaceGridSpec.scrollableRows ? "overflow-y-auto" : "overflow-hidden"
+                } ${workspaceGridSpec.scrollableColumns ? "overflow-x-auto" : ""}`}
+                style={{
+                  gridTemplateColumns: workspaceGridSpec.scrollableColumns
+                    ? undefined
+                    : `repeat(${workspaceGridSpec.columns}, minmax(0, 1fr))`,
+                  gridAutoFlow: workspaceGridSpec.scrollableColumns ? "column" : "row",
+                  gridAutoColumns: workspaceGridSpec.scrollableColumns
+                    ? "minmax(300px, 1fr)"
+                    : undefined,
+                  gridAutoRows: workspaceGridSpec.scrollableRows
+                    ? "minmax(300px, 1fr)"
+                    : "minmax(0, 1fr)",
+                }}
+              >
+                {openAgentEntries.map((entry, index) => (
+                  <div
+                    key={`${entry.swarm.swarmId}:${entry.agent.id}`}
+                    className="min-h-0 min-w-0 bg-white"
+                    style={
+                      workspaceGridSpec.heroLeftTriple && index === 0
+                        ? { gridRow: "span 2 / span 2" }
+                        : undefined
+                    }
+                  >
+                    <AgentInspectorDrawer
+                      embedded
+                      swarm={entry.swarm}
+                      agent={entry.agent}
+                      onClose={() => handleCloseAgentInspector(entry.agent.id)}
+                      childFollowUps={mergePersistedSubagentFollowUps(
+                        entry.agent,
+                        entry.persistedRun,
+                        currentMessages
+                      )}
+                      toolEvents={entry.persistedRun?.toolEvents}
+                      isSendingFollowUp={Boolean(
+                        !isTemporaryChat &&
+                        activeConversationId &&
+                        sendingSubagentKey === `${activeConversationId}:${entry.agent.id}`
+                      )}
+                      followUpError={subagentFollowUpError}
+                      onMessageAgent={handleMessageInspectedAgent}
+                      onCancelAgent={handleCancelAgent}
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
         </main>
       ) : null}

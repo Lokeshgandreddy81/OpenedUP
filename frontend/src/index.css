@@ -1645,7 +1645,7 @@ select:focus-visible,
   margin-right: auto;
   margin-left: auto;
 }
-.assistant-code-answer-editor .assistant-table-scroll {
+.assistant-code-answer-editor .assistant-table-region {
   width: min(100%, 64rem);
   max-height: min(70vh, 56rem);
   margin-right: auto;
@@ -2109,11 +2109,11 @@ select:focus-visible,
   border-radius: 999px;
   background: #d6d3cc;
 }
-.assistant-table-scroll {
+.assistant-table-region {
   width: 100%;
   max-width: 100%;
   max-height: min(32rem, 70vh);
-  overflow-x: auto;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #d4d4d4 transparent;
@@ -2127,24 +2127,15 @@ select:focus-visible,
   padding: 0;
 }
 .assistant-markdown-table-frame {
+  display: none;
   margin: 1.15rem 0 1.35rem;
   border: 1px solid #e7e7e7;
   border-radius: 12px;
   background: #fafafa;
-  /* The frame is also the local scroll region; keep overflow-x auto so wide
-     tables scroll here instead of being clipped or widening the page. */
-  overflow-x: auto;
+  overflow-x: hidden;
   overflow-y: auto;
 }
-.assistant-table-scroll::-webkit-scrollbar {
-  height: 5px;
-  width: 5px;
-}
-.assistant-table-scroll::-webkit-scrollbar-thumb {
-  background: #d4d4d4;
-  border-radius: 9999px;
-}
-.assistant-table-scroll table {
+.assistant-table-region table {
   width: 100%;
   min-width: 100%;
   border-collapse: separate;
@@ -2157,7 +2148,7 @@ select:focus-visible,
   background: transparent;
   table-layout: fixed;
 }
-.assistant-table-scroll th {
+.assistant-table-region th {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -2172,16 +2163,10 @@ select:focus-visible,
   white-space: normal;
   text-wrap: pretty;
 }
-.assistant-table-scroll th:first-child {
+.assistant-table-region th:first-child {
   border-bottom-color: rgba(226, 232, 240, 0.9);
 }
-.assistant-table-scroll.assistant-markdown-table th:first-child {
-  min-width: 7rem;
-}
-.assistant-table-scroll.assistant-markdown-table th:not(:first-child) {
-  min-width: 7.5rem;
-}
-.assistant-table-scroll.assistant-markdown-table thead th {
+.assistant-table-region.assistant-markdown-table thead th {
   background: #fafafa;
   color: #5c5c5c;
   font-size: 13px;
@@ -2203,7 +2188,7 @@ select:focus-visible,
   z-index: 1;
   background: #ffffff;
 }
-.assistant-table-scroll td {
+.assistant-table-region td {
   padding: 0.625rem 0.75rem;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   vertical-align: top;
@@ -2217,14 +2202,10 @@ select:focus-visible,
   word-break: normal;
   overflow-wrap: anywhere;
 }
-.assistant-table-scroll td:first-child {
+.assistant-table-region td:first-child {
   font-weight: 530;
   color: #161616;
   background: #ffffff;
-  min-width: 7rem;
-}
-.assistant-table-scroll td:not(:first-child) {
-  min-width: 7.5rem;
 }
 .assistant-markdown-table tbody tr:nth-child(even) td {
   background-color: #ffffff;
@@ -2243,7 +2224,7 @@ select:focus-visible,
 .assistant-markdown-table tr:last-child td {
   border-bottom: 0;
 }
-.agent-trace-output .assistant-table-scroll th {
+.agent-trace-output .assistant-table-region th {
   padding: 0.55rem 0.65rem 0.65rem;
   border-bottom: 0;
   background-color: #f4f4f1;
@@ -2251,26 +2232,26 @@ select:focus-visible,
   letter-spacing: 0;
   text-transform: none;
 }
-.agent-trace-output .assistant-table-scroll.assistant-markdown-table thead th:first-child {
+.agent-trace-output .assistant-table-region.assistant-markdown-table thead th:first-child {
   background-color: #f4f4f1;
 }
-.agent-trace-output .assistant-table-scroll td {
+.agent-trace-output .assistant-table-region td {
   padding: 0.65rem;
   border-bottom: 0;
 }
-.agent-trace-output .assistant-table-scroll tbody tr:nth-child(even) td {
+.agent-trace-output .assistant-table-region tbody tr:nth-child(even) td {
   background-color: #f8f8f6;
 }
-.agent-trace-output .assistant-table-scroll tbody tr:nth-child(odd) td {
+.agent-trace-output .assistant-table-region tbody tr:nth-child(odd) td {
   background-color: #fcfcfb;
 }
-.agent-trace-output .assistant-table-scroll.assistant-markdown-table tbody tr:nth-child(even) > :first-child {
+.agent-trace-output .assistant-table-region.assistant-markdown-table tbody tr:nth-child(even) > :first-child {
   background-color: #f8f8f6;
 }
-.agent-trace-output .assistant-table-scroll.assistant-markdown-table tbody tr:nth-child(odd) > :first-child {
+.agent-trace-output .assistant-table-region.assistant-markdown-table tbody tr:nth-child(odd) > :first-child {
   background-color: #fcfcfb;
 }
-.agent-trace-output .assistant-table-scroll tr:hover td {
+.agent-trace-output .assistant-table-region tr:hover td {
   background-color: transparent;
 }
 .agent-trace-output .assistant-streaming-caret {
@@ -2283,6 +2264,7 @@ select:focus-visible,
   border-bottom: 0;
 }
 .assistant-mobile-table {
+  display: grid;
   min-width: 0;
   gap: 0.65rem;
   margin: 0.9rem 0 1.15rem;
@@ -2318,6 +2300,26 @@ select:focus-visible,
   font-size: 0.84rem;
   line-height: 1.5;
   overflow-wrap: break-word;
+}
+.assistant-educational-table .assistant-table-region {
+  display: none;
+}
+.assistant-educational-table-cards {
+  display: block;
+}
+@container (min-width: 44rem) {
+  .assistant-markdown-table-frame {
+    display: block;
+  }
+  .assistant-mobile-table {
+    display: none;
+  }
+  .assistant-educational-table .assistant-table-region {
+    display: block;
+  }
+  .assistant-educational-table-cards {
+    display: none;
+  }
 }
 .comparison-workspace-toolbar {
   display: flex;
@@ -2641,16 +2643,6 @@ select:focus-visible,
     grid-template-columns: 1fr;
   }
 
-  .assistant-table-scroll.assistant-markdown-table th:first-child,
-  .assistant-table-scroll.assistant-markdown-table td:first-child {
-    min-width: 6.25rem;
-  }
-
-  .assistant-table-scroll.assistant-markdown-table th:not(:first-child),
-  .assistant-table-scroll.assistant-markdown-table td:not(:first-child) {
-    min-width: 6.5rem;
-  }
-
   .assistant-markdown pre {
     padding: 0.5rem 0.7rem 0.6rem;
     font-size: 12px;
@@ -2667,10 +2659,17 @@ select:focus-visible,
 }
 
 @media (min-width: 1280px) {
+  .chat-main-header,
   .chat-preview-main,
   .chat-diagram-preview,
   .agent-preview-pane {
     transition: width 220ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+
+  .has-agent-preview > .chat-main-header {
+    width: calc(
+      100% - var(--agent-workspace-width, min(var(--agent-preview-width, 560px), 52%))
+    );
   }
 
   .agent-preview-resizer {
@@ -2678,7 +2677,9 @@ select:focus-visible,
   }
 
   .chat-preview-split.has-agent-preview .chat-preview-main {
-    width: calc(100% - min(var(--agent-preview-width, 560px), 52%));
+    width: calc(
+      100% - var(--agent-workspace-width, min(var(--agent-preview-width, 560px), 52%))
+    );
     flex: 0 0 auto;
   }
 
@@ -2693,9 +2694,15 @@ select:focus-visible,
   .agent-preview-pane {
     position: absolute;
     inset: 0 0 0 auto;
-    z-index: 20;
-    width: min(var(--agent-preview-width, 560px), 52%);
+    z-index: 35;
+    width: var(--agent-workspace-width, min(var(--agent-preview-width, 560px), 52%));
     min-width: min(20rem, 40%);
+  }
+
+  .agent-preview-pane.is-full-workspace {
+    inset: 0;
+    width: 100%;
+    border-left: 0;
   }
 
   .agent-preview-resizer::after {
