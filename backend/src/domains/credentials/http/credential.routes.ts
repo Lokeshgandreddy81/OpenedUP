@@ -8,11 +8,13 @@ import { asyncHandler } from "../../../platform/http/middleware/asyncHandler.js"
 import { createRateLimiter } from "../../../platform/http/middleware/rateLimiter.js";
 import {
   listCredentials,
+  getCapabilities,
   putCredential,
   removeCredential,
   updateCredentialEndpoint,
   getAttestation,
   checkGoogleModelAccess,
+  checkProviderModels,
 } from "./credential.controller.js";
 
 export const credentialRouter = Router();
@@ -34,11 +36,17 @@ const mutationRateLimiter = createRateLimiter({
 credentialRouter.use(readRateLimiter);
 
 credentialRouter.get("/", asyncHandler(listCredentials));
+credentialRouter.get("/capabilities", getCapabilities);
 credentialRouter.get("/attestation", getAttestation);
 credentialRouter.post(
   "/google/models/check",
   mutationRateLimiter,
   asyncHandler(checkGoogleModelAccess)
+);
+credentialRouter.post(
+  "/:provider/models/check",
+  mutationRateLimiter,
+  asyncHandler(checkProviderModels)
 );
 credentialRouter.put(
   "/",

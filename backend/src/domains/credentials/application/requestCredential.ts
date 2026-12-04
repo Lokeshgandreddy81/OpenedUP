@@ -1,10 +1,24 @@
 import type { Request } from "express";
-import { getModelMeta, type ChatRequest, type ProviderId } from "@charan-interiors/contracts";
-import { sanitizeApiKey, sanitizeBaseUrl } from "../../../platform/config/index.js";
+import {
+  getModelMeta,
+  MODEL_REGISTRY,
+  type ChatRequest,
+  type ProviderId,
+} from "@charan-interiors/contracts";
+import { isValidApiKey, sanitizeApiKey, sanitizeBaseUrl } from "../../../platform/config/index.js";
 import { CredentialDecryptionError, getProviderCredential } from "./credentialVault.js";
 import { logEvent } from "../../../platform/observability/logger.js";
 
 export type ProviderModelRequest = Pick<ChatRequest, "model" | "customModel" | "customProvider">;
+
+/**
+ * Optional host-configured key restricted exclusively to verified catalog Free ($0/M) models.
+ * Paid and custom models remain strictly BYOK with zero server key fallback.
+ */
+export function getConfiguredFreeTierKey(): string | undefined {
+  const candidate = process.env["OPENROUTER_FREE_API_KEY"]?.trim();
+  return isValidApiKey(candidate) ? candidate : undefined;
+}
 
 export function providerForModelRequest(payload: ProviderModelRequest): ProviderId {
   return payload.model === "custom-model"
@@ -40,8 +54,13 @@ export async function resolveRequestProviderCredential(
     }
   }
 
+  const userKey = headerApiKey?.trim() || savedCredential?.apiKey;
+  const isCatalogFreeModel =
+    payload.model !== "custom-model" && MODEL_REGISTRY[payload.model]?.isFree === true;
+  const apiKey = userKey || (isCatalogFreeModel ? getConfiguredFreeTierKey() : undefined);
+
   return {
-    apiKey: headerApiKey?.trim() || savedCredential?.apiKey,
+    apiKey,
     baseUrl: headerBaseUrl?.trim() || savedCredential?.baseUrl,
   };
 }

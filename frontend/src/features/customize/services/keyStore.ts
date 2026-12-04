@@ -11,6 +11,18 @@ const CUSTOM_PROVIDER_STORAGE_KEY = "openedup_byok_custom_provider_v1";
 const SYNC_BEACON_KEY = "openedup_byok_sync_beacon_v1";
 const SYNC_EVENT = "openedup-byok-sync";
 
+export interface DiscoveredProviderModel {
+  id: string;
+  name: string;
+}
+
+export interface ProviderModelsCheckResult {
+  valid: boolean;
+  provider: ProviderId;
+  available: Record<string, boolean>;
+  discoveredModels: DiscoveredProviderModel[];
+}
+
 export type StoredKeysMap = Partial<Record<ProviderId, string>>;
 export type StoredUrlsMap = Partial<Record<ProviderId, string>>;
 type StoredUrlGroups = Record<string, StoredUrlsMap>;
@@ -121,7 +133,14 @@ let activeAccountUserId: string | undefined;
 const cachedAccountProvidersByUser = new Map<string, ProviderId[]>();
 const unavailableProvidersByUser = new Map<string, ProviderId[]>();
 const providerStatusUnavailableByUser = new Map<string, boolean>();
+const freeModelsAvailableByUser = new Map<string, boolean>();
+const discoveredModelsByUser = new Map<
+  string,
+  Partial<Record<ProviderId, DiscoveredProviderModel[]>>
+>();
+const availabilityByUser = new Map<string, Partial<Record<ProviderId, Record<string, boolean>>>>();
 const pendingCredentialsFetches = new Map<string, Promise<ProviderId[]>>();
+const pendingCapabilityFetches = new Map<string, Promise<boolean>>();
 
 export function fetchAccountCredentialRequest(
   userId: string,
@@ -142,6 +161,177 @@ function notifySync(includeCrossTab = true): void {
       /* ignore storage quota or private browsing errors */
     }
   }
+}
+
+export async function fetchFreeModelsCapability(
+  userId?: string,
+  fetchCredentials: typeof authenticatedChatFetch = authenticatedChatFetch
+): Promise<boolean> {
+  if (!userId) return false;
+  if (freeModelsAvailableByUser.has(userId)) {
+    return freeModelsAvailableByUser.get(userId) === true;
+  }
+  const pending = pendingCapabilityFetches.get(userId);
+  if (pending) return pending;
+
+  const request = (async () => {
+    try {
+      const response = await fetchAccountCredentialRequest(
+        userId,
+        "/api/credentials/capabilities",
+        {},
+        fetchCredentials
+      );
+      if (!response.ok) return false;
+      const payload = (await response.json().catch(() => null)) as {
+        freeModelsAvailable?: unknown;
+      } | null;
+      const available = payload?.freeModelsAvailable === true;
+      freeModelsAvailableByUser.set(userId, available);
+      if (activeAccountUserId === userId && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(SYNC_EVENT));
+      }
+      return available;
+    } catch {
+      return false;
+    } finally {
+      pendingCapabilityFetches.delete(userId);
+    }
+  })();
+
+  pendingCapabilityFetches.set(userId, request);
+  return request;
+}
+
+export interface ProviderModelTestResult {
+  modelId: string;
+  ok: boolean;
+  message: string;
+}
+
+export async function verifyAndFetchProviderModels(
+  provider: ProviderId,
+  options: {
+    userId?: string;
+    apiKey?: string;
+    baseUrl?: string;
+    fetchCredentials?: typeof authenticatedChatFetch;
+  } = {}
+): Promise<ProviderModelsCheckResult> {
+  const userId = options.userId;
+  if (!userId) {
+    throw new Error("Sign in to verify a provider key against upstream APIs.");
+  }
+  const fetchFn = options.fetchCredentials ?? authenticatedChatFetch;
+  const endpoint =
+    provider === "google"
+      ? "/api/credentials/google/models/check"
+      : `/api/credentials/${encodeURIComponent(provider)}/models/check`;
+  const response = await fetchAccountCredentialRequest(
+    userId,
+    endpoint,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(options.apiKey?.trim() ? { apiKey: options.apiKey.trim() } : {}),
+        ...(options.baseUrl?.trim() ? { baseUrl: options.baseUrl.trim() } : {}),
+      }),
+    },
+    fetchFn
+  );
+  const payload = (await response.json().catch(() => null)) as {
+    error?: unknown;
+    valid?: unknown;
+    models?: Array<{ id?: unknown; available?: unknown }>;
+    discoveredModels?: Array<{ id?: unknown; name?: unknown }>;
+  } | null;
+  if (!response.ok) {
+    throw new Error(
+      typeof payload?.error === "string"
+        ? payload.error
+        : `Could not verify ${PROVIDER_CATALOG[provider].name} API key.`
+    );
+  }
+
+  const available = Object.fromEntries(
+    (payload?.models ?? [])
+      .filter((m) => typeof m.id === "string")
+      .map((m) => [m.id as string, m.available === true])
+  );
+  const discoveredModels: DiscoveredProviderModel[] = (payload?.discoveredModels ?? [])
+    .filter((m) => typeof m.id === "string" && m.id.trim().length > 0)
+    .map((m) => ({
+      id: (m.id as string).trim(),
+      name: typeof m.name === "string" && m.name.trim() ? m.name.trim() : (m.id as string).trim(),
+    }));
+
+  const prevAvail = availabilityByUser.get(userId) ?? {};
+  availabilityByUser.set(userId, { ...prevAvail, [provider]: available });
+  const prevDisc = discoveredModelsByUser.get(userId) ?? {};
+  discoveredModelsByUser.set(userId, { ...prevDisc, [provider]: discoveredModels });
+  if (activeAccountUserId === userId && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(SYNC_EVENT));
+  }
+
+  return {
+    valid: payload?.valid !== false,
+    provider,
+    available,
+    discoveredModels,
+  };
+}
+
+export async function verifyProviderModelProbe(
+  provider: ProviderId,
+  modelId: string,
+  options: {
+    userId?: string;
+    apiKey?: string;
+    baseUrl?: string;
+    fetchCredentials?: typeof authenticatedChatFetch;
+  } = {}
+): Promise<ProviderModelTestResult> {
+  const userId = options.userId;
+  if (!userId) {
+    throw new Error("Sign in to test this model against upstream APIs.");
+  }
+  const fetchFn = options.fetchCredentials ?? authenticatedChatFetch;
+  const endpoint =
+    provider === "google"
+      ? "/api/credentials/google/models/check"
+      : `/api/credentials/${encodeURIComponent(provider)}/models/check`;
+  const response = await fetchAccountCredentialRequest(
+    userId,
+    endpoint,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        modelId,
+        ...(options.apiKey?.trim() ? { apiKey: options.apiKey.trim() } : {}),
+        ...(options.baseUrl?.trim() ? { baseUrl: options.baseUrl.trim() } : {}),
+      }),
+    },
+    fetchFn
+  );
+  const payload = (await response.json().catch(() => null)) as {
+    error?: unknown;
+    test?: { ok?: unknown; message?: unknown; modelId?: unknown };
+  } | null;
+  if (!response.ok) {
+    throw new Error(
+      typeof payload?.error === "string" ? payload.error : `Could not test ${modelId}.`
+    );
+  }
+  return {
+    modelId,
+    ok: payload?.test?.ok === true,
+    message:
+      typeof payload?.test?.message === "string"
+        ? payload.test.message
+        : "Model connectivity test completed.",
+  };
 }
 
 export async function fetchAccountProviders(
@@ -344,6 +534,13 @@ export function hasKeyForModel(
   modelId: string,
   userId: string | null | undefined = activeAccountUserId
 ): boolean {
+  const meta = getModelMeta(modelId);
+  if (meta.isFree && modelId !== "custom-model") {
+    return (
+      hasKeyForProvider("custom", userId) ||
+      (userId ? freeModelsAvailableByUser.get(userId) === true : false)
+    );
+  }
   const { provider } = getKeyForModel(modelId, userId);
   return hasKeyForProvider(provider, userId);
 }
@@ -361,7 +558,7 @@ export function getKeyForModel(
   const provider =
     modelId === "custom-model" ? getCustomModelProvider() : getModelMeta(modelId).provider;
   const storedKeys = getStoredKeys();
-  const keys: StoredKeysMap = storedKeys[provider]?.trim() ? storedKeys : (userId ? {} : storedKeys);
+  const keys: StoredKeysMap = storedKeys[provider]?.trim() ? storedKeys : userId ? {} : storedKeys;
   const urls = getStoredBaseUrls(userId);
   const providerMeta = PROVIDER_CATALOG[provider] ?? PROVIDER_CATALOG.custom;
 
@@ -420,8 +617,8 @@ export function useProviderKeys() {
   const [unavailableProviders, setUnavailableProviders] = useState<ProviderId[]>(() =>
     user?.uid ? (unavailableProvidersByUser.get(user.uid) ?? []) : []
   );
-  const [providerStatusUnavailable, setProviderStatusUnavailable] = useState(
-    () => Boolean(user?.uid && providerStatusUnavailableByUser.get(user.uid))
+  const [providerStatusUnavailable, setProviderStatusUnavailable] = useState(() =>
+    Boolean(user?.uid && providerStatusUnavailableByUser.get(user.uid))
   );
   const [accountProvidersOwnerId, setAccountProvidersOwnerId] = useState<string | undefined>(
     user?.uid
@@ -430,6 +627,7 @@ export function useProviderKeys() {
   const [customModelProvider, setCustomModelProviderState] = useState(() =>
     getCustomModelProvider()
   );
+  const [, setDiscoveryTick] = useState(0);
   const lastUserIdRef = useRef<string | null | undefined>(undefined);
   const currentUserId = user?.uid;
   const currentUserIdRef = useRef<string | undefined>(currentUserId);
@@ -459,6 +657,7 @@ export function useProviderKeys() {
     setAccountProvidersOwnerId(currentUserId);
     setCustomModelIdState(getCustomModelId());
     setCustomModelProviderState(getCustomModelProvider());
+    setDiscoveryTick((value) => value + 1);
   }, [currentUserId]);
 
   useEffect(() => {
@@ -499,6 +698,7 @@ export function useProviderKeys() {
           setProviderStatusUnavailable(Boolean(providerStatusUnavailableByUser.get(currentUserId)));
         }
       });
+      void fetchFreeModelsCapability(currentUserId);
     }
     return () => {
       isCurrentAccount = false;
@@ -659,11 +859,26 @@ export function useProviderKeys() {
 
   const hasKeyForModelHook = useCallback(
     (modelId: string) => {
+      const meta = getModelMeta(modelId);
+      if (meta.isFree && modelId !== "custom-model") {
+        return (
+          hasKey("custom") ||
+          (currentUserId ? freeModelsAvailableByUser.get(currentUserId) === true : false)
+        );
+      }
       const { provider } = getKeyForModel(modelId, currentUserId ?? null);
       return hasKey(provider);
     },
     [currentUserId, hasKey]
   );
+
+  const freeModelsAvailable = currentUserId
+    ? freeModelsAvailableByUser.get(currentUserId) === true
+    : false;
+  const discoveredModelsByProvider =
+    (currentUserId ? discoveredModelsByUser.get(currentUserId) : undefined) ?? {};
+  const providerAvailabilityByProvider =
+    (currentUserId ? availabilityByUser.get(currentUserId) : undefined) ?? {};
 
   const hasAccountKey = useCallback(
     (provider: ProviderId) =>
@@ -698,6 +913,20 @@ export function useProviderKeys() {
     connectedCount,
     unavailableProviders,
     providerStatusUnavailable,
+    freeModelsAvailable,
+    hasAccessToFreeModels: hasKey("custom") || freeModelsAvailable,
+    discoveredModelsByProvider,
+    providerAvailabilityByProvider,
+    verifyAndFetchModels: useCallback(
+      (provider: ProviderId, opts?: { apiKey?: string; baseUrl?: string }) =>
+        verifyAndFetchProviderModels(provider, { userId: currentUserIdRef.current, ...opts }),
+      []
+    ),
+    testProviderModel: useCallback(
+      (provider: ProviderId, modelId: string, opts?: { apiKey?: string; baseUrl?: string }) =>
+        verifyProviderModelProbe(provider, modelId, { userId: currentUserIdRef.current, ...opts }),
+      []
+    ),
     setProviderKey,
     setProviderEndpoint,
     deleteProviderKey,

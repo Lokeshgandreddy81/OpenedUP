@@ -104,6 +104,10 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
     connectedCount,
     unavailableProviders,
     providerStatusUnavailable,
+    discoveredModelsByProvider,
+    providerAvailabilityByProvider,
+    verifyAndFetchModels,
+    testProviderModel,
     setProviderKey,
     setProviderEndpoint,
     setCustomModel,
@@ -120,6 +124,18 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
   const [isSavingMap, setIsSavingMap] = useState<Partial<Record<ProviderId, boolean>>>({});
   const [saveErrorMap, setSaveErrorMap] = useState<Partial<Record<ProviderId, string>>>({});
   const [selectedModelMap, setSelectedModelMap] = useState<Partial<Record<ProviderId, string>>>({});
+  const [providerVerifyState, setProviderVerifyState] = useState<
+    Partial<
+      Record<
+        ProviderId,
+        {
+          loading: boolean;
+          valid: boolean | null;
+          error: string | null;
+        }
+      >
+    >
+  >({});
   const [googleModelAccess, setGoogleModelAccess] = useState<{
     loading: boolean;
     available: Record<string, boolean> | null;
@@ -127,6 +143,9 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
   }>({ loading: false, available: null, error: null });
   const [googleModelTests, setGoogleModelTests] = useState<
     Record<string, { loading: boolean; ok: boolean | null; message: string | null }>
+  >({});
+  const [providerModelTests, setProviderModelTests] = useState<
+    Partial<Record<ProviderId, { loading: boolean; ok: boolean | null; message: string | null }>>
   >({});
   const [openModelDropdownId, setOpenModelDropdownId] = useState<ProviderId | null>(null);
   const [customProviderDropdownOpen, setCustomProviderDropdownOpen] = useState(false);
@@ -148,6 +167,8 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
     setOpenModelDropdownId(null);
     setGoogleModelAccess({ loading: false, available: null, error: null });
     setGoogleModelTests({});
+    setProviderVerifyState({});
+    setProviderModelTests({});
   }, [userId]);
 
   // Skills synchronization
@@ -256,12 +277,10 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
         return next;
       });
 
-      if (providerId === "google") {
-        try {
-          await handleCheckGoogleModelAccess();
-        } catch {
-          // Diagnostic check only; does not block key persistence
-        }
+      try {
+        await handleVerifyProviderModels(providerId);
+      } catch {
+        // Diagnostic verification should never roll back saved credentials.
       }
     } catch (error) {
       if (currentUserIdRef.current !== userId) return;
@@ -278,6 +297,87 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
       setIsSavingMap((prev) =>
         currentUserIdRef.current === userId ? { ...prev, [providerId]: false } : prev
       );
+    }
+  };
+
+  const handleTestProviderModel = async (providerId: ProviderId, modelId: string) => {
+    if (!userId || currentUserIdRef.current !== userId || !modelId.trim()) return;
+    const requestUserId = userId;
+    const draftKey = visibleDraftKeys[providerId]?.trim();
+    const draftUrl = visibleDraftUrls[providerId]?.trim() || baseUrls[providerId]?.trim();
+    setProviderModelTests((prev) => ({
+      ...prev,
+      [providerId]: { loading: true, ok: null, message: null },
+    }));
+    try {
+      const result = await testProviderModel(providerId, modelId, {
+        ...(draftKey ? { apiKey: draftKey } : {}),
+        ...(draftUrl ? { baseUrl: draftUrl } : {}),
+      });
+      if (currentUserIdRef.current !== requestUserId) return;
+      setProviderModelTests((prev) => ({
+        ...prev,
+        [providerId]: { loading: false, ok: result.ok, message: result.message },
+      }));
+    } catch (error) {
+      if (currentUserIdRef.current !== requestUserId) return;
+      setProviderModelTests((prev) => ({
+        ...prev,
+        [providerId]: {
+          loading: false,
+          ok: false,
+          message: error instanceof Error ? error.message : "Could not test this model.",
+        },
+      }));
+    }
+  };
+
+  const handleVerifyProviderModels = async (providerId: ProviderId) => {
+    if (providerId === "google") {
+      await handleCheckGoogleModelAccess();
+      return;
+    }
+    if (!userId || currentUserIdRef.current !== userId) {
+      setProviderVerifyState((prev) => ({
+        ...prev,
+        [providerId]: {
+          loading: false,
+          valid: false,
+          error: "Sign in to verify the provider key against upstream APIs.",
+        },
+      }));
+      return;
+    }
+    const requestUserId = userId;
+    const draftKey = visibleDraftKeys[providerId]?.trim();
+    const draftUrl = visibleDraftUrls[providerId]?.trim() || baseUrls[providerId]?.trim();
+    setProviderVerifyState((prev) => ({
+      ...prev,
+      [providerId]: { loading: true, valid: null, error: null },
+    }));
+    try {
+      const result = await verifyAndFetchModels(providerId, {
+        ...(draftKey ? { apiKey: draftKey } : {}),
+        ...(draftUrl ? { baseUrl: draftUrl } : {}),
+      });
+      if (currentUserIdRef.current !== requestUserId) return;
+      setProviderVerifyState((prev) => ({
+        ...prev,
+        [providerId]: { loading: false, valid: result.valid, error: null },
+      }));
+    } catch (error) {
+      if (currentUserIdRef.current !== requestUserId) return;
+      setProviderVerifyState((prev) => ({
+        ...prev,
+        [providerId]: {
+          loading: false,
+          valid: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : `Could not verify ${PROVIDER_CATALOG[providerId].name} key.`,
+        },
+      }));
     }
   };
 
@@ -336,8 +436,7 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
           [modelId]: {
             loading: false,
             ok: result.ok === true,
-            message:
-              typeof result.message === "string" ? result.message : "Model test completed.",
+            message: typeof result.message === "string" ? result.message : "Model test completed.",
           },
         }));
         setGoogleModelAccess((previous) => ({ ...previous, loading: false }));
@@ -382,6 +481,11 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
         setGoogleModelAccess({ loading: false, available: null, error: null });
         setGoogleModelTests({});
       }
+      setProviderVerifyState((prev) => {
+        const next = { ...prev };
+        delete next[providerId];
+        return next;
+      });
       setDraftKeys((prev) => {
         if (currentUserIdRef.current !== userId) return prev;
         const next = { ...prev };
@@ -969,13 +1073,22 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
             </div>
 
             {providerStatusUnavailable && (
-              <div role="status" className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
-                Provider status could not be refreshed. Showing the last known connections; retry when your connection is available.
+              <div
+                role="status"
+                className="mb-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700"
+              >
+                Provider status could not be refreshed. Showing the last known connections; retry
+                when your connection is available.
               </div>
             )}
             {unavailableProviders.length > 0 && (
-              <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-                <strong>Some saved keys need attention.</strong> The vault could not open keys for {unavailableProviders.map((id) => PROVIDER_CATALOG[id].name).join(", ")}. Re-enter and save those keys to restore access.
+              <div
+                role="alert"
+                className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+              >
+                <strong>Some saved keys need attention.</strong> The vault could not open keys for{" "}
+                {unavailableProviders.map((id) => PROVIDER_CATALOG[id].name).join(", ")}. Re-enter
+                and save those keys to restore access.
               </div>
             )}
 
@@ -1247,8 +1360,109 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                             </div>
                           </div>
 
-                          {/* Models Dropdown - Neat & Clean Custom Dropdown (hidden on custom/OpenRouter where Model ID is configured directly) */}
+                          {/* Models & Live Verification */}
                           <div className="min-w-0 flex flex-col gap-4">
+                            {provider.id !== "google" &&
+                              (() => {
+                                const verifyState = providerVerifyState[provider.id];
+                                const testState = providerModelTests[provider.id];
+                                const discovered = discoveredModelsByProvider[provider.id] ?? [];
+                                const probeModelId =
+                                  provider.id === "custom"
+                                    ? customModelId.trim() || discovered[0]?.id || ""
+                                    : resolveLiveModelId(
+                                        selectedModelMap[provider.id] ||
+                                          models[0]?.id ||
+                                          discovered[0]?.id ||
+                                          ""
+                                      );
+                                return (
+                                  <div className="flex flex-col gap-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="text-[12px] font-medium text-neutral-700">
+                                        Live provider verification
+                                      </span>
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            void handleVerifyProviderModels(provider.id)
+                                          }
+                                          disabled={Boolean(verifyState?.loading)}
+                                          className="inline-flex h-8 items-center justify-center rounded-lg bg-neutral-100 px-3 text-[11.5px] font-medium text-neutral-800 transition-colors hover:bg-neutral-200 disabled:cursor-wait disabled:opacity-60"
+                                        >
+                                          {verifyState?.loading
+                                            ? "Verifying…"
+                                            : "Verify key & list models"}
+                                        </button>
+                                        {probeModelId && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              void handleTestProviderModel(
+                                                provider.id,
+                                                probeModelId
+                                              )
+                                            }
+                                            disabled={Boolean(testState?.loading)}
+                                            className="inline-flex h-8 items-center justify-center rounded-lg border border-neutral-200 bg-white px-2.5 text-[11.5px] font-medium text-neutral-700 transition-colors hover:bg-neutral-50 disabled:cursor-wait disabled:opacity-60"
+                                          >
+                                            {testState?.loading ? "Testing…" : "Test response"}
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                    {verifyState?.error && (
+                                      <p
+                                        role="status"
+                                        className="m-0 text-[11.5px] leading-5 text-rose-700"
+                                      >
+                                        {verifyState.error}
+                                      </p>
+                                    )}
+                                    {verifyState?.valid && (
+                                      <p
+                                        role="status"
+                                        className="m-0 text-[11.5px] leading-5 text-emerald-800"
+                                      >
+                                        Verified live against {provider.name} · {discovered.length}{" "}
+                                        {discovered.length === 1 ? "model" : "models"} returned.
+                                      </p>
+                                    )}
+                                    {testState?.message && (
+                                      <p
+                                        role="status"
+                                        className={`m-0 text-[11.5px] leading-5 ${
+                                          testState.ok ? "text-emerald-800" : "text-amber-800"
+                                        }`}
+                                      >
+                                        {testState.message}
+                                      </p>
+                                    )}
+                                    {provider.id === "custom" && discovered.length > 0 && (
+                                      <div className="flex flex-wrap gap-1.5 pt-1">
+                                        {discovered.slice(0, 12).map((item) => (
+                                          <button
+                                            key={item.id}
+                                            type="button"
+                                            onClick={() => {
+                                              setCustomProvider("custom");
+                                              setCustomModel(item.id);
+                                            }}
+                                            className={`rounded-lg border px-2 py-1 text-[11px] font-mono transition-colors cursor-pointer ${
+                                              customModelId === item.id
+                                                ? "border-neutral-900 bg-neutral-900 text-white"
+                                                : "border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100"
+                                            }`}
+                                          >
+                                            {item.id}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             {provider.id === "google" && (
                               <div className="flex flex-col gap-2">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1322,7 +1536,9 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                                           </span>
                                           <button
                                             type="button"
-                                            onClick={() => void handleCheckGoogleModelAccess(model.id)}
+                                            onClick={() =>
+                                              void handleCheckGoogleModelAccess(model.id)
+                                            }
                                             disabled={!listed || Boolean(result?.loading)}
                                             className="shrink-0 rounded-md px-2 py-1 text-[10.5px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400"
                                           >
@@ -1420,20 +1636,28 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
                                                       ? `${Math.round(m.contextWindowTokens / 1000)}k`
                                                       : m.tag || ""}
                                                   </span>
-                                                  {provider.id === "google" &&
-                                                    googleModelAccess.available && (
+                                                  {(() => {
+                                                    const avail =
+                                                      provider.id === "google"
+                                                        ? googleModelAccess.available
+                                                        : providerAvailabilityByProvider[
+                                                            provider.id
+                                                          ];
+                                                    if (!avail) return null;
+                                                    return (
                                                       <span
                                                         className={`text-[10px] font-medium ${
-                                                          googleModelAccess.available[m.id]
+                                                          avail[m.id]
                                                             ? "text-emerald-700"
                                                             : "text-neutral-400"
                                                         }`}
                                                       >
-                                                        {googleModelAccess.available[m.id]
+                                                        {avail[m.id]
                                                           ? "Listed for key"
                                                           : "Not listed"}
                                                       </span>
-                                                    )}
+                                                    );
+                                                  })()}
                                                   {isSelected && (
                                                     <Check size={13} className="text-neutral-900" />
                                                   )}

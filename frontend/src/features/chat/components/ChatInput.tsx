@@ -63,6 +63,7 @@ import {
   type ComposerSlashCommand,
 } from "./composerAutocomplete";
 import { ComposerAutocompleteMenu } from "./ComposerAutocompleteMenu";
+import { describeModelCapabilities, ModelCatalogModal } from "./ModelCatalogModal";
 import { formatContextMeterSummary } from "../state/contextCompaction";
 import {
   canNavigateHistoryOnKey,
@@ -352,7 +353,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   > | null>(null);
   const [isCheckingGoogleModels, setIsCheckingGoogleModels] = useState(false);
 
-  const { customModelId, customModelProvider, hasKey } = useProviderKeys();
+  const {
+    customModelId,
+    customModelProvider,
+    hasAccessToFreeModels,
+    discoveredModelsByProvider,
+    verifyAndFetchModels,
+    setCustomModel,
+    setCustomProvider,
+    hasKey,
+  } = useProviderKeys();
   const freeModels = useMemo(
     () => AVAILABLE_MODELS.filter((model) => getModelMeta(model.id).isFree),
     []
@@ -372,7 +382,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       setGoogleModelAvailability(null);
       return;
     }
-    if (!isModelDropdownOpen) return;
+    if (!isModelDropdownOpen && !isModelCatalogOpen) return;
     let active = true;
     setIsCheckingGoogleModels(true);
     void authenticatedChatFetch(
@@ -403,18 +413,25 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     return () => {
       active = false;
     };
-  }, [isModelDropdownOpen, userId, hasGoogleKey]);
-  const connectedModelIds = useMemo(
-    () => new Set(connectedProviderModels.map((model) => model.id)),
-    [connectedProviderModels]
-  );
-  const moreModels = useMemo(
-    () =>
-      AVAILABLE_MODELS.filter(
-        (model) => !getModelMeta(model.id).isFree && !connectedModelIds.has(model.id)
-      ),
-    [connectedModelIds]
-  );
+  }, [isModelDropdownOpen, isModelCatalogOpen, userId, hasGoogleKey]);
+  useEffect(() => {
+    if (!userId || (!isModelDropdownOpen && !isModelCatalogOpen)) return;
+    const otherProviders = (
+      ["anthropic", "openai", "deepseek", "kimi", "qwen", "xai", "custom"] as const
+    ).filter((provider) => hasKey(provider) && !(provider in discoveredModelsByProvider));
+    if (otherProviders.length === 0) return;
+    for (const provider of otherProviders) {
+      void verifyAndFetchModels(provider).catch(() => undefined);
+    }
+  }, [
+    discoveredModelsByProvider,
+    hasKey,
+    isModelCatalogOpen,
+    isModelDropdownOpen,
+    userId,
+    verifyAndFetchModels,
+  ]);
+
   const [modelHoverCard, setModelHoverCard] = useState<ModelHoverCardState | null>(null);
   const [activeLightboxImage, setActiveLightboxImage] = useState<{
     src: string;
@@ -713,7 +730,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   // Clean Escape key handler for popovers and dropdowns without event listener leaks
   useEffect(() => {
-    if (!isModelDropdownOpen && !isPlusMenuOpen && !isSwarmMenuOpen && !isContextMenuOpen && !modelHoverCard) return;
+    if (
+      !isModelDropdownOpen &&
+      !isPlusMenuOpen &&
+      !isSwarmMenuOpen &&
+      !isContextMenuOpen &&
+      !modelHoverCard
+    )
+      return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (modelHoverCard) {
@@ -733,7 +757,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isModelDropdownOpen, isPlusMenuOpen, isSwarmMenuOpen, isContextMenuOpen, modelHoverCard, activeSubmenu]);
+  }, [
+    isModelDropdownOpen,
+    isPlusMenuOpen,
+    isSwarmMenuOpen,
+    isContextMenuOpen,
+    modelHoverCard,
+    activeSubmenu,
+  ]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -818,21 +849,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [chapterContextLabel]);
 
-  const rawTrigger = useMemo(
-    () => {
-      if (chapterContextLabel) return null;
-      const detected = detectComposerTrigger(visibleText, cursorPosition);
-      return detected?.kind === "mention" ? detected : null;
-    },
-    [chapterContextLabel, visibleText, cursorPosition]
-  );
+  const rawTrigger = useMemo(() => {
+    if (chapterContextLabel) return null;
+    const detected = detectComposerTrigger(visibleText, cursorPosition);
+    return detected?.kind === "mention" ? detected : null;
+  }, [chapterContextLabel, visibleText, cursorPosition]);
 
-  const rawTriggerKey = rawTrigger
-    ? `${rawTrigger.kind}:${rawTrigger.replaceStart}`
-    : null;
+  const rawTriggerKey = rawTrigger ? `${rawTrigger.kind}:${rawTrigger.replaceStart}` : null;
 
-  const activeTrigger =
-    rawTrigger && rawTriggerKey !== dismissedTriggerKey ? rawTrigger : null;
+  const activeTrigger = rawTrigger && rawTriggerKey !== dismissedTriggerKey ? rawTrigger : null;
 
   const isAutocompleteOpen = activeTrigger !== null;
 
@@ -844,9 +869,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         isTemporaryChat: Boolean(isTemporaryChat),
         hasCompact: Boolean(onCompactContext),
         canCompact: Boolean(canCompactContext) && !isCompactingContext,
-        compactDisabledReason: isCompactingContext
-          ? "Compacting context…"
-          : compactDisabledReason,
+        compactDisabledReason: isCompactingContext ? "Compacting context…" : compactDisabledReason,
         hasSwarmMode: Boolean(onChangeSwarmMode),
         swarmMode,
         hasOpenFiles: true,
@@ -860,8 +883,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         hasOpenCustomInstructions: Boolean(onOpenCustomInstructions),
         hasPlan: true,
         hasSchedule: Boolean(onOpenSchedulePrompt),
-        hasDraftContent:
-          visibleText.trim().length > 0 || visibleAttachments.length > 0,
+        hasDraftContent: visibleText.trim().length > 0 || visibleAttachments.length > 0,
       }),
     [
       onNewChat,
@@ -924,10 +946,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   useEffect(() => {
     if (!isAutocompleteOpen || !rawTriggerKey) return;
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        composerShellRef.current &&
-        !composerShellRef.current.contains(event.target as Node)
-      ) {
+      if (composerShellRef.current && !composerShellRef.current.contains(event.target as Node)) {
         setDismissedTriggerKey(rawTriggerKey);
       }
     };
@@ -948,9 +967,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           const detected = detectComposerTrigger(nextText, nextCursor);
           return detected?.kind === "mention" ? detected : null;
         })();
-    const nextTriggerKey = nextTrigger
-      ? `${nextTrigger.kind}:${nextTrigger.replaceStart}`
-      : null;
+    const nextTriggerKey = nextTrigger ? `${nextTrigger.kind}:${nextTrigger.replaceStart}` : null;
     if (dismissedTriggerKey !== null && nextTriggerKey !== dismissedTriggerKey) {
       setDismissedTriggerKey(null);
     }
@@ -1019,11 +1036,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       return;
     }
 
-    const { nextText, nextCursor } = replaceTriggerToken(
-      visibleText,
-      activeTrigger,
-      ""
-    );
+    const { nextText, nextCursor } = replaceTriggerToken(visibleText, activeTrigger, "");
     setTextForCurrentDraft(nextText);
     setCursorPosition(nextCursor);
     setDismissedTriggerKey(null);
@@ -1109,11 +1122,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     }
 
     if (item.action === "attach_file") {
-      const { nextText, nextCursor } = replaceTriggerToken(
-        visibleText,
-        activeTrigger,
-        ""
-      );
+      const { nextText, nextCursor } = replaceTriggerToken(visibleText, activeTrigger, "");
       setTextForCurrentDraft(nextText);
       setCursorPosition(nextCursor);
       setDismissedTriggerKey(null);
@@ -1124,11 +1133,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     }
 
     if (item.action === "open_skills") {
-      const { nextText, nextCursor } = replaceTriggerToken(
-        visibleText,
-        activeTrigger,
-        ""
-      );
+      const { nextText, nextCursor } = replaceTriggerToken(visibleText, activeTrigger, "");
       setTextForCurrentDraft(nextText);
       setCursorPosition(nextCursor);
       setDismissedTriggerKey(null);
@@ -1180,9 +1185,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         if (e.key === "ArrowDown") {
           e.preventDefault();
           setMenuActiveIndex(
-            (prev) =>
-              (Math.min(prev, currentAutocompleteCount - 1) + 1) %
-              currentAutocompleteCount
+            (prev) => (Math.min(prev, currentAutocompleteCount - 1) + 1) % currentAutocompleteCount
           );
           return;
         }
@@ -1191,18 +1194,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           e.preventDefault();
           setMenuActiveIndex(
             (prev) =>
-              (Math.min(prev, currentAutocompleteCount - 1) -
-                1 +
-                currentAutocompleteCount) %
+              (Math.min(prev, currentAutocompleteCount - 1) - 1 + currentAutocompleteCount) %
               currentAutocompleteCount
           );
           return;
         }
 
-        if (
-          e.key === "Tab" ||
-          (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)
-        ) {
+        if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)) {
           e.preventDefault();
           if (activeTrigger.kind === "slash") {
             const activeCommand = slashCommands[clampedActiveIndex];
@@ -1391,7 +1389,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const selectedModelSupportsImages = modelSupportsInput(selectedModel, "image");
   const hasImageAttachments = visibleAttachments.some((a) => Boolean(a.base64Data));
   const isImageCapabilityBlocked = hasImageAttachments && !selectedModelSupportsImages;
-  const selectedInMore = moreModels.find((m) => m.id === selectedModel);
+  const selectedInMore =
+    !selectedModelMeta.isFree &&
+    selectedModel !== "custom-model" &&
+    !hasKey(selectedModelMeta.provider)
+      ? AVAILABLE_MODELS.find((m) => m.id === selectedModel)
+      : undefined;
   const connectedProviderIds = useMemo(
     () => [...new Set(connectedProviderModels.map((model) => getModelMeta(model.id).provider))],
     [connectedProviderModels]
@@ -1419,9 +1422,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     SWARM_MODE_OPTIONS.find((option) => option.mode === swarmMode) ?? SWARM_MODE_OPTIONS[0];
   const showContextMeter = Boolean(
     !chapterContextLabel &&
-      !isTemporaryChat &&
-      contextUsage &&
-      (contextUsage.messageCount > 0 || contextUsage.hasCheckpoint)
+    !isTemporaryChat &&
+    contextUsage &&
+    (contextUsage.messageCount > 0 || contextUsage.hasCheckpoint)
   );
   const contextMeter = useMemo(
     () =>
@@ -1465,63 +1468,72 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   {queuedMessage.text}
                 </span>
                 <div className="col-span-2 ml-auto flex items-center gap-1 sm:ml-auto sm:gap-1.5">
-                {onSendQueuedNow && (
-                  <button
-                    type="button"
-                    onClick={() => onSendQueuedNow(queuedMessage.id)}
-                    disabled={isDispatchPending}
-                    aria-label={`Steer with queued message ${index + 1}`}
-                    title="Inject into the current turn without stopping in-progress work"
-                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-800"
-                  >
-                    <CornerDownRight size={16} aria-hidden="true" />
-                    {isDispatchPending ? "Starting…" : "Steer"}
-                  </button>
-                )}
-                {onRemoveQueued && (
-                  <button
-                    type="button"
-                    onClick={() => onRemoveQueued(queuedMessage.id)}
-                    aria-label={`Remove queued message ${index + 1}`}
-                    title="Remove queued message"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-900"
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                )}
-                {onEditQueued && (
-                  <div className="relative flex h-8 w-8 shrink-0 items-center justify-center" data-queued-menu>
+                  {onSendQueuedNow && (
                     <button
                       type="button"
-                      aria-label={`More actions for queued message ${index + 1}`}
-                      aria-haspopup="menu"
-                      aria-expanded={openQueuedMenuId === queuedMessage.id}
-                      aria-controls={`queued-message-menu-${queuedMessage.id}`}
-                      onClick={(event) => {
-                        queuedMenuTriggerRef.current = event.currentTarget;
-                        setOpenQueuedMenuId((current) => current === queuedMessage.id ? null : queuedMessage.id);
-                      }}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-900"
+                      onClick={() => onSendQueuedNow(queuedMessage.id)}
+                      disabled={isDispatchPending}
+                      aria-label={`Steer with queued message ${index + 1}`}
+                      title="Inject into the current turn without stopping in-progress work"
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-wait disabled:opacity-50 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-800"
                     >
-                      <MoreHorizontal size={17} aria-hidden="true" />
+                      <CornerDownRight size={16} aria-hidden="true" />
+                      {isDispatchPending ? "Starting…" : "Steer"}
                     </button>
-                    {openQueuedMenuId === queuedMessage.id && (
-                      <div id={`queued-message-menu-${queuedMessage.id}`} role="menu" className="absolute bottom-full right-0 z-50 mb-1 min-w-28 rounded-xl border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-200 dark:bg-white">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setOpenQueuedMenuId(null);
-                            onEditQueued(queuedMessage.id);
-                          }}
-                          className="w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-700 dark:hover:bg-neutral-100"
+                  )}
+                  {onRemoveQueued && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveQueued(queuedMessage.id)}
+                      aria-label={`Remove queued message ${index + 1}`}
+                      title="Remove queued message"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-900"
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                  {onEditQueued && (
+                    <div
+                      className="relative flex h-8 w-8 shrink-0 items-center justify-center"
+                      data-queued-menu
+                    >
+                      <button
+                        type="button"
+                        aria-label={`More actions for queued message ${index + 1}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openQueuedMenuId === queuedMessage.id}
+                        aria-controls={`queued-message-menu-${queuedMessage.id}`}
+                        onClick={(event) => {
+                          queuedMenuTriggerRef.current = event.currentTarget;
+                          setOpenQueuedMenuId((current) =>
+                            current === queuedMessage.id ? null : queuedMessage.id
+                          );
+                        }}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-500 dark:hover:bg-neutral-100 dark:hover:text-neutral-900"
+                      >
+                        <MoreHorizontal size={17} aria-hidden="true" />
+                      </button>
+                      {openQueuedMenuId === queuedMessage.id && (
+                        <div
+                          id={`queued-message-menu-${queuedMessage.id}`}
+                          role="menu"
+                          className="absolute bottom-full right-0 z-50 mb-1 min-w-28 rounded-xl border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-200 dark:bg-white"
                         >
-                          Edit
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenQueuedMenuId(null);
+                              onEditQueued(queuedMessage.id);
+                            }}
+                            className="w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-700 dark:hover:bg-neutral-100"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -1581,8 +1593,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               aria-label="Quoted passages"
             >
               {quotes.map((quote) => {
-                const snippet =
-                  quote.text.length > 90 ? `${quote.text.slice(0, 90)}…` : quote.text;
+                const snippet = quote.text.length > 90 ? `${quote.text.slice(0, 90)}…` : quote.text;
                 const locationLabel = formatQuoteLocationLabel(quote);
                 const isEditingNote = editingQuoteId === quote.id;
                 return (
@@ -1591,7 +1602,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     className="inline-flex max-w-full flex-col gap-1 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs text-neutral-700"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400" aria-hidden="true" />
+                      <span
+                        className="h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400"
+                        aria-hidden="true"
+                      />
                       {locationLabel && (
                         <span className="shrink-0 rounded-full bg-neutral-200/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-neutral-700 tabular-nums">
                           {locationLabel}
@@ -1743,11 +1757,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onFocus={(e) => syncCursorFromTextarea(e.currentTarget, false)}
             onKeyDown={handleKeyDown}
             placeholder={
-              isDictating
-                ? "Listening… speak now…"
-                : isThinking
-                  ? activePlaceholder
-                  : placeholder
+              isDictating ? "Listening… speak now…" : isThinking ? activePlaceholder : placeholder
             }
             rows={1}
             className={`chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] ${
@@ -1811,164 +1821,164 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 </button>
 
                 {/* Plus popover menu with boundary flipping and overflow prevention */}
-                {isPlusMenuOpen && (
+                {isPlusMenuOpen &&
                   (() => {
                     const menu = (
                       <div
-                    ref={plusMenuRef}
-                    onClick={(e) => e.stopPropagation()}
-                    style={{ maxHeight: `${plusMenuMaxHeight}px` }}
-                    className={`chat-composer-context-menu absolute left-0 max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 max-md:w-auto ${
-                      plusMenuDirection === "down" ? "top-full mt-2" : "bottom-full mb-2"
-                    } w-[184px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-xl bg-white border border-neutral-200/80 shadow-lg p-1 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-800`}
-                  >
-                    <button
-                      type="button"
-                      aria-label="Close context menu"
-                      onClick={() => setIsPlusMenuOpen(false)}
-                      className="chat-context-menu-close hidden max-md:flex min-h-11 w-full items-center justify-between border-b border-neutral-100 px-2.5 text-sm font-medium text-neutral-600"
-                    >
-                      <span>Add to chat</span>
-                      <span aria-hidden="true">×</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPlusMenuOpen(false);
-                        fileInputRef.current?.click();
-                      }}
-                      className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <span className="text-[12px] text-neutral-800 font-normal">
-                        Images and files
-                      </span>
-                      <span className="text-[11px] font-mono text-neutral-400 shrink-0">
-                        ⌘U
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPlusMenuOpen(false);
-                        const current = visibleText;
-                        const needsSpace = current.length > 0 && !/\s$/.test(current);
-                        const nextValue = `${current}${needsSpace ? " " : ""}/`;
-                        setTextForCurrentDraft(nextValue);
-                        requestAnimationFrame(() => {
-                          const el = textareaRef.current;
-                          if (!el) return;
-                          el.focus();
-                          el.setSelectionRange(nextValue.length, nextValue.length);
-                          syncCursorFromTextarea(el, true, nextValue);
-                        });
-                      }}
-                      className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <span className="text-[12px] text-neutral-800 font-normal">Commands</span>
-                      <span className="text-[11px] font-mono text-neutral-400 shrink-0">/</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPlusMenuOpen(false);
-                        const current = visibleText;
-                        const needsSpace = current.length > 0 && !/\s$/.test(current);
-                        const nextValue = `${current}${needsSpace ? " " : ""}@`;
-                        setTextForCurrentDraft(nextValue);
-                        requestAnimationFrame(() => {
-                          const el = textareaRef.current;
-                          if (!el) return;
-                          el.focus();
-                          el.setSelectionRange(nextValue.length, nextValue.length);
-                          syncCursorFromTextarea(el, true, nextValue);
-                        });
-                      }}
-                      className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <span className="text-[12px] text-neutral-800 font-normal">Context</span>
-                      <span className="text-[11px] font-mono text-neutral-400 shrink-0">@</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-pressed={isDictating}
-                      onClick={() => {
-                        setIsPlusMenuOpen(false);
-                        toggleDictation();
-                      }}
-                      className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                    >
-                      <span className="text-[12px] text-neutral-800 font-normal">
-                        {isDictating ? "Stop dictation" : "Dictate"}
-                      </span>
-                    </button>
-
-                    {showContextMeter && contextUsage && (
-                      <>
-                        <div className="my-1 border-t border-neutral-100" />
+                        ref={plusMenuRef}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ maxHeight: `${plusMenuMaxHeight}px` }}
+                        className={`chat-composer-context-menu absolute left-0 max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 max-md:w-auto ${
+                          plusMenuDirection === "down" ? "top-full mt-2" : "bottom-full mb-2"
+                        } w-[184px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-xl bg-white border border-neutral-200/80 shadow-lg p-1 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-800`}
+                      >
                         <button
                           type="button"
-                          disabled={!contextUsage.isCompacting && !contextUsage.canCompact}
-                          title={
-                            !contextUsage.isCompacting && !contextUsage.canCompact
-                              ? contextUsage.disabledReason
-                              : undefined
-                          }
+                          aria-label="Close context menu"
+                          onClick={() => setIsPlusMenuOpen(false)}
+                          className="chat-context-menu-close hidden max-md:flex min-h-11 w-full items-center justify-between border-b border-neutral-100 px-2.5 text-sm font-medium text-neutral-600"
+                        >
+                          <span>Add to chat</span>
+                          <span aria-hidden="true">×</span>
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => {
                             setIsPlusMenuOpen(false);
-                            if (contextUsage.isCompacting) {
-                              contextUsage.onCancelCompact?.();
-                            } else {
-                              contextUsage.onCompact();
-                            }
+                            fileInputRef.current?.click();
                           }}
-                          className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {contextUsage.isCompacting ? (
-                              <LoaderCircle
-                                size={15}
-                                className="animate-spin text-neutral-600 shrink-0"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Minimize2
-                                size={15}
-                                strokeWidth={1.75}
-                                className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
-                                aria-hidden="true"
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <span className="block text-[12px] text-neutral-800 font-normal">
-                                {contextUsage.isCompacting ? "Cancel compaction" : "Compact context"}
-                              </span>
-                              {!contextUsage.isCompacting &&
-                                !contextUsage.canCompact &&
-                                contextUsage.disabledReason && (
-                                  <span className="block truncate text-[10px] text-neutral-400">
-                                    {contextUsage.disabledReason}
-                                  </span>
-                                )}
-                            </div>
-                          </div>
+                          <span className="text-[12px] text-neutral-800 font-normal">
+                            Images and files
+                          </span>
+                          <span className="text-[11px] font-mono text-neutral-400 shrink-0">
+                            ⌘U
+                          </span>
                         </button>
-                      </>
-                    )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsPlusMenuOpen(false);
+                            const current = visibleText;
+                            const needsSpace = current.length > 0 && !/\s$/.test(current);
+                            const nextValue = `${current}${needsSpace ? " " : ""}/`;
+                            setTextForCurrentDraft(nextValue);
+                            requestAnimationFrame(() => {
+                              const el = textareaRef.current;
+                              if (!el) return;
+                              el.focus();
+                              el.setSelectionRange(nextValue.length, nextValue.length);
+                              syncCursorFromTextarea(el, true, nextValue);
+                            });
+                          }}
+                          className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                        >
+                          <span className="text-[12px] text-neutral-800 font-normal">Commands</span>
+                          <span className="text-[11px] font-mono text-neutral-400 shrink-0">/</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsPlusMenuOpen(false);
+                            const current = visibleText;
+                            const needsSpace = current.length > 0 && !/\s$/.test(current);
+                            const nextValue = `${current}${needsSpace ? " " : ""}@`;
+                            setTextForCurrentDraft(nextValue);
+                            requestAnimationFrame(() => {
+                              const el = textareaRef.current;
+                              if (!el) return;
+                              el.focus();
+                              el.setSelectionRange(nextValue.length, nextValue.length);
+                              syncCursorFromTextarea(el, true, nextValue);
+                            });
+                          }}
+                          className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                        >
+                          <span className="text-[12px] text-neutral-800 font-normal">Context</span>
+                          <span className="text-[11px] font-mono text-neutral-400 shrink-0">@</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-pressed={isDictating}
+                          onClick={() => {
+                            setIsPlusMenuOpen(false);
+                            toggleDictation();
+                          }}
+                          className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                        >
+                          <span className="text-[12px] text-neutral-800 font-normal">
+                            {isDictating ? "Stop dictation" : "Dictate"}
+                          </span>
+                        </button>
+
+                        {showContextMeter && contextUsage && (
+                          <>
+                            <div className="my-1 border-t border-neutral-100" />
+                            <button
+                              type="button"
+                              disabled={!contextUsage.isCompacting && !contextUsage.canCompact}
+                              title={
+                                !contextUsage.isCompacting && !contextUsage.canCompact
+                                  ? contextUsage.disabledReason
+                                  : undefined
+                              }
+                              onClick={() => {
+                                setIsPlusMenuOpen(false);
+                                if (contextUsage.isCompacting) {
+                                  contextUsage.onCancelCompact?.();
+                                } else {
+                                  contextUsage.onCompact();
+                                }
+                              }}
+                              className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {contextUsage.isCompacting ? (
+                                  <LoaderCircle
+                                    size={15}
+                                    className="animate-spin text-neutral-600 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Minimize2
+                                    size={15}
+                                    strokeWidth={1.75}
+                                    className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <span className="block text-[12px] text-neutral-800 font-normal">
+                                    {contextUsage.isCompacting
+                                      ? "Cancel compaction"
+                                      : "Compact context"}
+                                  </span>
+                                  {!contextUsage.isCompacting &&
+                                    !contextUsage.canCompact &&
+                                    contextUsage.disabledReason && (
+                                      <span className="block truncate text-[10px] text-neutral-400">
+                                        {contextUsage.disabledReason}
+                                      </span>
+                                    )}
+                                </div>
+                              </div>
+                            </button>
+                          </>
+                        )}
                       </div>
                     );
                     return window.innerWidth < 768 ? createPortal(menu, document.body) : menu;
-                  })()
-                )}
+                  })()}
               </div>
             )}
 
             {/* Routing mode and model selection stay beside Add; send remains anchored at the far edge. */}
             <div className="-ms-1.5 flex min-w-0 flex-1 items-center gap-1 sm:ms-0 sm:gap-1.5">
-
               {showSwarmSelector && (
                 <div className="relative shrink-0" ref={swarmMenuRef}>
                   <button
@@ -2048,9 +2058,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               {renderSwarmModeIcon(
                                 option.mode,
                                 15,
-                                isActive
-                                  ? "shrink-0 text-neutral-900"
-                                  : "shrink-0 text-neutral-500"
+                                isActive ? "shrink-0 text-neutral-900" : "shrink-0 text-neutral-500"
                               )}
                               <div className="min-w-0">
                                 <div className="truncate text-[12px] font-medium text-neutral-900">
@@ -2062,7 +2070,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               </div>
                             </div>
                             {isActive && (
-                              <Check size={14} className="shrink-0 text-neutral-900 stroke-[2.25]" />
+                              <Check
+                                size={14}
+                                className="shrink-0 text-neutral-900 stroke-[2.25]"
+                              />
                             )}
                           </button>
                         );
@@ -2125,7 +2136,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   className={`h-[28px] min-w-0 flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-[13px] font-[440] leading-[20px] text-neutral-900 transition-all duration-150 cursor-pointer hover:text-neutral-950 hover:bg-neutral-100/80 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 sm:gap-2 ${
                     chapterContextLabel
                       ? "max-w-[min(56vw,360px)]"
-                    : "max-w-[min(44vw,360px)] max-lg:max-w-[min(28vw,180px)] max-[340px]:max-w-[64px]"
+                      : "max-w-[min(44vw,360px)] max-lg:max-w-[min(28vw,180px)] max-[340px]:max-w-[64px]"
                   } ${
                     isModelDropdownOpen
                       ? "bg-neutral-100 text-neutral-950 shadow-none"
@@ -2133,8 +2144,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   }`}
                 >
                   <span className="hidden truncate text-[13px] lg:inline">{currentModelName}</span>
-                  <span className="chat-model-label hidden text-[12px] min-[361px]:inline lg:hidden">Model</span>
-                  <span className="chat-model-label-short text-[12px] min-[361px]:hidden lg:hidden">AI</span>
+                  <span className="chat-model-label hidden text-[12px] min-[361px]:inline lg:hidden">
+                    Model
+                  </span>
+                  <span className="chat-model-label-short text-[12px] min-[361px]:hidden lg:hidden">
+                    AI
+                  </span>
                   <ChevronDown
                     size={12}
                     strokeWidth={2}
@@ -2144,379 +2159,387 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   />
                 </button>
 
-                {isModelDropdownOpen && (
+                {isModelDropdownOpen &&
                   (() => {
                     const menu = (
                       <div
-                    ref={modelMenuRef}
-                    onClick={(event) => event.stopPropagation()}
-                    style={{
-                      [modelMenuDirection === "down" ? "top" : "bottom"]:
-                        `calc(100% + ${modelMenuAnchorOffset}px)`,
-                    }}
-                    className="absolute right-0 chat-model-selector-dropdown z-50 flex items-start gap-2 animate-in fade-in zoom-in-95 duration-100 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 max-md:w-auto"
-                  >
-                    {/* Effort submenu opens to the right when room allows. */}
-                    {hasFlyoutRoom && activeSubmenu === "effort" && (
-                      <div
-                        onMouseEnter={() => setActiveSubmenu("effort")}
-                        style={{ bottom: `${effortFlyoutBottomOffset}px` }}
-                        className="absolute left-full ml-2 w-72 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-2 text-[12px] text-neutral-700 animate-in fade-in slide-in-from-left-1 duration-100 shrink-0"
+                        ref={modelMenuRef}
+                        onClick={(event) => event.stopPropagation()}
+                        style={{
+                          [modelMenuDirection === "down" ? "top" : "bottom"]:
+                            `calc(100% + ${modelMenuAnchorOffset}px)`,
+                        }}
+                        className="absolute right-0 chat-model-selector-dropdown z-50 flex items-start gap-2 animate-in fade-in zoom-in-95 duration-100 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 max-md:w-auto"
                       >
-                        <div className="px-2.5 pt-1.5 pb-2 text-[11px] text-neutral-400 leading-relaxed font-normal border-b border-neutral-100 mb-1 select-none">
-                          Higher effort means more thorough responses, but takes longer and uses
-                          your limits faster.
-                        </div>
-                        <div className="space-y-0.5">
-                          {effortOptions.map((opt) => {
-                            const isEffortActive = opt.level === selectedEffort;
-                            return (
-                              <button
-                                key={opt.level}
-                                type="button"
-                                aria-pressed={isEffortActive}
-                                onClick={() => {
-                                  updateEffort(opt.level);
-                                  setActiveSubmenu(null);
-                                }}
-                                className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                                  isEffortActive
-                                    ? "bg-neutral-100 text-neutral-950 font-semibold"
-                                    : "text-neutral-700 hover:bg-neutral-50"
-                                }`}
-                              >
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[12px]">{opt.level}</span>
-                                  {opt.badge && (
-                                    <span
-                                      className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
-                                        opt.isWarning
-                                          ? "bg-neutral-200 text-neutral-800"
-                                          : "bg-neutral-100 text-neutral-600"
-                                      }`}
-                                    >
-                                      {opt.isWarning ? `⚠️ ${opt.badge}` : opt.badge}
-                                    </span>
-                                  )}
-                                </div>
-                                {isEffortActive && (
-                                  <Check size={14} className="text-neutral-950 stroke-[2.5]" />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Main Model Card */}
-                    <div
-                      style={{ maxHeight: `${dropdownMaxHeight}px` }}
-                      className="flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-2.5 text-[13px] text-neutral-800 shrink-0 select-none"
-                    >
-                      {/* Compact/Mobile Inline Effort Screen to prevent off-screen clipping */}
-                      {!hasFlyoutRoom && activeSubmenu === "effort" ? (
-                        <div className="min-h-0 flex-1 overflow-y-auto animate-in fade-in duration-100">
-                          <div className="flex items-center gap-2 px-2 pb-2 mb-1.5 border-b border-neutral-100">
-                            <button
-                              type="button"
-                              onClick={() => setActiveSubmenu(null)}
-                              className="flex items-center gap-1 text-[12px] text-neutral-600 hover:text-neutral-950 font-medium px-2 py-1 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer border-0"
-                            >
-                              <ChevronRight size={14} className="rotate-180" />
-                              <span>Back</span>
-                            </button>
-                            <span className="text-[13px] font-semibold text-neutral-900">
-                              Reasoning Effort
-                            </span>
-                          </div>
-                          <div className="px-2.5 pt-1 pb-2 text-[11px] text-neutral-400 leading-relaxed font-normal border-b border-neutral-100 mb-1 select-none">
-                            Higher effort means more thorough responses, but takes longer and uses
-                            your limits faster.
-                          </div>
-                          <div className="space-y-0.5">
-                            {effortOptions.map((opt) => {
-                              const isEffortActive = opt.level === selectedEffort;
-                              return (
-                                <button
-                                  key={opt.level}
-                                  type="button"
-                                  aria-pressed={isEffortActive}
-                                  onClick={() => {
-                                    updateEffort(opt.level);
-                                    setActiveSubmenu(null);
-                                  }}
-                                  className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                                    isEffortActive
-                                      ? "bg-neutral-100 text-neutral-950 font-semibold"
-                                      : "text-neutral-700 hover:bg-neutral-50"
-                                  }`}
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-[12px]">{opt.level}</span>
-                                    {opt.badge && (
-                                      <span
-                                        className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
-                                          opt.isWarning
-                                            ? "bg-neutral-200 text-neutral-800"
-                                            : "bg-neutral-100 text-neutral-600"
-                                        }`}
-                                      >
-                                        {opt.isWarning ? `⚠️ ${opt.badge}` : opt.badge}
-                                      </span>
-                                    )}
-                                  </div>
-                                  {isEffortActive && (
-                                    <Check size={14} className="text-neutral-950 stroke-[2.5]" />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="cool-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                            {selectedInMore && (
-                              <>
-                                <div className="px-2.5 pt-2 pb-1.5">
-                                  <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
-                                    Active Model
-                                  </span>
-                                </div>
-                                <div className="mb-2">
-                                  <div className="w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between bg-neutral-100 text-neutral-950 font-semibold border-0">
-                                    <span className="min-w-0">
-                                      <span className="block truncate text-[13px] font-semibold text-neutral-950">
-                                        {selectedInMore.name}
-                                      </span>
-                                      <span className="mt-0.5 block truncate text-[11px] font-normal text-neutral-500">
-                                        {describeModelCapabilities(getModelMeta(selectedInMore.id))}
-                                      </span>
-                                    </span>
-                                    <Check
-                                      size={14}
-                                      className="text-neutral-900 shrink-0 stroke-[2.25]"
-                                    />
-                                  </div>
-                                </div>
-                                <div className="my-1.5 border-t border-neutral-100" />
-                              </>
-                            )}
-                            <div className="px-2.5 pt-2 pb-2.5">
-                              <span className="text-[13px] font-bold tracking-wide text-neutral-950">
-                                Free
-                              </span>
+                        {/* Effort submenu opens to the right when room allows. */}
+                        {hasFlyoutRoom && activeSubmenu === "effort" && (
+                          <div
+                            onMouseEnter={() => setActiveSubmenu("effort")}
+                            style={{ bottom: `${effortFlyoutBottomOffset}px` }}
+                            className="absolute left-full ml-2 w-72 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-2 text-[12px] text-neutral-700 animate-in fade-in slide-in-from-left-1 duration-100 shrink-0"
+                          >
+                            <div className="px-2.5 pt-1.5 pb-2 text-[11px] text-neutral-400 leading-relaxed font-normal border-b border-neutral-100 mb-1 select-none">
+                              Higher effort means more thorough responses, but takes longer and uses
+                              your limits faster.
                             </div>
-                            <div className="space-y-1">
-                              {freeModels.map((model) => {
-                                const isSelected = model.id === selectedModel;
+                            <div className="space-y-0.5">
+                              {effortOptions.map((opt) => {
+                                const isEffortActive = opt.level === selectedEffort;
                                 return (
                                   <button
-                                    key={model.id}
+                                    key={opt.level}
                                     type="button"
-                                    onClick={() => handleModelSelection(model.id)}
-                                    aria-describedby={
-                                      modelHoverCard?.model.id === model.id
-                                        ? "model-hover-details"
-                                        : undefined
-                                    }
-                                    onMouseEnter={(event) =>
-                                      showModelHoverCard(model, event.currentTarget)
-                                    }
-                                    onMouseLeave={scheduleModelHoverCardClose}
-                                    onFocus={(event) =>
-                                      showModelHoverCard(model, event.currentTarget)
-                                    }
-                                    onBlur={scheduleModelHoverCardClose}
-                                    className={`w-full text-left px-3.5 py-3 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                                      isSelected
+                                    aria-pressed={isEffortActive}
+                                    onClick={() => {
+                                      updateEffort(opt.level);
+                                      setActiveSubmenu(null);
+                                    }}
+                                    className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                      isEffortActive
                                         ? "bg-neutral-100 text-neutral-950 font-semibold"
-                                        : "text-neutral-800 hover:bg-neutral-50"
+                                        : "text-neutral-700 hover:bg-neutral-50"
                                     }`}
                                   >
-                                    <div className="flex min-w-0 items-center gap-2 pr-2">
-                                      <span className="min-w-0">
-                                        <span className="block truncate text-[13px] font-semibold leading-snug text-neutral-950">
-                                          {model.name}
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[12px]">{opt.level}</span>
+                                      {opt.badge && (
+                                        <span
+                                          className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
+                                            opt.isWarning
+                                              ? "bg-neutral-200 text-neutral-800"
+                                              : "bg-neutral-100 text-neutral-600"
+                                          }`}
+                                        >
+                                          {opt.isWarning ? `⚠️ ${opt.badge}` : opt.badge}
                                         </span>
-                                        <span className="mt-0.5 block truncate text-[11px] font-normal text-neutral-500">
-                                          {describeModelCapabilities(getModelMeta(model.id))}
-                                        </span>
-                                      </span>
+                                      )}
                                     </div>
-                                    {isSelected && (
-                                      <Check
-                                        size={14}
-                                        className="text-neutral-900 shrink-0 stroke-[2.25] mt-0.5"
-                                      />
+                                    {isEffortActive && (
+                                      <Check size={14} className="text-neutral-950 stroke-[2.5]" />
                                     )}
                                   </button>
                                 );
                               })}
                             </div>
+                          </div>
+                        )}
 
-                            {connectedProviderModels.length > 0 && (
-                              <>
-                                <div className="my-2 border-t border-neutral-100" />
-                                {connectedProviderIds.map((providerId) => (
-                                  <section
-                                    key={providerId}
-                                    aria-label={`${PROVIDER_CATALOG[providerId].name} models`}
-                                  >
-                                    <div className="px-2.5 pt-1.5 pb-1">
-                                      <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                                          {PROVIDER_CATALOG[providerId].name}
-                                        </span>
-                                        {providerId === "google" && hasGoogleKey && (
-                                          <span className="text-[10px] font-medium text-neutral-500">
-                                            {isCheckingGoogleModels
-                                              ? "Checking model listing…"
-                                              : googleModelAvailability
-                                                ? "Catalog checked"
-                                                : "Check model listing in Providers"}
+                        {/* Main Model Card */}
+                        <div
+                          style={{ maxHeight: `${dropdownMaxHeight}px` }}
+                          className="flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-2.5 text-[13px] text-neutral-800 shrink-0 select-none"
+                        >
+                          {/* Compact/Mobile Inline Effort Screen to prevent off-screen clipping */}
+                          {!hasFlyoutRoom && activeSubmenu === "effort" ? (
+                            <div className="min-h-0 flex-1 overflow-y-auto animate-in fade-in duration-100">
+                              <div className="flex items-center gap-2 px-2 pb-2 mb-1.5 border-b border-neutral-100">
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveSubmenu(null)}
+                                  className="flex items-center gap-1 text-[12px] text-neutral-600 hover:text-neutral-950 font-medium px-2 py-1 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                                >
+                                  <ChevronRight size={14} className="rotate-180" />
+                                  <span>Back</span>
+                                </button>
+                                <span className="text-[13px] font-semibold text-neutral-900">
+                                  Reasoning Effort
+                                </span>
+                              </div>
+                              <div className="px-2.5 pt-1 pb-2 text-[11px] text-neutral-400 leading-relaxed font-normal border-b border-neutral-100 mb-1 select-none">
+                                Higher effort means more thorough responses, but takes longer and
+                                uses your limits faster.
+                              </div>
+                              <div className="space-y-0.5">
+                                {effortOptions.map((opt) => {
+                                  const isEffortActive = opt.level === selectedEffort;
+                                  return (
+                                    <button
+                                      key={opt.level}
+                                      type="button"
+                                      aria-pressed={isEffortActive}
+                                      onClick={() => {
+                                        updateEffort(opt.level);
+                                        setActiveSubmenu(null);
+                                      }}
+                                      className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                        isEffortActive
+                                          ? "bg-neutral-100 text-neutral-950 font-semibold"
+                                          : "text-neutral-700 hover:bg-neutral-50"
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-[12px]">{opt.level}</span>
+                                        {opt.badge && (
+                                          <span
+                                            className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
+                                              opt.isWarning
+                                                ? "bg-neutral-200 text-neutral-800"
+                                                : "bg-neutral-100 text-neutral-600"
+                                            }`}
+                                          >
+                                            {opt.isWarning ? `⚠️ ${opt.badge}` : opt.badge}
                                           </span>
                                         )}
                                       </div>
+                                      {isEffortActive && (
+                                        <Check
+                                          size={14}
+                                          className="text-neutral-950 stroke-[2.5]"
+                                        />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="cool-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                                {selectedInMore && (
+                                  <>
+                                    <div className="px-2.5 pt-2 pb-1.5">
+                                      <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                                        Active Model
+                                      </span>
                                     </div>
-                                    {providerId === "google" && hasGoogleKey && (
-                                      <p className="px-2.5 pb-1.5 text-[11px] leading-4 text-neutral-500">
-                                        {googleModelAvailability
-                                          ? "Google lists different models for each key. This check confirms catalog listing, not quota or a successful response."
-                                          : "Google model listings vary by key. Check Providers to see which models Google lists for this key."}
-                                      </p>
-                                    )}
-                                    <div className="space-y-1">
-                                      {connectedProviderModels
-                                        .filter(
-                                          (model) => getModelMeta(model.id).provider === providerId
-                                        )
-                                        .map((model) => {
-                                          const isSelected = model.id === selectedModel;
-                                          const googleModelNotListed =
-                                            providerId === "google" &&
-                                            googleModelAvailability?.[model.id] === false;
-                                          return (
-                                            <button
-                                              key={model.id}
-                                              type="button"
-                                              onClick={() => handleModelSelection(model.id)}
-                                              disabled={googleModelNotListed}
-                                              aria-label={
-                                                googleModelNotListed
-                                                  ? `${model.name}, not listed for this Google key`
-                                                  : model.name
-                                              }
-                                              className={`w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                                                isSelected
-                                                  ? "bg-neutral-100 text-neutral-950 font-semibold"
-                                                  : "text-neutral-800 hover:bg-neutral-50"
-                                              } ${
-                                                googleModelNotListed
-                                                  ? "cursor-not-allowed opacity-55 hover:bg-transparent"
-                                                  : ""
-                                              }`}
-                                            >
-                                              <span className="min-w-0">
-                                                <span className="block truncate text-[13px] font-semibold leading-snug text-neutral-950">
-                                                  {model.name}
-                                                </span>
-                                                <span className="mt-0.5 block truncate text-[10px] font-normal text-neutral-500">
-                                                  {googleModelNotListed
-                                                    ? "Not listed for this Google key"
-                                                    : describeModelCapabilities(
-                                                        getModelMeta(model.id)
-                                                      )}
-                                                </span>
+                                    <div className="mb-2">
+                                      <div className="w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between bg-neutral-100 text-neutral-950 font-semibold border-0">
+                                        <span className="min-w-0">
+                                          <span className="block truncate text-[13px] font-semibold text-neutral-950">
+                                            {selectedInMore.name}
+                                          </span>
+                                          <span className="mt-0.5 block truncate text-[11px] font-normal text-neutral-500">
+                                            {describeModelCapabilities(
+                                              getModelMeta(selectedInMore.id)
+                                            )}
+                                          </span>
+                                        </span>
+                                        <Check
+                                          size={14}
+                                          className="text-neutral-900 shrink-0 stroke-[2.25]"
+                                        />
+                                      </div>
+                                    </div>
+                                    <div className="my-1.5 border-t border-neutral-100" />
+                                  </>
+                                )}
+                                <div className="flex items-center justify-between gap-2 px-2.5 pt-2 pb-2.5">
+                                  <span className="text-[13px] font-bold tracking-wide text-neutral-950">
+                                    Free
+                                  </span>
+                                  {!hasAccessToFreeModels && (
+                                    <span className="text-[10.5px] font-medium text-neutral-400">
+                                      OpenRouter key required
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="space-y-1">
+                                  {freeModels.map((model) => {
+                                    const isSelected = model.id === selectedModel;
+                                    return (
+                                      <button
+                                        key={model.id}
+                                        type="button"
+                                        onClick={() => handleModelSelection(model.id)}
+                                        aria-describedby={
+                                          modelHoverCard?.model.id === model.id
+                                            ? "model-hover-details"
+                                            : undefined
+                                        }
+                                        onMouseEnter={(event) =>
+                                          showModelHoverCard(model, event.currentTarget)
+                                        }
+                                        onMouseLeave={scheduleModelHoverCardClose}
+                                        onFocus={(event) =>
+                                          showModelHoverCard(model, event.currentTarget)
+                                        }
+                                        onBlur={scheduleModelHoverCardClose}
+                                        className={`w-full text-left px-3.5 py-3 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                          isSelected
+                                            ? "bg-neutral-100 text-neutral-950 font-semibold"
+                                            : "text-neutral-800 hover:bg-neutral-50"
+                                        }`}
+                                      >
+                                        <div className="flex min-w-0 items-center gap-2 pr-2">
+                                          <span className="min-w-0">
+                                            <span className="block truncate text-[13px] font-semibold leading-snug text-neutral-950">
+                                              {model.name}
+                                            </span>
+                                            <span className="mt-0.5 block truncate text-[11px] font-normal text-neutral-500">
+                                              {describeModelCapabilities(getModelMeta(model.id))}
+                                            </span>
+                                          </span>
+                                        </div>
+                                        {isSelected && (
+                                          <Check
+                                            size={14}
+                                            className="text-neutral-900 shrink-0 stroke-[2.25] mt-0.5"
+                                          />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {connectedProviderModels.length > 0 && (
+                                  <>
+                                    <div className="my-2 border-t border-neutral-100" />
+                                    {connectedProviderIds.map((providerId) => (
+                                      <section
+                                        key={providerId}
+                                        aria-label={`${PROVIDER_CATALOG[providerId].name} models`}
+                                      >
+                                        <div className="px-2.5 pt-1.5 pb-1">
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                                              {PROVIDER_CATALOG[providerId].name}
+                                            </span>
+                                            {providerId === "google" && hasGoogleKey && (
+                                              <span className="text-[10px] font-medium text-neutral-500">
+                                                {isCheckingGoogleModels
+                                                  ? "Checking model listing…"
+                                                  : googleModelAvailability
+                                                    ? "Catalog checked"
+                                                    : "Check model listing in Providers"}
                                               </span>
-                                              {googleModelAvailability?.[model.id] === true &&
-                                                providerId === "google" && (
-                                                  <span className="mr-2 shrink-0 text-[10px] font-medium text-emerald-700">
-                                                    Listed
+                                            )}
+                                          </div>
+                                        </div>
+                                        {providerId === "google" && hasGoogleKey && (
+                                          <p className="px-2.5 pb-1.5 text-[11px] leading-4 text-neutral-500">
+                                            {googleModelAvailability
+                                              ? "Google lists different models for each key. This check confirms catalog listing, not quota or a successful response."
+                                              : "Google model listings vary by key. Check Providers to see which models Google lists for this key."}
+                                          </p>
+                                        )}
+                                        <div className="space-y-1">
+                                          {connectedProviderModels
+                                            .filter(
+                                              (model) =>
+                                                getModelMeta(model.id).provider === providerId
+                                            )
+                                            .map((model) => {
+                                              const isSelected = model.id === selectedModel;
+                                              const googleModelNotListed =
+                                                providerId === "google" &&
+                                                googleModelAvailability?.[model.id] === false;
+                                              return (
+                                                <button
+                                                  key={model.id}
+                                                  type="button"
+                                                  onClick={() => handleModelSelection(model.id)}
+                                                  disabled={googleModelNotListed}
+                                                  aria-label={
+                                                    googleModelNotListed
+                                                      ? `${model.name}, not listed for this Google key`
+                                                      : model.name
+                                                  }
+                                                  className={`w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                                    isSelected
+                                                      ? "bg-neutral-100 text-neutral-950 font-semibold"
+                                                      : "text-neutral-800 hover:bg-neutral-50"
+                                                  } ${
+                                                    googleModelNotListed
+                                                      ? "cursor-not-allowed opacity-55 hover:bg-transparent"
+                                                      : ""
+                                                  }`}
+                                                >
+                                                  <span className="min-w-0">
+                                                    <span className="block truncate text-[13px] font-semibold leading-snug text-neutral-950">
+                                                      {model.name}
+                                                    </span>
+                                                    <span className="mt-0.5 block truncate text-[10px] font-normal text-neutral-500">
+                                                      {googleModelNotListed
+                                                        ? "Not listed for this Google key"
+                                                        : describeModelCapabilities(
+                                                            getModelMeta(model.id)
+                                                          )}
+                                                    </span>
                                                   </span>
-                                                )}
-                                              {isSelected && !googleModelNotListed && (
-                                                <Check
-                                                  size={14}
-                                                  className="shrink-0 text-neutral-900"
-                                                />
-                                              )}
-                                            </button>
-                                          );
-                                        })}
+                                                  {googleModelAvailability?.[model.id] === true &&
+                                                    providerId === "google" && (
+                                                      <span className="mr-2 shrink-0 text-[10px] font-medium text-emerald-700">
+                                                        Listed
+                                                      </span>
+                                                    )}
+                                                  {isSelected && !googleModelNotListed && (
+                                                    <Check
+                                                      size={14}
+                                                      className="shrink-0 text-neutral-900"
+                                                    />
+                                                  )}
+                                                </button>
+                                              );
+                                            })}
+                                        </div>
+                                      </section>
+                                    ))}
+                                  </>
+                                )}
+                              </div>
+
+                              <div className="my-2 shrink-0 border-t border-neutral-100" />
+
+                              {/* Effort Option */}
+                              {supportsEffort && (
+                                <div
+                                  className="shrink-0"
+                                  onMouseEnter={(event) => {
+                                    if (hasFlyoutRoom) showEffortSubmenu(event.currentTarget);
+                                  }}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={(event) => showEffortSubmenu(event.currentTarget)}
+                                    className={`w-full text-left px-3.5 py-3 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                      activeSubmenu === "effort"
+                                        ? "bg-neutral-100 text-neutral-900"
+                                        : "text-neutral-700 hover:bg-neutral-50"
+                                    }`}
+                                  >
+                                    <span className="text-[12px] font-medium text-neutral-800">
+                                      Effort
+                                    </span>
+                                    <div className="flex items-center gap-1.5 text-neutral-400">
+                                      <span className="text-[11px] text-neutral-500 font-normal">
+                                        {selectedEffort}
+                                      </span>
+                                      <ChevronRight size={13} />
                                     </div>
-                                  </section>
-                                ))}
-                              </>
-                            )}
-                          </div>
+                                  </button>
+                                </div>
+                              )}
 
-                          <div className="my-2 shrink-0 border-t border-neutral-100" />
-
-                          {/* Effort Option */}
-                          {supportsEffort && (
-                            <div
-                              className="shrink-0"
-                              onMouseEnter={(event) => {
-                                if (hasFlyoutRoom) showEffortSubmenu(event.currentTarget);
-                              }}
-                            >
                               <button
                                 type="button"
-                                onClick={(event) => showEffortSubmenu(event.currentTarget)}
-                                className={`w-full text-left px-3.5 py-3 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                                  activeSubmenu === "effort"
-                                    ? "bg-neutral-100 text-neutral-900"
-                                    : "text-neutral-700 hover:bg-neutral-50"
-                                }`}
+                                onClick={() => {
+                                  modelCatalogTriggerRef.current =
+                                    dropdownRef.current?.querySelector("button") ?? null;
+                                  setIsModelDropdownOpen(false);
+                                  setActiveSubmenu(null);
+                                  setIsModelCatalogOpen(true);
+                                }}
+                                className="w-full shrink-0 text-left px-3.5 py-3 rounded-xl flex items-center justify-between text-neutral-800 transition-colors cursor-pointer border-0 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                               >
-                                <span className="text-[12px] font-medium text-neutral-800">
-                                  Effort
+                                <span className="text-[13px] font-semibold text-neutral-950">
+                                  More models
                                 </span>
-                                <div className="flex items-center gap-1.5 text-neutral-400">
-                                  <span className="text-[11px] text-neutral-500 font-normal">
-                                    {selectedEffort}
-                                  </span>
-                                  <ChevronRight size={13} />
-                                </div>
+                                <ChevronRight size={16} className="text-neutral-500" />
                               </button>
-                            </div>
+                            </>
                           )}
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              modelCatalogTriggerRef.current =
-                                dropdownRef.current?.querySelector("button") ?? null;
-                              setIsModelDropdownOpen(false);
-                              setActiveSubmenu(null);
-                              setIsModelCatalogOpen(true);
-                            }}
-                            className="w-full shrink-0 text-left px-3.5 py-3 rounded-xl flex items-center justify-between text-neutral-800 transition-colors cursor-pointer border-0 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                          >
-                            <span className="text-[13px] font-semibold text-neutral-950">
-                              More models
-                            </span>
-                            <ChevronRight size={16} className="text-neutral-500" />
-                          </button>
-                        </>
-                      )}
-                    </div>
+                        </div>
                       </div>
                     );
                     return window.innerWidth < 768 ? createPortal(menu, document.body) : menu;
-                  })()
-                )}
+                  })()}
               </div>
 
               {sandboxPolicy && onChangeSandboxPolicy && (
                 <button
                   type="button"
                   data-testid="chat-sandbox-policy-pill"
-                  onClick={() =>
-                    onChangeSandboxPolicy(sandboxPolicy === "ask" ? "auto" : "ask")
-                  }
+                  onClick={() => onChangeSandboxPolicy(sandboxPolicy === "ask" ? "auto" : "ask")}
                   aria-pressed={sandboxPolicy === "auto"}
                   aria-label={
                     sandboxPolicy === "ask"
@@ -2584,8 +2607,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     ) : (
                       (() => {
                         const ringCircumference = 2 * Math.PI * 5.5;
-                        const ringOffset =
-                          ringCircumference * (1 - contextMeter.percent / 100);
+                        const ringOffset = ringCircumference * (1 - contextMeter.percent / 100);
                         return (
                           <svg
                             width={14}
@@ -2595,13 +2617,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             aria-hidden="true"
                             className="shrink-0 -rotate-90"
                           >
-                            <circle
-                              cx={8}
-                              cy={8}
-                              r={5.5}
-                              stroke="#e5e5e5"
-                              strokeWidth={1.75}
-                            />
+                            <circle cx={8} cy={8} r={5.5} stroke="#e5e5e5" strokeWidth={1.75} />
                             <circle
                               cx={8}
                               cy={8}
@@ -2650,9 +2666,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         <div className="relative h-1 w-full overflow-hidden rounded-full bg-neutral-100">
                           <div
                             className={`h-full rounded-full transition-all ${
-                              contextMeter.tone === "warning"
-                                ? "bg-neutral-700"
-                                : "bg-neutral-900"
+                              contextMeter.tone === "warning" ? "bg-neutral-700" : "bg-neutral-900"
                             }`}
                             style={{ width: `${contextMeter.percent}%` }}
                           />
@@ -2705,7 +2719,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               />
                               <span>Cancel compaction</span>
                             </span>
-                            <span className="text-[11px] font-normal text-neutral-400">Running</span>
+                            <span className="text-[11px] font-normal text-neutral-400">
+                              Running
+                            </span>
                           </button>
                         ) : (
                           <button
@@ -2762,7 +2778,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         isSendDisabled ||
                         visibleIsReadingFiles ||
                         isImageCapabilityBlocked ||
-                        (!visibleText.trim() && visibleAttachments.length === 0 && quotes.length === 0)
+                        (!visibleText.trim() &&
+                          visibleAttachments.length === 0 &&
+                          quotes.length === 0)
                       }
                       aria-busy={visibleIsReadingFiles}
                       title={
@@ -2781,7 +2799,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           !isSendDisabled &&
                           !visibleIsReadingFiles &&
                           !isImageCapabilityBlocked &&
-                          (Boolean(visibleText.trim()) || visibleAttachments.length > 0 || quotes.length > 0)
+                          (Boolean(visibleText.trim()) ||
+                            visibleAttachments.length > 0 ||
+                            quotes.length > 0)
                             ? "bg-neutral-900 text-white hover:bg-neutral-800 active:scale-95 cursor-pointer"
                             : "bg-[#b4b4b4] text-white opacity-100 cursor-not-allowed"
                         }`}
@@ -2794,17 +2814,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       </span>
                     </button>
                   )}
-                <button
-                  type="button"
-                  onClick={() => onStopThinking?.()}
-                  title="Stop generation"
-                  aria-label="Stop generation"
-                  className="inline-flex h-11 w-11 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
-                >
-                  <span className="flex h-8 w-8 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md bg-neutral-900 text-white transition-all hover:bg-neutral-800 active:scale-95">
-                    <Square size={12} fill="currentColor" strokeWidth={0} />
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onStopThinking?.()}
+                    title="Stop generation"
+                    aria-label="Stop generation"
+                    className="inline-flex h-11 w-11 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+                  >
+                    <span className="flex h-8 w-8 sm:h-[28px] sm:w-[28px] items-center justify-center rounded-md bg-neutral-900 text-white transition-all hover:bg-neutral-800 active:scale-95">
+                      <Square size={12} fill="currentColor" strokeWidth={0} />
+                    </span>
+                  </button>
                 </div>
               ) : (
                 <button
@@ -2822,13 +2842,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       ? "Reading files…"
                       : isImageCapabilityBlocked
                         ? "Choose a model that accepts images to send this attachment"
-                        : !visibleText.trim() && visibleAttachments.length === 0 && quotes.length === 0
+                        : !visibleText.trim() &&
+                            visibleAttachments.length === 0 &&
+                            quotes.length === 0
                           ? "Type a message to send"
                           : "Send message"
                   }
                   aria-label={visibleIsReadingFiles ? "Reading files…" : "Send message"}
                   className={`group h-11 w-11 rounded-md sm:h-[28px] sm:w-[28px] flex items-center justify-center border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                    (Boolean(visibleText.trim()) || visibleAttachments.length > 0 || quotes.length > 0) &&
+                    (Boolean(visibleText.trim()) ||
+                      visibleAttachments.length > 0 ||
+                      quotes.length > 0) &&
                     !isImageCapabilityBlocked
                       ? "cursor-pointer"
                       : "cursor-not-allowed"
@@ -2850,7 +2874,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         strokeWidth={2.5}
                         className={`transition-transform duration-150 ${
                           !chapterContextLabel &&
-                          (Boolean(visibleText.trim()) || visibleAttachments.length > 0 || quotes.length > 0)
+                          (Boolean(visibleText.trim()) ||
+                            visibleAttachments.length > 0 ||
+                            quotes.length > 0)
                             ? "group-hover:-translate-y-0.5"
                             : ""
                         }`}
@@ -2878,74 +2904,27 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           />,
           document.body
         )}
-      {isModelCatalogOpen &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in duration-150"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setIsModelCatalogOpen(false);
-            }}
-          >
-            <section
-              ref={modelCatalogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="model-catalog-title"
-              tabIndex={-1}
-              className="flex max-h-[min(78vh,720px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-0 bg-white shadow-2xl ring-1 ring-black/5 animate-in zoom-in-95 duration-150"
-              onMouseDown={(event) => event.stopPropagation()}
-            >
-              <header className="flex items-center justify-between gap-4 border-b border-neutral-100 px-6 py-4 sm:px-7">
-                <h2
-                  id="model-catalog-title"
-                  className="font-serif text-lg font-normal tracking-tight text-neutral-950"
-                >
-                  Models
-                </h2>
-                <button
-                  ref={modelCatalogCloseRef}
-                  type="button"
-                  aria-label="Close model catalog"
-                  onClick={() => setIsModelCatalogOpen(false)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-950 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
-                >
-                  <X size={18} />
-                </button>
-              </header>
-
-              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 cool-scrollbar sm:px-7">
-                <div className="divide-y divide-neutral-100">
-                  {moreModels.map((model) => {
-                    const isSelected = model.id === selectedModel;
-                    return (
-                      <button
-                        key={model.id}
-                        type="button"
-                        onClick={() => handleModelSelection(model.id)}
-                        className={`flex w-full items-center justify-between gap-4 rounded-xl px-3.5 py-3.5 text-left transition-colors border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                          isSelected
-                            ? "bg-neutral-100 text-neutral-950 font-semibold"
-                            : "text-neutral-800 hover:bg-neutral-50"
-                        }`}
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-semibold text-neutral-950">
-                            {model.name}
-                          </span>
-                          <span className="mt-0.5 block truncate text-[11px] text-neutral-500">
-                            {describeModelCapabilities(getModelMeta(model.id))}
-                          </span>
-                        </span>
-                        {isSelected && <Check size={17} className="shrink-0 text-neutral-950" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-          </div>,
-          document.body
-        )}
+      {isModelCatalogOpen && (
+        <ModelCatalogModal
+          selectedModel={selectedModel}
+          selectedCustomModel={customModelId}
+          selectedCustomProvider={customModelProvider}
+          hasKey={hasKey}
+          hasAccessToFreeModels={hasAccessToFreeModels}
+          discoveredModelsByProvider={discoveredModelsByProvider}
+          googleModelAvailability={googleModelAvailability}
+          isCheckingGoogleModels={isCheckingGoogleModels}
+          modalRef={modelCatalogRef}
+          closeButtonRef={modelCatalogCloseRef}
+          onSelectModel={handleModelSelection}
+          onSelectDiscoveredModel={(providerId, upstreamModelId) => {
+            setCustomProvider(providerId);
+            setCustomModel(upstreamModelId);
+            handleModelSelection("custom-model");
+          }}
+          onClose={() => setIsModelCatalogOpen(false)}
+        />
+      )}
       {visibleLightboxImage && (
         <ImageLightboxModal
           src={visibleLightboxImage.src}
@@ -3038,27 +3017,6 @@ function ModelDetailsCard({
   );
 }
 
-function describeModelCapabilities(metadata: ReturnType<typeof getModelMeta>): string {
-  return [
-    metadata.inputModalities?.includes("image") ? "Images" : "Text only",
-    metadata.contextWindowTokens
-      ? `${formatTokenLimit(metadata.contextWindowTokens)} context`
-      : undefined,
-    metadata.supportsReasoning ? "Reasoning" : undefined,
-    metadata.supportsTools ? "Provider tools" : undefined,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
 function modalityLabel(modality: string): string {
   return modality[0]?.toUpperCase() + modality.slice(1);
-}
-
-function formatTokenLimit(tokens: number): string {
-  if (tokens >= 1_000_000) {
-    return `${(tokens / 1_000_000).toFixed(1).replace(/\.?0+$/, "")}M`;
-  }
-  if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}K`;
-  return tokens.toLocaleString();
 }

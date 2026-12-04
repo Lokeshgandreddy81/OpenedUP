@@ -7,11 +7,13 @@ import crypto from "node:crypto";
 import type { Request, Response } from "express";
 import {
   listCredentials,
+  getCapabilities,
   putCredential,
   updateCredentialEndpoint,
   removeCredential,
   getAttestation,
   parseGoogleModelProbeResponse,
+  checkProviderModels,
 } from "./credential.controller.js";
 import { getProviderCredential } from "../application/credentialVault.js";
 import { getChatDatabase } from "../../../platform/database/chatDatabase.js";
@@ -249,6 +251,139 @@ test("Credential HTTP Controller: list, put, patch endpoint, and remove", async 
     assert.equal(attestBody.attestation?.status, "healthy");
     assert.equal(attestBody.attestation?.algorithm, "AES-256-GCM+HKDF");
     assert.equal(attestBody.health?.healthy, true);
+  } finally {
+    cleanup();
+  }
+});
+
+test("Credential HTTP Controller: verifies Anthropic and OpenAI-compatible providers live and reports capabilities", async (context) => {
+  const { cleanup } = setupIsolatedEnv();
+  try {
+    const reqBase = {
+      principal: { uid: "test-verify-user" },
+    } as unknown as Request;
+
+    const capResOff = mockResponse();
+    getCapabilities(reqBase, capResOff);
+    assert.equal(capResOff.statusCode, 200);
+    assert.deepEqual(capResOff.body, { freeModelsAvailable: false });
+
+    process.env["OPENROUTER_FREE_API_KEY"] = "sk-or-v1-free-host-key-123";
+    const capResOn = mockResponse();
+    getCapabilities(reqBase, capResOn);
+    assert.equal(capResOn.statusCode, 200);
+    assert.deepEqual(capResOn.body, { freeModelsAvailable: true });
+
+    let capturedUrl = "";
+    let capturedHeaders: Record<string, string> = {};
+    context.mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
+      capturedUrl = String(input);
+      const headersObj = new Headers(init?.headers);
+      capturedHeaders = Object.fromEntries(headersObj.entries());
+      if (headersObj.get("x-api-key") === "sk-ant-bad") {
+        return new Response("unauthorized", { status: 401 });
+      }
+      if (capturedUrl.endsWith("/messages")) {
+        return new Response(
+          JSON.stringify({ content: [{ type: "text", text: "OK" }], stop_reason: "end_turn" }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (capturedUrl.includes("anthropic")) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              { id: "claude-sonnet-5-5", display_name: "Claude Sonnet 5.5" },
+              { id: "claude-custom-live", display_name: "Claude Live" },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          data: [{ id: "gpt-6-astra" }, { id: "custom/live-model", name: "Live Model" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const antRes = mockResponse();
+    await checkProviderModels(
+      {
+        ...reqBase,
+        params: { provider: "anthropic" },
+        body: { apiKey: "sk-ant-valid-key", baseUrl: "https://1.1.1.1/anthropic/v1" },
+      } as unknown as Request,
+      antRes
+    );
+    assert.equal(antRes.statusCode, 200);
+    assert.equal(capturedUrl, "https://1.1.1.1/anthropic/v1/models");
+    assert.equal(capturedHeaders["x-api-key"], "sk-ant-valid-key");
+    const antBody = antRes.body as {
+      valid: boolean;
+      models: Array<{ id: string; available: boolean }>;
+      discoveredModels: Array<{ id: string; name: string }>;
+    };
+    assert.equal(antBody.valid, true);
+    assert.equal(antBody.models.find((m) => m.id === "claude-sonnet-5.5")?.available, true);
+    assert.equal(
+      antBody.discoveredModels.some(
+        (m) => m.id === "claude-custom-live" && m.name === "Claude Live"
+      ),
+      true
+    );
+
+    const rejectedRes = mockResponse();
+    await checkProviderModels(
+      {
+        ...reqBase,
+        params: { provider: "anthropic" },
+        body: { apiKey: "sk-ant-bad", baseUrl: "https://1.1.1.1/anthropic/v1" },
+      } as unknown as Request,
+      rejectedRes
+    );
+    assert.equal(rejectedRes.statusCode, 422);
+
+    const customRes = mockResponse();
+    await checkProviderModels(
+      {
+        ...reqBase,
+        params: { provider: "custom" },
+        body: { apiKey: "sk-or-v1-good", baseUrl: "https://1.1.1.1/openrouter/v1" },
+      } as unknown as Request,
+      customRes
+    );
+    assert.equal(customRes.statusCode, 200);
+    assert.equal(capturedHeaders["authorization"], "Bearer sk-or-v1-good");
+    const customBody = customRes.body as {
+      discoveredModels: Array<{ id: string; name: string }>;
+    };
+    assert.equal(
+      customBody.discoveredModels.some(
+        (m) => m.id === "custom/live-model" && m.name === "Live Model"
+      ),
+      true
+    );
+
+    const probeRes = mockResponse();
+    await checkProviderModels(
+      {
+        ...reqBase,
+        params: { provider: "anthropic" },
+        body: {
+          apiKey: "sk-ant-valid-key",
+          baseUrl: "https://1.1.1.1/anthropic/v1",
+          modelId: "claude-sonnet-5.5",
+        },
+      } as unknown as Request,
+      probeRes
+    );
+    assert.equal(probeRes.statusCode, 200);
+    const probeBody = probeRes.body as { test?: { modelId: string; ok: boolean; message: string } };
+    assert.equal(probeBody.test?.ok, true);
+    assert.equal(probeBody.test?.modelId, "claude-sonnet-5.5");
+    assert.match(probeBody.test?.message ?? "", /Claude Sonnet 5\.5 responded cleanly/);
   } finally {
     cleanup();
   }

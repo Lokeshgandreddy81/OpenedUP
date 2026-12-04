@@ -455,17 +455,26 @@ async function createPlaywrightBrowserDriver(): Promise<BrowserSubagentDriver> {
   };
 }
 
-async function generateImageWithGemini(params: {
+export async function generateImageWithGemini(params: {
   prompt: string;
   aspectRatio?: string;
   signal: AbortSignal;
+  apiKey?: string | undefined;
+  baseUrl?: string | undefined;
 }): Promise<{ bytes: Uint8Array; mimeType: string }> {
-  const apiKey = process.env["GEMINI_API_KEY"]?.trim();
+  const apiKey = params.apiKey?.trim() || process.env["GEMINI_API_KEY"]?.trim();
   if (!apiKey) {
-    throw new Error("Image generation requires GEMINI_API_KEY or a configured imageGenerator.");
+    throw new Error(
+      "Image generation requires a Google Gemini API key or a configured imageGenerator."
+    );
   }
   const { GoogleGenAI } = await import("@google/genai");
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({
+    apiKey,
+    ...(params.baseUrl?.trim()
+      ? { httpOptions: { baseUrl: params.baseUrl.trim(), apiVersion: "" } }
+      : {}),
+  });
   const model = process.env["SUBAGENT_IMAGE_MODEL"]?.trim() || "imagen-3.0-generate-002";
   const response = await ai.models.generateImages({
     model,

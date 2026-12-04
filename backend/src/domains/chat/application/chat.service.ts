@@ -52,7 +52,8 @@ import { resolveSubagentModel } from "./subagentPrimitives.js";
 import { TODO_WRITE_TOOL_DEFINITION, executeTodoWrite } from "./todoTool.js";
 import { classifyProviderFailure } from "../providers/providerErrors.js";
 import { SubagentRunRepository } from "../repositories/subagentRunRepository.js";
-import { WEB_SEARCH_TOOL_DEFINITION } from "./subagentBuiltinTypes.js";
+import { WEB_SEARCH_TOOL_DEFINITION, generateImageWithGemini } from "./subagentBuiltinTypes.js";
+import { getProviderCredential } from "../../credentials/application/credentialVault.js";
 import {
   closeMcpBindings,
   createDefaultWebSearchFn,
@@ -402,6 +403,26 @@ async function runAnthropicSkillsToolLoop(params: {
       ],
       mcpBindings,
       webSearchFn,
+      imageGeneratorFn: async ({ prompt, aspectRatio, signal }) => {
+        let googleApiKey =
+          params.effectiveProvider === "google" ? params.options.injectedApiKey : undefined;
+        let googleBaseUrl =
+          params.effectiveProvider === "google" ? params.options.injectedBaseUrl : undefined;
+        if (!googleApiKey && params.options.userId) {
+          const savedGoogle = await getProviderCredential(params.options.userId, "google").catch(
+            () => null
+          );
+          googleApiKey = savedGoogle?.apiKey;
+          googleBaseUrl ??= savedGoogle?.baseUrl;
+        }
+        return generateImageWithGemini({
+          prompt,
+          ...(aspectRatio ? { aspectRatio } : {}),
+          signal,
+          apiKey: googleApiKey,
+          baseUrl: googleBaseUrl,
+        });
+      },
       sandboxBaseDir: params.sandboxPaths?.baseDir,
       parentWorkspaceDir: params.sandboxPaths?.workspaceDir,
       getCoordinatorMessages: () =>
@@ -414,11 +435,19 @@ async function runAnthropicSkillsToolLoop(params: {
               )
               .map(({ role, content }) => ({ role, content })),
       runToolLoop: (loopParams) => {
+        const requestedModel = loopParams.model?.trim();
+        const registeredModel = requestedModel ? MODEL_REGISTRY[requestedModel] : undefined;
+        const useRegisteredModel =
+          Boolean(registeredModel) && registeredModel?.provider === params.effectiveProvider;
         const subAdapter =
           createSwarmToolTurnAdapter({
-            modelId: "custom-model",
-            customModel: loopParams.model,
-            customProvider: params.effectiveProvider,
+            modelId: useRegisteredModel ? registeredModel!.id : "custom-model",
+            ...(useRegisteredModel
+              ? {}
+              : {
+                  customModel: requestedModel || params.upstreamModelId,
+                  customProvider: params.effectiveProvider,
+                }),
             injectedApiKey: params.options.injectedApiKey,
             injectedBaseUrl: params.options.injectedBaseUrl,
             allowLocalHttpForTests: params.options.allowLocalHttpForTests,

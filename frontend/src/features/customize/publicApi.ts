@@ -7,4 +7,6 @@ export {
   hasKeyForModel,
   hasAccountKeyForProvider,
   clearMemoryKeys,
+  type DiscoveredProviderModel,
+  type ProviderModelsCheckResult,
 } from "./services/keyStore";

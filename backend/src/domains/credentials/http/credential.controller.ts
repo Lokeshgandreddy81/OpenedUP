@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import {
+  PROVIDER_CATALOG,
   PROVIDER_IDS,
   type ProviderCredentialRequest,
   type ProviderEndpointRequest,
@@ -16,8 +17,14 @@ import {
   verifyVaultHealth,
 } from "../application/credentialVault.js";
 import { MODEL_REGISTRY } from "@charan-interiors/contracts";
+import { getConfiguredFreeTierKey } from "../application/requestCredential.js";
 import { isValidApiKey } from "../../../platform/config/index.js";
-import { fetchProvider, normalizeBaseUrl } from "../../chat/providers/llm.service.js";
+import {
+  fetchProvider,
+  generateMultiProviderChat,
+  normalizeBaseUrl,
+} from "../../chat/providers/llm.service.js";
+import { actionableProviderError } from "../../chat/providers/providerErrors.js";
 
 type GoogleProbeResponse = {
   candidates?: Array<{
@@ -132,6 +139,12 @@ export function getAttestation(req: Request, res: Response): void {
   const attestation = getVaultAttestationFingerprint();
   const health = verifyVaultHealth();
   res.json({ attestation, health });
+}
+
+export function getCapabilities(req: Request, res: Response): void {
+  const uid = getAuthenticatedUid(req, res);
+  if (!uid) return;
+  res.json({ freeModelsAvailable: Boolean(getConfiguredFreeTierKey()) });
 }
 
 export async function listCredentials(req: Request, res: Response): Promise<void> {
@@ -273,7 +286,176 @@ export async function checkGoogleModelAccess(req: Request, res: Response): Promi
   const models = Object.values(MODEL_REGISTRY)
     .filter((model) => model.provider === "google" && model.isChatModel)
     .map((model) => ({ id: model.id, available: available.has(model.upstreamModelId) }));
-  res.json({ models });
+  const discoveredModels = [...available]
+    .sort((a, b) => a.localeCompare(b))
+    .slice(0, 200)
+    .map((id) => ({ id, name: id }));
+  res.json({ valid: true, provider: "google", models, discoveredModels });
+}
+
+/**
+ * Verify a provider API key + base URL live against the upstream `/models` API
+ * and return discovered live models plus matching catalog availability.
+ */
+export async function checkProviderModels(req: Request, res: Response): Promise<void> {
+  const uid = getAuthenticatedUid(req, res);
+  if (!uid) return;
+  const provider = req.params["provider"] as ProviderId;
+  if (!PROVIDER_IDS.includes(provider)) {
+    res.status(400).json({ error: "Invalid provider specified.", requestId: req.id });
+    return;
+  }
+  if (provider === "google") {
+    await checkGoogleModelAccess(req, res);
+    return;
+  }
+
+  const body = req.body as { apiKey?: unknown; baseUrl?: unknown; modelId?: unknown } | undefined;
+  const hasDraftKey = typeof body?.apiKey === "string" && body.apiKey.trim().length > 0;
+  let savedCredential = null;
+  try {
+    savedCredential = await getProviderCredential(uid, provider);
+  } catch (err) {
+    if (!(err instanceof CredentialDecryptionError)) throw err;
+  }
+
+  const apiKey = hasDraftKey ? String(body!.apiKey).trim() : savedCredential?.apiKey;
+  if (!isValidApiKey(apiKey)) {
+    res.status(400).json({ error: `Enter a valid ${PROVIDER_CATALOG[provider].name} API key.` });
+    return;
+  }
+
+  let baseUrl: string;
+  try {
+    const rawBase =
+      typeof body?.baseUrl === "string" && body.baseUrl.trim().length > 0
+        ? body.baseUrl
+        : (savedCredential?.baseUrl ?? PROVIDER_CATALOG[provider].defaultBaseUrl);
+    baseUrl = normalizeBaseUrl(rawBase);
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : "Provider base URL is invalid.",
+    });
+    return;
+  }
+
+  const modelId = typeof body?.modelId === "string" ? body.modelId.trim() : undefined;
+  if (modelId) {
+    const registered = MODEL_REGISTRY[modelId];
+    const isRegisteredForProvider =
+      registered &&
+      registered.provider === provider &&
+      registered.isChatModel &&
+      registered.id !== "custom-model";
+    const displayName = isRegisteredForProvider ? registered.name : modelId;
+    try {
+      const reply = await generateMultiProviderChat({
+        modelId: isRegisteredForProvider ? registered.id : "custom-model",
+        ...(!isRegisteredForProvider ? { customModel: modelId, customProvider: provider } : {}),
+        injectedApiKey: apiKey,
+        injectedBaseUrl: baseUrl,
+        messages: [{ role: "user", content: "Reply with OK." }],
+        systemInstruction: "You are a connectivity test. Reply concisely with OK.",
+        maxOutputTokens: 256,
+        signal: AbortSignal.timeout(15_000),
+      });
+      res.status(200).json({
+        test: {
+          modelId,
+          ok: reply.text.trim().length > 0,
+          message:
+            reply.text.trim().length > 0
+              ? `${displayName} responded cleanly.`
+              : `${displayName} returned an empty response.`,
+        },
+      });
+    } catch (error) {
+      res.status(200).json({
+        test: {
+          modelId,
+          ok: false,
+          message: actionableProviderError(error instanceof Error ? error.message : String(error)),
+        },
+      });
+    }
+    return;
+  }
+
+  const cleanKey = apiKey.replace(/[^\x21-\x7E]/g, "");
+  const headers: Record<string, string> =
+    provider === "anthropic"
+      ? { "x-api-key": cleanKey, "anthropic-version": "2023-06-01" }
+      : { Authorization: `Bearer ${cleanKey}` };
+  const modelsUrl = `${baseUrl.replace(/\/+$/, "")}/models`;
+
+  try {
+    const response = await fetchProvider(modelsUrl, {
+      headers,
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      const providerName = PROVIDER_CATALOG[provider].name;
+      const rejectedKey = [401, 403].includes(response.status);
+      const badEndpoint = response.status === 404;
+      res.status(rejectedKey || badEndpoint ? 422 : 502).json({
+        error: rejectedKey
+          ? `${providerName} rejected this API key. Check that the key is active and has permissions.`
+          : badEndpoint
+            ? `Could not find a /models endpoint at ${PROVIDER_CATALOG[provider].name}. Check the base URL.`
+            : `${providerName} could not list models right now (HTTP ${response.status}). Try again shortly.`,
+      });
+      return;
+    }
+
+    const payload = (await response.json().catch(() => null)) as {
+      data?: Array<{ id?: unknown; name?: unknown; display_name?: unknown }>;
+      models?: Array<{ id?: unknown; name?: unknown; display_name?: unknown }>;
+    } | null;
+    const rawEntries = Array.isArray(payload?.data)
+      ? payload.data
+      : Array.isArray(payload?.models)
+        ? payload.models
+        : null;
+    if (!rawEntries) {
+      res.status(502).json({
+        error: `${PROVIDER_CATALOG[provider].name} returned an unreadable model catalog.`,
+      });
+      return;
+    }
+
+    const discoveredMap = new Map<string, string>();
+    for (const entry of rawEntries) {
+      if (!entry || typeof entry.id !== "string" || !entry.id.trim()) continue;
+      const id = entry.id.trim();
+      const displayName =
+        typeof entry.display_name === "string" && entry.display_name.trim()
+          ? entry.display_name.trim()
+          : typeof entry.name === "string" && entry.name.trim()
+            ? entry.name.trim()
+            : id;
+      if (!discoveredMap.has(id)) {
+        discoveredMap.set(id, displayName);
+      }
+    }
+
+    const models = Object.values(MODEL_REGISTRY)
+      .filter(
+        (model) => model.provider === provider && model.isChatModel && model.id !== "custom-model"
+      )
+      .map((model) => ({
+        id: model.id,
+        available: discoveredMap.has(model.upstreamModelId),
+      }));
+    const discoveredModels = [...discoveredMap.entries()]
+      .slice(0, 250)
+      .map(([id, name]) => ({ id, name }));
+
+    res.json({ valid: true, provider, models, discoveredModels });
+  } catch {
+    res.status(502).json({
+      error: `Could not reach ${PROVIDER_CATALOG[provider].name}. Check the endpoint and your network, then retry.`,
+    });
+  }
 }
 
 export async function putCredential(req: Request, res: Response): Promise<void> {
