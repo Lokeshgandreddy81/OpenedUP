@@ -5,14 +5,15 @@ import type {
   ChatProgressEvent,
   ChatSubagentNode,
   ChatSubagentStatus,
+  ChatSubagentUsage,
   ChatSwarmPhase,
   ChatSwarmState,
 } from "@charan-interiors/contracts";
 import { SubagentRunRepository } from "../repositories/subagentRunRepository.js";
 
-const MAX_UI_AGENTS = 8;
-const MAX_UI_MESSAGES = 32;
-const MAX_UI_TOOL_EVENTS = 64;
+const MAX_UI_AGENTS = 48;
+const MAX_UI_MESSAGES = 96;
+const MAX_UI_TOOL_EVENTS = 192;
 const TERMINAL_SUBAGENT_STATUSES = new Set<ChatSubagentStatus>([
   "completed",
   "failed",
@@ -39,9 +40,13 @@ export interface SubagentUiProjector {
     role: string;
     objective: string;
     status: ChatSubagentStatus;
+    handoffFrom?: string[];
+    modelId?: string;
+    usage?: ChatSubagentUsage;
     startedAt?: number;
     durationMs?: number;
     summary?: string;
+    skipPersistence?: boolean;
   }) => void;
   appendMessage: (message: {
     id?: string;
@@ -179,6 +184,9 @@ export function createSubagentUiProjector(params: {
       role: input.role.slice(0, 100),
       objective: input.objective.slice(0, 320),
       status: input.status,
+      ...(input.handoffFrom?.length ? { handoffFrom: input.handoffFrom.slice(0, 8) } : {}),
+      ...(input.modelId ? { modelId: input.modelId } : {}),
+      ...(input.usage ? { usage: input.usage } : {}),
       ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
       ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
       ...(input.summary !== undefined ? { summary: input.summary.slice(0, 4_000) } : {}),
@@ -205,7 +213,9 @@ export function createSubagentUiProjector(params: {
       swarmId: state.swarmId,
       agent: savedAgent,
     });
-    persistAgentNode(savedAgent);
+    if (!input.skipPersistence) {
+      persistAgentNode(savedAgent);
+    }
   };
 
   const appendMessage: SubagentUiProjector["appendMessage"] = (input) => {

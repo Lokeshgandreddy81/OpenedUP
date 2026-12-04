@@ -86,6 +86,7 @@ function setup(options: {
   generateChat?: Parameters<typeof runDynamicLeadOrchestrator>[0]["generateChat"];
   generateChatStream?: Parameters<typeof runDynamicLeadOrchestrator>[0]["generateChatStream"];
   onDelta?: Parameters<typeof runDynamicLeadOrchestrator>[0]["onDelta"];
+  limits?: Parameters<typeof runDynamicLeadOrchestrator>[0]["limits"];
 }) {
   const defaultWorkspaceTool: SwarmToolDefinition = {
     name: "read_file",
@@ -136,6 +137,7 @@ function setup(options: {
     ...(options.extraSpecialistTools ? { extraSpecialistTools: options.extraSpecialistTools } : {}),
     ...(options.events ? { onProgress: (event) => options.events!.push(event) } : {}),
     ...(options.onDelta ? { onDelta: options.onDelta } : {}),
+    ...(options.limits ? { limits: options.limits } : {}),
     telemetry: options.telemetry ?? telemetry(),
   });
 }
@@ -1053,6 +1055,7 @@ test("dynamic lead enforces concurrency and spawn caps with structured rejection
   const result = await setup({
     adapter,
     events,
+    limits: { maxConcurrentAgents: 3, maxTotalSpawns: 4 },
     runAgentSession: async () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       return {
@@ -1127,7 +1130,13 @@ test("interleaved lead file tools use evidence IDs and safe activity labels", as
     },
   };
   const events: ChatProgressEvent[] = [];
-  await setup({ adapter, events, workspaceTools: [tool], workspaceToolsEnabled: true });
+  await setup({
+    adapter,
+    events,
+    workspaceTools: [tool],
+    workspaceToolsEnabled: true,
+    limits: { maxTotalSpawns: 4 },
+  });
   assert.ok(
     events.some(
       (event) =>
@@ -1184,6 +1193,7 @@ test("four total spawns are allowed across settled follow-up waves", async () =>
   };
   const result = await setup({
     adapter,
+    limits: { maxConcurrentAgents: 3, maxTotalSpawns: 4 },
     runAgentSession: async () => ({
       text: '{"confidence":"medium","hasBlockingGap":false,"headline":"Checked","conclusion":"Checked","keyPoints":[],"assumptions":[],"gaps":[]}',
       modelUsed: "gemini-3.8-flash",
@@ -1561,7 +1571,10 @@ test("close_agent releases idle slots while total-spawn limits remain enforced",
       return turn({ text: "Reviewers wrapped up.", stopReason: "end_turn" });
     },
   };
-  const result = await setup({ adapter });
+  const result = await setup({
+    adapter,
+    limits: { maxConcurrentAgents: 3, maxTotalSpawns: 4 },
+  });
   assert.equal(result.swarmState.agents.length, 4);
   assert.ok(result.swarmState.agents.slice(0, 3).every((agent) => agent.status === "closed"));
   assert.equal(sawSpawnLimit, true);
@@ -1788,6 +1801,13 @@ test("coordination tool results expose current budget snapshots", async () => {
   };
   await setup({
     adapter,
+    limits: {
+      maxLeadTurns: 6,
+      maxTotalSpawns: 4,
+      maxConcurrentAgents: 3,
+      maxFollowupsTotal: 3,
+      maxFollowupsPerAgent: 2,
+    },
     generateChat: async () => ({
       text: '{"confidence":"medium","hasBlockingGap":false,"headline":"Checked","conclusion":"Checked","keyPoints":[],"assumptions":[],"gaps":[]}',
       modelUsed: "gemini-3.8-flash",
@@ -1800,7 +1820,7 @@ test("coordination tool results expose current budget snapshots", async () => {
   const spawned = byStatus("running");
   assert.ok(spawned);
   assert.deepEqual(budget(spawned), {
-    preSynthesisRemainingMs: 65_000,
+    preSynthesisRemainingMs: 155_000,
     spawnsRemaining: 3,
     activeSlotsFree: 2,
     followupsRemaining: 3,
@@ -2243,6 +2263,7 @@ test("follow-up caps allow three total and at most two on one agent", async () =
   };
   await setup({
     adapter,
+    limits: { maxFollowupsTotal: 3, maxFollowupsPerAgent: 2 },
     generateChat: async () => ({
       text: '{"confidence":"medium","hasBlockingGap":false,"headline":"Reviewed","conclusion":"Reviewed","keyPoints":[],"assumptions":[],"gaps":[]}',
       modelUsed: "gemini-3.8-flash",
@@ -3238,6 +3259,8 @@ test("non-workspace specialists still receive peer board and scratch tools when 
   assert.deepEqual(observedExtraToolNames, [
     "post_note",
     "read_board",
+    "publish_artifact",
+    "read_artifact",
     "write_scratch",
     "read_scratch",
     "list_scratch",

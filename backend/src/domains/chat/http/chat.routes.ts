@@ -8,6 +8,10 @@ import {
 import {
   handleChat,
   handleChatStream,
+  handleBuildInterruptedRunResume,
+  handleGetRunStatus,
+  handleResumeChatStream,
+  handleCancelActiveRun,
   handleSteerActiveRun,
   handleResolvePermission,
   handleCancelSwarmAgent,
@@ -47,6 +51,14 @@ chatRouter.post(
   validateBody(ChatRequestSchema),
   asyncHandler(handleChatStream)
 );
+chatRouter.get("/chat/runs/:runId/status", chatRateLimiter, asyncHandler(handleGetRunStatus));
+chatRouter.get(
+  "/chat/runs/:runId/resume-plan",
+  chatRateLimiter,
+  asyncHandler(handleBuildInterruptedRunResume)
+);
+chatRouter.get("/chat/runs/:runId/events", chatRateLimiter, asyncHandler(handleResumeChatStream));
+chatRouter.post("/chat/runs/:runId/cancel", chatRateLimiter, asyncHandler(handleCancelActiveRun));
 chatRouter.post("/chat/runs/:runId/steer", chatRateLimiter, asyncHandler(handleSteerActiveRun));
 chatRouter.post(
   "/chat/runs/:runId/permissions/:permissionId",

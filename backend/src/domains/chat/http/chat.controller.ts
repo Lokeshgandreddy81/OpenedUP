@@ -31,6 +31,7 @@ import {
 } from "@charan-interiors/contracts";
 import {
   providerForModelRequest,
+  resolveCrossProviderFallbackCredentials,
   resolveRequestProviderCredential,
 } from "../../credentials/application/requestCredential.js";
 import { SKILLS } from "../application/skillRegistry.js";
@@ -48,10 +49,23 @@ import {
   messageActiveSwarmAgent,
 } from "../application/activeSwarmRegistry.js";
 import {
+  cancelActiveChatRun,
   injectActiveRunSteering,
   normalizeActiveRunId,
   registerActiveChatRun,
 } from "../application/activeRunSteering.js";
+import {
+  createChatStreamReplay,
+  subscribeChatStreamReplay,
+} from "../application/chatStreamReplay.js";
+import {
+  buildInterruptedRunResumePrompt,
+  createDecoupledChatRun,
+  getBackgroundRunCheckpoint,
+  recoverInterruptedBackgroundRuns,
+} from "../application/backgroundChatRunManager.js";
+
+recoverInterruptedBackgroundRuns();
 import {
   resolveRunPermission,
   type PermissionRememberScope,
@@ -338,6 +352,7 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
     }
     const credential = await resolveRequestProviderCredential(req, payload);
     if (!requireUserCredential(req, res, payload, credential.apiKey)) return;
+    const crossProviderFallbacks = await resolveCrossProviderFallbackCredentials(req, payload);
     const priorSwarmContext = await loadPriorSwarmContext(
       new ConversationRepository(),
       req.principal?.uid,
@@ -347,6 +362,7 @@ export async function handleChat(req: Request, res: Response, _next: NextFunctio
     const result = await processChat(payload, {
       injectedApiKey: credential.apiKey,
       injectedBaseUrl: credential.baseUrl,
+      ...(crossProviderFallbacks.length > 0 ? { crossProviderFallbacks } : {}),
       signal: requestSignal,
       userId: identity.userId,
       orgId: identity.orgId,
@@ -475,18 +491,59 @@ export async function handleChatStream(
     return;
   }
   if (!requireUserCredential(req, res, payload, credential.apiKey)) return;
+  const crossProviderFallbacks = await resolveCrossProviderFallbackCredentials(req, payload);
 
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders();
-  const abortController = new AbortController();
-  const timeoutSignal = AbortSignal.timeout(CHAT_GENERATION_TIMEOUT_MS);
-  const requestSignal = AbortSignal.any([abortController.signal, timeoutSignal]);
   let emittedAnyDelta = false;
+  const clientRunId = normalizeActiveRunId(readHeaderValue(req, "x-chat-run-id"));
+  const steerToken = readHeaderValue(req, "x-chat-run-token");
+  const rawPermissionMode = readHeaderValue(req, "x-sara-permission-mode")?.toLowerCase();
+  const permissionMode: "ask" | "auto" = rawPermissionMode === "ask" ? "ask" : "auto";
+  const decoupledRun =
+    clientRunId && steerToken
+      ? createDecoupledChatRun({
+          runId: clientRunId,
+          ownerId: identity.userId,
+          ...(payload.conversationId ? { conversationId: payload.conversationId } : {}),
+          model: payload.model,
+          steerToken,
+        })
+      : null;
+  const abortController = decoupledRun ? decoupledRun.abortController : new AbortController();
+  const timeoutSignal = decoupledRun
+    ? decoupledRun.timeoutSignal
+    : AbortSignal.timeout(CHAT_GENERATION_TIMEOUT_MS);
+  const requestSignal = decoupledRun
+    ? decoupledRun.signal
+    : AbortSignal.any([abortController.signal, timeoutSignal]);
+  const activeRun = clientRunId
+    ? registerActiveChatRun({
+        runId: clientRunId,
+        ownerId: identity.userId,
+        ...(steerToken ? { steerToken } : {}),
+        onCancel: () => {
+          abortController.abort("user_cancelled");
+        },
+      })
+    : null;
+  const replayStream = clientRunId
+    ? createChatStreamReplay({
+        runId: clientRunId,
+        ownerId: identity.userId,
+        ...(steerToken ? { steerToken } : {}),
+      })
+    : null;
   res.on("close", () => {
-    if (!res.writableEnded) abortController.abort();
+    if (res.writableEnded) return;
+    // Decoupled runs survive browser disconnects/reloads and run to completion or explicit cancel.
+    if (decoupledRun && replayStream) {
+      return;
+    }
+    abortController.abort();
   });
 
   const pingInterval = setInterval(() => {
@@ -495,22 +552,26 @@ export async function handleChatStream(
     }
   }, 15000);
 
+  let fallbackEventSeq = 0;
+  let lastRecordedSeq = 0;
   const sendEvent = (event: string, data: unknown) => {
+    const seq = replayStream ? replayStream.record(event, data) : (fallbackEventSeq += 1);
+    lastRecordedSeq = seq;
+    if (decoupledRun) {
+      const phase =
+        event === "progress" &&
+        typeof data === "object" &&
+        data !== null &&
+        (data as Record<string, unknown>)["type"] === "swarm_phase" &&
+        typeof (data as Record<string, unknown>)["phase"] === "string"
+          ? String((data as Record<string, unknown>)["phase"])
+          : undefined;
+      decoupledRun.updateProgress({ lastEventSeq: seq, ...(phase ? { phase } : {}) });
+    }
     if (!res.destroyed && !res.writableEnded) {
-      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      res.write(`id: ${seq}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     }
   };
-  const clientRunId = normalizeActiveRunId(readHeaderValue(req, "x-chat-run-id"));
-  const steerToken = readHeaderValue(req, "x-chat-run-token");
-  const rawPermissionMode = readHeaderValue(req, "x-sara-permission-mode")?.toLowerCase();
-  const permissionMode: "ask" | "auto" = rawPermissionMode === "ask" ? "ask" : "auto";
-  const activeRun = clientRunId
-    ? registerActiveChatRun({
-        runId: clientRunId,
-        ownerId: identity.userId,
-        ...(steerToken ? { steerToken } : {}),
-      })
-    : null;
 
   try {
     const toolTraces = runAgenticWorkspaceTools(payload);
@@ -529,8 +590,10 @@ export async function handleChatStream(
       {
         injectedApiKey: credential.apiKey,
         injectedBaseUrl: credential.baseUrl,
+        ...(crossProviderFallbacks.length > 0 ? { crossProviderFallbacks } : {}),
         toolTraces,
         signal: requestSignal,
+        ...(decoupledRun ? { budgetMs: decoupledRun.budgetMs } : {}),
         userId: identity.userId,
         orgId: identity.orgId,
         runId: clientRunId ?? undefined,
@@ -621,9 +684,15 @@ export async function handleChatStream(
       ...(result.swarmState ? { swarmState: result.swarmState } : {}),
       ...(sources.length > 0 ? { sources } : {}),
     });
-    res.end();
+    decoupledRun?.markTerminal("completed", { lastEventSeq: lastRecordedSeq });
+    if (!res.destroyed && !res.writableEnded) {
+      res.end();
+    }
   } catch (error: unknown) {
-    if (abortController.signal.aborted) return;
+    if (abortController.signal.aborted) {
+      decoupledRun?.markTerminal("cancelled", { lastEventSeq: lastRecordedSeq });
+      return;
+    }
     const elapsedMs = Date.now() - startTime;
     const message = error instanceof Error ? error.message : "Failed to stream chat";
     logEvent("ERROR /api/chat/stream", {
@@ -634,22 +703,203 @@ export async function handleChatStream(
       failureCategory: classifyProviderFailure(error, timeoutSignal.aborted),
       elapsedMs,
     });
+    const publicError = timeoutSignal.aborted
+      ? "This model took too long to respond. Try again or choose another model."
+      : publicProviderError(message);
+    sendEvent("error", {
+      error: publicError,
+      partial: emittedAnyDelta,
+      requestId: req.id,
+      provider: providerForModelRequest(payload),
+      model: payload.model,
+    });
+    decoupledRun?.markTerminal("failed", {
+      error: publicError,
+      lastEventSeq: lastRecordedSeq,
+    });
     if (!res.destroyed && !res.writableEnded) {
-      sendEvent("error", {
-        error: timeoutSignal.aborted
-          ? "This model took too long to respond. Try again or choose another model."
-          : publicProviderError(message),
-        partial: emittedAnyDelta,
-        requestId: req.id,
-        provider: providerForModelRequest(payload),
-        model: payload.model,
-      });
       res.end();
     }
   } finally {
+    replayStream?.finish();
     activeRun?.unregister();
     clearInterval(pingInterval);
   }
+}
+
+export async function handleGetRunStatus(req: Request, res: Response): Promise<void> {
+  const runId = normalizeActiveRunId(req.params["runId"]);
+  if (!runId) {
+    res.status(400).json({ ok: false, status: "invalid_run_id" });
+    return;
+  }
+  const identity = getRequestIdentity(req);
+  const steerToken = readHeaderValue(req, "x-chat-run-token");
+  const outcome = getBackgroundRunCheckpoint({
+    runId,
+    ownerId: identity.userId,
+    ...(steerToken ? { steerToken } : {}),
+  });
+  if (outcome.status !== "ok") {
+    res
+      .status(outcome.status === "unauthorized" ? 403 : 404)
+      .json({ ok: false, status: outcome.status });
+    return;
+  }
+  const { steerTokenHash: _hiddenHash, processPid: _hiddenPid, ...publicRun } = outcome.checkpoint;
+  res.status(200).json({ ok: true, run: publicRun });
+}
+
+export async function handleBuildInterruptedRunResume(req: Request, res: Response): Promise<void> {
+  const runId = normalizeActiveRunId(req.params["runId"]);
+  if (!runId) {
+    res.status(400).json({ ok: false, status: "invalid_run_id" });
+    return;
+  }
+  const identity = getRequestIdentity(req);
+  const steerToken = readHeaderValue(req, "x-chat-run-token");
+  const outcome = getBackgroundRunCheckpoint({
+    runId,
+    ownerId: identity.userId,
+    ...(steerToken ? { steerToken } : {}),
+  });
+  if (outcome.status !== "ok") {
+    res
+      .status(outcome.status === "unauthorized" ? 403 : 404)
+      .json({ ok: false, status: outcome.status });
+    return;
+  }
+  const { steerTokenHash: _hiddenHash, processPid: _hiddenPid, ...publicRun } = outcome.checkpoint;
+  if (outcome.checkpoint.status !== "interrupted" || !outcome.checkpoint.recoverable) {
+    res.status(200).json({ ok: true, recoverable: false, run: publicRun });
+    return;
+  }
+  let settledSubagents: Array<{ role: string; status: string; summary?: string | null }> = [];
+  if (outcome.checkpoint.conversationId && req.principal?.uid) {
+    try {
+      const runs = await new SubagentRunRepository().listByConversation(
+        req.principal.uid,
+        outcome.checkpoint.conversationId,
+        20
+      );
+      settledSubagents = runs.map((r) => ({
+        role: r.role,
+        status: r.status,
+        summary: r.summary,
+      }));
+    } catch {
+      // Best-effort: return resume prompt even if subagent_runs DB is unavailable.
+    }
+  }
+  const resumePrompt = buildInterruptedRunResumePrompt({
+    checkpoint: outcome.checkpoint,
+    settledSubagents,
+  });
+  res.status(200).json({
+    ok: true,
+    recoverable: true,
+    run: publicRun,
+    resumePrompt,
+    completedSubagents: settledSubagents.filter((s) => s.status === "completed").length,
+  });
+}
+
+export async function handleResumeChatStream(req: Request, res: Response): Promise<void> {
+  const runId = normalizeActiveRunId(req.params["runId"]);
+  if (!runId) {
+    res.status(400).json({ ok: false, status: "invalid_run_id" });
+    return;
+  }
+  const identity = getRequestIdentity(req);
+  const steerToken = readHeaderValue(req, "x-chat-run-token");
+  const rawLastEventId =
+    readHeaderValue(req, "last-event-id") ??
+    (typeof req.query?.["lastEventId"] === "string" ? req.query["lastEventId"].trim() : undefined);
+  const parsedLastEventId = rawLastEventId ? Number(rawLastEventId) : 0;
+  const lastEventId =
+    Number.isSafeInteger(parsedLastEventId) && parsedLastEventId >= 0 ? parsedLastEventId : 0;
+
+  const writeBufferedEvent = (event: { id: number; event: string; data: unknown }) => {
+    if (!res.destroyed && !res.writableEnded) {
+      res.write(`id: ${event.id}\nevent: ${event.event}\ndata: ${JSON.stringify(event.data)}\n\n`);
+    }
+  };
+
+  const pingRef: { timer?: ReturnType<typeof setInterval> } = {};
+  const outcome = subscribeChatStreamReplay({
+    runId,
+    ownerId: identity.userId,
+    ...(steerToken ? { steerToken } : {}),
+    lastEventId,
+    onEvent: (event) => {
+      if (event === null) {
+        if (pingRef.timer) clearInterval(pingRef.timer);
+        if (!res.destroyed && !res.writableEnded) res.end();
+        return;
+      }
+      writeBufferedEvent(event);
+    },
+  });
+
+  if (outcome.status === "unauthorized") {
+    res.status(403).json({ ok: false, status: "unauthorized" });
+    return;
+  }
+  if (outcome.status === "not_found") {
+    res.status(404).json({ ok: false, status: "not_found" });
+    return;
+  }
+
+  const unsubscribe = outcome.unsubscribe;
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+
+  for (const buffered of outcome.replayed) {
+    writeBufferedEvent(buffered);
+  }
+
+  if (outcome.finished) {
+    if (!res.destroyed && !res.writableEnded) res.end();
+    return;
+  }
+
+  pingRef.timer = setInterval(() => {
+    if (!res.destroyed && !res.writableEnded) {
+      res.write(": ping\n\n");
+    }
+  }, 15000);
+
+  res.on("close", () => {
+    if (pingRef.timer) clearInterval(pingRef.timer);
+    unsubscribe();
+  });
+}
+
+export async function handleCancelActiveRun(req: Request, res: Response): Promise<void> {
+  const runId = normalizeActiveRunId(req.params["runId"]);
+  if (!runId) {
+    res.status(400).json({ ok: false, status: "invalid_run_id" });
+    return;
+  }
+  const identity = getRequestIdentity(req);
+  const steerToken = readHeaderValue(req, "x-chat-run-token");
+  const outcome = cancelActiveChatRun({
+    runId,
+    ownerId: identity.userId,
+    ...(steerToken ? { steerToken } : {}),
+  });
+  if (outcome === "unauthorized") {
+    res.status(403).json({ ok: false, status: outcome });
+    return;
+  }
+  if (outcome === "not_found") {
+    res.status(404).json({ ok: false, status: outcome });
+    return;
+  }
+  res.status(200).json({ ok: true, status: "cancelled" });
 }
 
 export async function handleSteerActiveRun(req: Request, res: Response): Promise<void> {

@@ -50,6 +50,20 @@ export interface SubagentLogEntry {
   detail: string;
 }
 
+export interface SubagentDecisionAxis {
+  axisId: string;
+  question: string;
+  allowedPositions: string[];
+}
+
+export interface SubagentAssessment {
+  axisId?: string;
+  axisPosition?: string;
+  confidence?: "high" | "medium" | "low";
+  hasBlockingGap: boolean;
+  blockingGapReason?: string;
+}
+
 export interface SubagentRecord {
   conversationId: string;
   parentConversationId: string;
@@ -69,6 +83,14 @@ export interface SubagentRecord {
   finishedAt?: number;
   summary?: string;
   error?: string;
+  handoffFrom?: string[];
+  decisionAxis?: SubagentDecisionAxis;
+  assessment?: SubagentAssessment;
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+  };
   subtreeStillRunning?: boolean | undefined;
   descendantIds: string[];
   logs: SubagentLogEntry[];
@@ -106,14 +128,14 @@ export const DEFINE_SUBAGENT_TOOL_DEFINITION = {
 export const INVOKE_SUBAGENT_TOOL_DEFINITION = {
   name: "invoke_subagent",
   description:
-    "Launch a background subagent with its own conversationId. Runs asynchronously and notifies the parent when complete (no polling needed).",
+    "Launch a background subagent with its own conversationId. Runs asynchronously and notifies the parent when complete (no polling needed). You may invoke multiple subagents in parallel in a single turn.",
   input_schema: {
     type: "object",
     properties: {
       TypeName: {
         type: "string",
         description:
-          "Type name of the subagent to invoke. Built-in types: self, research, planner, ai-architect, deployment-expert, performance-optimizer (or any custom name from define_subagent).",
+          "Type name of the subagent to invoke. Built-in types: self, research, planner, ai-architect, deployment-expert, performance-optimizer (aliases like explore -> research and general -> self are also supported, or any custom name from define_subagent).",
       },
       Role: {
         type: "string",
@@ -134,6 +156,28 @@ export const INVOKE_SUBAGENT_TOOL_DEFINITION = {
         enum: [...SUBAGENT_WORKSPACE_MODES],
         description:
           "Workspace mode: inherit (default), branch (isolated clone), or share (shared working copy).",
+      },
+      HandoffFrom: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Optional conversationIds of up to 8 completed upstream subagents whose findings and scratchpad files should be handed off to this specialist.",
+      },
+      AllowPartialHandoff: {
+        type: "boolean",
+        description:
+          "When true (default), proceed with available upstream findings and explicit gap notes if some HandoffFrom subagents failed or are still settling.",
+      },
+      DecisionAxis: {
+        type: "object",
+        description:
+          "Optional decision axis so multiple specialists take an explicit, comparable position.",
+        properties: {
+          axisId: { type: "string" },
+          question: { type: "string" },
+          allowedPositions: { type: "array", items: { type: "string" } },
+        },
+        required: ["axisId", "question", "allowedPositions"],
       },
     },
     required: ["TypeName", "Role", "Prompt"],
@@ -202,6 +246,42 @@ export const CORE_SUBAGENT_TOOLS = [
 
 const SAFE_TYPE_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
 const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]+$/;
+
+export const SUBAGENT_TYPE_ALIASES: Readonly<Record<string, string>> = {
+  explore: "research",
+  explorer: "research",
+  researcher: "research",
+  auditor: "research",
+  analyst: "research",
+  investigator: "research",
+  general: "self",
+  "general-purpose": "self",
+  general_purpose: "self",
+  default: "self",
+  specialist: "self",
+  worker: "self",
+  assistant: "self",
+  critic: "self",
+  reviewer: "self",
+  plan: "planner",
+  modeler: "planner",
+  strategist: "planner",
+  architect: "ai-architect",
+  architecture: "ai-architect",
+  security: "ai-architect",
+  "security-auditor": "ai-architect",
+  deploy: "deployment-expert",
+  deployment: "deployment-expert",
+  devops: "deployment-expert",
+  sre: "deployment-expert",
+  reliability: "deployment-expert",
+  chaos: "deployment-expert",
+  perf: "performance-optimizer",
+  performance: "performance-optimizer",
+  ux: "performance-optimizer",
+  frontend: "performance-optimizer",
+  optimizer: "performance-optimizer",
+};
 const IGNORED_COPY_NAMES = new Set([".git", "node_modules", ".next", "dist"]);
 const MAX_BRANCH_COPY_FILES = 250;
 const MAX_BRANCH_COPY_BYTES = 10 * 1024 * 1024;
@@ -231,6 +311,29 @@ export function normalizeSubagentModelTier(raw: unknown): SubagentModelTier {
     return raw;
   }
   return "inherit";
+}
+
+const AUTO_FAST_TIER_SUBAGENT_TYPES = new Set(["research", "planner"]);
+
+/**
+ * Opt-out fast-tier routing for read-only exploration/planning subagents when the caller
+ * does not explicitly specify a `Model` tier. Set `SARA_SUBAGENT_AUTO_FAST_TIER=false` to disable.
+ */
+export function resolveDefaultSubagentTier(params: {
+  typeName: string;
+  definitionDefaultTier?: SubagentModelTier | undefined;
+  env?: Record<string, string | undefined> | undefined;
+}): SubagentModelTier {
+  if (params.definitionDefaultTier && params.definitionDefaultTier !== "inherit") {
+    return params.definitionDefaultTier;
+  }
+  const env = params.env ?? process.env;
+  if (env["SARA_SUBAGENT_AUTO_FAST_TIER"]?.trim().toLowerCase() === "false") {
+    return "inherit";
+  }
+  return AUTO_FAST_TIER_SUBAGENT_TYPES.has(params.typeName.trim().toLowerCase())
+    ? "flash"
+    : "inherit";
 }
 
 export function normalizeSubagentWorkspaceMode(raw: unknown): SubagentWorkspaceMode {
@@ -439,7 +542,16 @@ export class SubagentTypeRegistry {
   }
 
   get(typeName: string): SubagentDefinition | undefined {
-    return this.definitions.get(typeName.trim());
+    const trimmed = typeName.trim();
+    if (!trimmed) return undefined;
+    const exact = this.definitions.get(trimmed);
+    if (exact) return exact;
+    const lower = trimmed.toLowerCase();
+    for (const [key, def] of this.definitions.entries()) {
+      if (key.toLowerCase() === lower) return def;
+    }
+    const aliased = SUBAGENT_TYPE_ALIASES[lower];
+    return aliased ? this.definitions.get(aliased) : undefined;
   }
 
   list(): SubagentDefinition[] {

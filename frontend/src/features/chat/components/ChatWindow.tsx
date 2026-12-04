@@ -12,6 +12,7 @@ import { ChatMessages } from "./ChatMessages";
 import { ConversationScrubber } from "./ConversationScrubber";
 import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
 import {
+  AgentHandoffDagView,
   AgentWorkspaceLayoutMenu,
   resolveAgentWorkspaceGridSpec,
   type AgentWorkspaceLayout,
@@ -61,12 +62,14 @@ import {
 import { useChatAuth } from "../../../app/auth/useChatAuth";
 import {
   authenticatedChatFetch,
+  cancelActiveRun,
   cancelSubagent,
   fetchConversationSubagents,
   resolveActiveRunPermission,
   sendSubagentFollowUp,
   type PersistedSubagentRun,
 } from "../../../app/api/chatApi";
+import { resumeActiveChatRun } from "../state/chatRunExecutor";
 import {
   type ChatAttachmentFile,
   revokeChatAttachmentPreviewUrls,
@@ -1346,8 +1349,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   const stopGeneration = useCallback(() => {
     if (!currentRunKey) return;
+    const run = chatRunStore.getRun(currentRunKey);
     chatRunStore.stopRun(currentRunKey);
-  }, [currentRunKey]);
+    if (run?.backendRunId) {
+      void cancelActiveRun({
+        runId: run.backendRunId,
+        steerToken: run.steerToken,
+        expectedUserId: user?.uid,
+      });
+    }
+  }, [currentRunKey, user?.uid]);
 
   const handleSendMessage = useCallback(
     (
@@ -1528,9 +1539,20 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     },
     [handleSelectView, setActiveConversationId]
   );
-  const handleStopRun = useCallback((runKey: string) => {
-    chatRunStore.stopRun(runKey);
-  }, []);
+  const handleStopRun = useCallback(
+    (runKey: string) => {
+      const run = chatRunStore.getRun(runKey);
+      chatRunStore.stopRun(runKey);
+      if (run?.backendRunId) {
+        void cancelActiveRun({
+          runId: run.backendRunId,
+          steerToken: run.steerToken,
+          expectedUserId: user?.uid,
+        });
+      }
+    },
+    [user?.uid]
+  );
   const handleInspectAgent = useCallback(
     (swarmId: string, agentId: string) => {
       if (!currentRunKey) return;
@@ -1900,7 +1922,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const inspectedAgentId = inspectedAgent?.id ?? null;
   const hasMultiAgentWorkspace =
     openAgentEntries.length > 1 ||
-    (openAgentEntries.length === 1 && agentWorkspaceLayout === "full");
+    (openAgentEntries.length === 1 &&
+      (agentWorkspaceLayout === "full" || agentWorkspaceLayout === "dag"));
   const workspaceGridSpec = resolveAgentWorkspaceGridSpec(
     openAgentEntries.length,
     agentWorkspaceLayout
@@ -1916,6 +1939,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     if (isTemporaryChat || !conversationId || isDraftConversationId(conversationId) || !userId) {
       return;
     }
+    void resumeActiveChatRun({
+      conversationId,
+      user: { uid: userId },
+      model: selectedModel,
+    });
     let cancelled = false;
     void fetchConversationSubagents(conversationId, userId).then((runs) => {
       if (
@@ -3823,56 +3851,69 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   </button>
                 </div>
               </div>
-              <div
-                className={`grid min-h-0 flex-1 gap-px bg-neutral-200 ${
-                  workspaceGridSpec.scrollableRows ? "overflow-y-auto" : "overflow-hidden"
-                } ${workspaceGridSpec.scrollableColumns ? "overflow-x-auto" : ""}`}
-                style={{
-                  gridTemplateColumns: workspaceGridSpec.scrollableColumns
-                    ? undefined
-                    : `repeat(${workspaceGridSpec.columns}, minmax(0, 1fr))`,
-                  gridAutoFlow: workspaceGridSpec.scrollableColumns ? "column" : "row",
-                  gridAutoColumns: workspaceGridSpec.scrollableColumns
-                    ? "minmax(300px, 1fr)"
-                    : undefined,
-                  gridAutoRows: workspaceGridSpec.scrollableRows
-                    ? "minmax(300px, 1fr)"
-                    : "minmax(0, 1fr)",
-                }}
-              >
-                {openAgentEntries.map((entry, index) => (
-                  <div
-                    key={`${entry.swarm.swarmId}:${entry.agent.id}`}
-                    className="min-h-0 min-w-0 bg-white"
-                    style={
-                      workspaceGridSpec.heroLeftTriple && index === 0
-                        ? { gridRow: "span 2 / span 2" }
-                        : undefined
-                    }
-                  >
-                    <AgentInspectorDrawer
-                      embedded
-                      swarm={entry.swarm}
-                      agent={entry.agent}
-                      onClose={() => handleCloseAgentInspector(entry.agent.id)}
-                      childFollowUps={mergePersistedSubagentFollowUps(
-                        entry.agent,
-                        entry.persistedRun,
-                        currentMessages
-                      )}
-                      toolEvents={entry.persistedRun?.toolEvents}
-                      isSendingFollowUp={Boolean(
-                        !isTemporaryChat &&
-                        activeConversationId &&
-                        sendingSubagentKey === `${activeConversationId}:${entry.agent.id}`
-                      )}
-                      followUpError={subagentFollowUpError}
-                      onMessageAgent={handleMessageInspectedAgent}
-                      onCancelAgent={handleCancelAgent}
-                    />
-                  </div>
-                ))}
-              </div>
+              {agentWorkspaceLayout === "dag" && openAgentEntries[0]?.swarm ? (
+                <div className="min-h-0 flex-1 overflow-hidden">
+                  <AgentHandoffDagView
+                    swarm={openAgentEntries[0].swarm}
+                    activeAgentIds={openAgentEntries.map((entry) => entry.agent.id)}
+                    onSelectAgent={(agentId) => {
+                      setAgentWorkspaceLayout("auto");
+                      handleInspectAgent(openAgentEntries[0]!.swarm.swarmId, agentId);
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  className={`grid min-h-0 flex-1 gap-px bg-neutral-200 ${
+                    workspaceGridSpec.scrollableRows ? "overflow-y-auto" : "overflow-hidden"
+                  } ${workspaceGridSpec.scrollableColumns ? "overflow-x-auto" : ""}`}
+                  style={{
+                    gridTemplateColumns: workspaceGridSpec.scrollableColumns
+                      ? undefined
+                      : `repeat(${workspaceGridSpec.columns}, minmax(0, 1fr))`,
+                    gridAutoFlow: workspaceGridSpec.scrollableColumns ? "column" : "row",
+                    gridAutoColumns: workspaceGridSpec.scrollableColumns
+                      ? "minmax(300px, 1fr)"
+                      : undefined,
+                    gridAutoRows: workspaceGridSpec.scrollableRows
+                      ? "minmax(300px, 1fr)"
+                      : "minmax(0, 1fr)",
+                  }}
+                >
+                  {openAgentEntries.map((entry, index) => (
+                    <div
+                      key={`${entry.swarm.swarmId}:${entry.agent.id}`}
+                      className="min-h-0 min-w-0 bg-white"
+                      style={
+                        workspaceGridSpec.heroLeftTriple && index === 0
+                          ? { gridRow: "span 2 / span 2" }
+                          : undefined
+                      }
+                    >
+                      <AgentInspectorDrawer
+                        embedded
+                        swarm={entry.swarm}
+                        agent={entry.agent}
+                        onClose={() => handleCloseAgentInspector(entry.agent.id)}
+                        childFollowUps={mergePersistedSubagentFollowUps(
+                          entry.agent,
+                          entry.persistedRun,
+                          currentMessages
+                        )}
+                        toolEvents={entry.persistedRun?.toolEvents}
+                        isSendingFollowUp={Boolean(
+                          !isTemporaryChat &&
+                          activeConversationId &&
+                          sendingSubagentKey === `${activeConversationId}:${entry.agent.id}`
+                        )}
+                        followUpError={subagentFollowUpError}
+                        onMessageAgent={handleMessageInspectedAgent}
+                        onCancelAgent={handleCancelAgent}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           )}
         </main>

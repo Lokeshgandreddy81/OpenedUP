@@ -77,3 +77,59 @@ export function isUnsupportedSwarmTierModelError(error: unknown): boolean {
     message
   );
 }
+
+/**
+ * Resolves a verified, tool-capable sibling model on the same BYOK provider for automatic
+ * failover when the primary model hits persistent rate limits (429) or outages (5xx).
+ */
+export function resolveSameProviderFallbackModel(params: {
+  currentModelId: string;
+  provider: ProviderId;
+}): string | null {
+  if (!params.currentModelId || params.currentModelId === "custom-model") {
+    return null;
+  }
+  const currentEntry =
+    MODEL_REGISTRY[params.currentModelId] ??
+    Object.values(MODEL_REGISTRY).find((m) => m.upstreamModelId === params.currentModelId);
+  const currentUpstream = currentEntry?.upstreamModelId ?? params.currentModelId;
+
+  const candidates = Object.values(MODEL_REGISTRY)
+    .filter(
+      (model) =>
+        model.provider === params.provider &&
+        model.isChatModel === true &&
+        model.catalogStatus === "verified" &&
+        model.supportsTools !== false &&
+        model.id !== params.currentModelId &&
+        model.upstreamModelId !== currentUpstream
+    )
+    .sort(
+      (a, b) => (a.pricing?.inputUsdPerMillion ?? 999) - (b.pricing?.inputUsdPerMillion ?? 999)
+    );
+
+  if (candidates.length === 0) return null;
+  const preferred =
+    candidates.find((m) => /flash|haiku|mini|fast/i.test(m.id) || m.tag === "Fast") ??
+    candidates[0]!;
+  return preferred.upstreamModelId;
+}
+
+/**
+ * Estimates cumulative USD cost for a run from token usage and MODEL_REGISTRY pricing.
+ */
+export function estimateRunCostUsd(params: {
+  modelId: string;
+  inputTokens: number;
+  outputTokens: number;
+}): number {
+  const entry =
+    MODEL_REGISTRY[params.modelId] ??
+    Object.values(MODEL_REGISTRY).find((m) => m.upstreamModelId === params.modelId);
+  if (!entry?.pricing) return 0;
+  const inputCost =
+    (Math.max(0, params.inputTokens) / 1_000_000) * entry.pricing.inputUsdPerMillion;
+  const outputCost =
+    (Math.max(0, params.outputTokens) / 1_000_000) * entry.pricing.outputUsdPerMillion;
+  return Number((inputCost + outputCost).toFixed(6));
+}

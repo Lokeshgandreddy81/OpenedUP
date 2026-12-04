@@ -29,10 +29,13 @@ import {
   cleanupSubagentWorkspace,
   normalizeSubagentModelTier,
   normalizeSubagentTypeName,
+  inferProviderFromModel,
   normalizeSubagentWorkspaceMode,
   prepareSubagentWorkspace,
+  resolveDefaultSubagentTier,
   resolveSubagentModel,
   type SkillSubagentSpecInput,
+  type SubagentDecisionAxis,
   type SubagentDefinition,
   type SubagentRecord,
 } from "./subagentPrimitives.js";
@@ -62,6 +65,25 @@ import {
   type CreateWorkflowToolExecutorParams,
   type WorkflowRunRecord,
 } from "./subagentWorkflowTool.js";
+import { isContextOverflowError, runTurnWithResilience } from "./agentLoopResilience.js";
+import { classifyProviderFailure } from "../providers/providerErrors.js";
+import { redactSecretsString } from "../../../platform/observability/logger.js";
+import {
+  analyzeBatchDecisionAxes,
+  buildBatchConvergenceBrief,
+  buildStructuredHandoffBlock,
+  extractSubagentAssessment,
+  normalizeHandoffIds,
+  type BatchDecisionDiagnostics,
+} from "./unifiedHandoffBridge.js";
+import { estimateRunCostUsd, resolveSameProviderFallbackModel } from "./swarmModelTier.js";
+import {
+  defaultProviderCircuitBreaker,
+  resolveCrossProviderFallbackTarget,
+  type CrossProviderFallbackCandidate,
+  type ProviderCircuitBreaker,
+} from "./providerCircuitBreaker.js";
+import { SharedArtifactStore, createSharedArtifactTools } from "./sharedArtifactStore.js";
 
 export {
   CORE_SUBAGENT_TOOLS,
@@ -131,8 +153,12 @@ export const ORCHESTRATION_SUBAGENT_TOOLS = [
 const WRITE_TOOL_NAMES = new Set(["Write", "Edit", "Bash", "SendUserFile", "write_scratch"]);
 const CORE_SUBAGENT_TOOL_NAMES = new Set<string>(CORE_SUBAGENT_TOOLS.map((t) => t.name));
 const MAX_SUBAGENT_DEPTH = 3;
-const MAX_SUBAGENTS_PER_CONVERSATION = 24;
+const MAX_SUBAGENTS_PER_CONVERSATION = 48;
+const DEFAULT_MAX_CONCURRENT_SUBAGENTS = 8;
 const MAX_HISTORY_MESSAGES = 40;
+const MAX_LIVE_PEER_STEERING_NOTES = 8;
+const DEFAULT_MAX_RUN_TOKENS = 250_000;
+const DEFAULT_MAX_RUN_COST_USD = 2.0;
 
 export const SUBAGENT_TOOL_DEFINITION = {
   name: "Subagent",
@@ -217,6 +243,7 @@ export interface AnthropicSubagentLoopParams {
   apiKey: string;
   baseUrl: string;
   model: string;
+  provider?: ProviderId | undefined;
   messages: Array<{ role: "user" | "assistant"; content: unknown }>;
   systemInstruction: string;
   conversationId: string;
@@ -227,6 +254,7 @@ export interface AnthropicSubagentLoopParams {
   repo?: unknown;
   signal?: AbortSignal;
   workspaceDir?: string | undefined;
+  onDelta?: ((delta: string) => void) | undefined;
   onToolEvent?: ((event: ChatAgentToolEvent) => void) | undefined;
   consumeSteeringNotes?: () => string[];
   consumePendingNotifications?: () => string[];
@@ -257,6 +285,11 @@ export interface CreateAnthropicCustomToolExecutorParams {
   parentWorkspaceDir?: string | undefined;
   maxSubagentDepth?: number | undefined;
   maxSubagentIterations?: number | undefined;
+  maxConcurrentSubagents?: number | undefined;
+  maxRunTokens?: number | undefined;
+  maxRunCostUsd?: number | undefined;
+  crossProviderFallbacks?: readonly CrossProviderFallbackCandidate[] | undefined;
+  providerCircuitBreaker?: ProviderCircuitBreaker | undefined;
   skillAgents?: ReadonlyArray<SkillSubagentSpecInput> | undefined;
   permissionCoordinator?: RunPermissionCoordinator | undefined;
   webSearchFn?: WebSearchFn | undefined;
@@ -270,7 +303,16 @@ export interface CreateAnthropicCustomToolExecutorParams {
   stallThresholdMs?: number | undefined;
   persistDaemonCron?: DaemonSchedulePersister | undefined;
   runWorkflowLlm?: CreateWorkflowToolExecutorParams["runLlmTask"] | undefined;
-  runToolLoop: (params: AnthropicSubagentLoopParams) => Promise<{ finalText: string }>;
+  runToolLoop: (params: AnthropicSubagentLoopParams) => Promise<{
+    finalText: string;
+    usage?:
+      | {
+          inputTokens?: number | undefined;
+          outputTokens?: number | undefined;
+          totalTokens?: number | undefined;
+        }
+      | undefined;
+  }>;
   executeSandboxTool: (
     name: string,
     input: Record<string, unknown>,
@@ -344,6 +386,15 @@ interface ManagedSubagentInstance extends SteerableSubagentInstance {
   suppressParentWakeup?: boolean;
 }
 
+export interface SubagentRunBudgetSnapshot {
+  tokensUsed: number;
+  maxTokens: number;
+  costUsd: number;
+  maxCostUsd: number;
+  exhausted: boolean;
+  reason?: string;
+}
+
 export interface SubagentToolCoordinator {
   executeTool: (
     name: string,
@@ -368,6 +419,8 @@ export interface SubagentToolCoordinator {
   getSwarmMember: (name: string) => SwarmWorkerRecord | undefined;
   getWorkflowRecord: (workflowId: string) => WorkflowRunRecord | undefined;
   listSchedules: () => ScheduleRecord[];
+  getBudgetSnapshot: () => SubagentRunBudgetSnapshot;
+  getDecisionDiagnostics: () => BatchDecisionDiagnostics;
   getSwarmStateSnapshot: () => ChatSwarmState | undefined;
   finalizeUiProjection: (
     outcome?: "completed" | "failed" | "cancelled"
@@ -381,11 +434,145 @@ export interface SubagentToolCoordinator {
  * - legacy synchronous Subagent tool
  * - reactive wakeup notifications without polling
  */
+const BLOCKED_LEGACY_SUBAGENT_TYPES = new Set([
+  "browser",
+  "computer",
+  "bash",
+  "shell",
+  "code",
+  "writer",
+  "editor",
+]);
+
 export function createSubagentToolCoordinator(
   params: CreateAnthropicCustomToolExecutorParams
 ): SubagentToolCoordinator {
-  const timeoutMs = params.timeoutMs ?? 35_000;
+  const timeoutMs = params.timeoutMs ?? 55_000;
+  const providerCircuitBreaker = params.providerCircuitBreaker ?? defaultProviderCircuitBreaker;
   const maxDepth = params.maxSubagentDepth ?? MAX_SUBAGENT_DEPTH;
+  const maxConcurrentSubagents =
+    typeof params.maxConcurrentSubagents === "number" &&
+    Number.isFinite(params.maxConcurrentSubagents) &&
+    params.maxConcurrentSubagents >= 1
+      ? Math.floor(params.maxConcurrentSubagents)
+      : DEFAULT_MAX_CONCURRENT_SUBAGENTS;
+  const envMaxRunTokens = Number(process.env["SWARM_MAX_RUN_TOKENS"]);
+  const maxRunTokens =
+    typeof params.maxRunTokens === "number" &&
+    Number.isFinite(params.maxRunTokens) &&
+    params.maxRunTokens > 0
+      ? Math.floor(params.maxRunTokens)
+      : Number.isFinite(envMaxRunTokens) && envMaxRunTokens > 0
+        ? Math.floor(envMaxRunTokens)
+        : DEFAULT_MAX_RUN_TOKENS;
+  const envMaxRunCostUsd = Number(process.env["SWARM_MAX_RUN_COST_USD"]);
+  const maxRunCostUsd =
+    typeof params.maxRunCostUsd === "number" &&
+    Number.isFinite(params.maxRunCostUsd) &&
+    params.maxRunCostUsd > 0
+      ? params.maxRunCostUsd
+      : Number.isFinite(envMaxRunCostUsd) && envMaxRunCostUsd > 0
+        ? envMaxRunCostUsd
+        : DEFAULT_MAX_RUN_COST_USD;
+  let cumulativeRunTokens = 0;
+  let cumulativeRunCostUsd = 0;
+  let budgetNoticeEmitted = false;
+  const getBudgetSnapshot = (): SubagentRunBudgetSnapshot => {
+    const tokenExceeded = cumulativeRunTokens >= maxRunTokens;
+    const costExceeded = cumulativeRunCostUsd >= maxRunCostUsd;
+    const exhausted = tokenExceeded || costExceeded;
+    const reason = tokenExceeded
+      ? `Token cap reached (${cumulativeRunTokens.toLocaleString()} / ${maxRunTokens.toLocaleString()} tokens).`
+      : costExceeded
+        ? `Cost cap reached ($${cumulativeRunCostUsd.toFixed(4)} / $${maxRunCostUsd.toFixed(2)} USD).`
+        : undefined;
+    return {
+      tokensUsed: cumulativeRunTokens,
+      maxTokens: maxRunTokens,
+      costUsd: Number(cumulativeRunCostUsd.toFixed(6)),
+      maxCostUsd: maxRunCostUsd,
+      exhausted,
+      ...(reason ? { reason } : {}),
+    };
+  };
+  const recordTurnUsage = (
+    modelId: string,
+    usage?: {
+      inputTokens?: number | undefined;
+      outputTokens?: number | undefined;
+      totalTokens?: number | undefined;
+    }
+  ): { inputTokens: number; outputTokens: number; totalTokens: number } | null => {
+    if (!usage) return null;
+    const inTok = Math.max(0, usage.inputTokens ?? 0);
+    const outTok = Math.max(0, usage.outputTokens ?? 0);
+    const totTok = Math.max(inTok + outTok, usage.totalTokens ?? 0);
+    if (totTok <= 0) return null;
+    cumulativeRunTokens += totTok;
+    cumulativeRunCostUsd += estimateRunCostUsd({
+      modelId,
+      inputTokens: inTok,
+      outputTokens: outTok,
+    });
+    return { inputTokens: inTok, outputTokens: outTok, totalTokens: totTok };
+  };
+  let activeSubagentTurns = 0;
+  const subagentSlotWaiters: Array<() => void> = [];
+  const acquireSubagentSlot = async (signal: AbortSignal): Promise<void> => {
+    while (activeSubagentTurns >= maxConcurrentSubagents) {
+      if (signal.aborted || disposed) {
+        throw new DOMException(
+          "Subagent aborted while waiting for a concurrency slot.",
+          "AbortError"
+        );
+      }
+      await new Promise<void>((resolve, reject) => {
+        const onWake = () => {
+          signal.removeEventListener("abort", onAbort);
+          resolve();
+        };
+        const onAbort = () => {
+          const idx = subagentSlotWaiters.indexOf(onWake);
+          if (idx >= 0) subagentSlotWaiters.splice(idx, 1);
+          reject(
+            new DOMException("Subagent aborted while waiting for a concurrency slot.", "AbortError")
+          );
+        };
+        subagentSlotWaiters.push(onWake);
+        signal.addEventListener("abort", onAbort, { once: true });
+      });
+    }
+    activeSubagentTurns += 1;
+  };
+  const releaseSubagentSlot = (): void => {
+    activeSubagentTurns = Math.max(0, activeSubagentTurns - 1);
+    const next = subagentSlotWaiters.shift();
+    if (next) next();
+  };
+  const formatSubagentFailure = (err: unknown, aborted: boolean): string => {
+    if (isAbortError(err) && aborted) {
+      return "Subagent aborted or timed out.";
+    }
+    if (isContextOverflowError(err)) {
+      return "Context window exceeded for this subagent.";
+    }
+    const category = classifyProviderFailure(err);
+    const rawMessage = err instanceof Error ? redactSecretsString(err.message) : "unknown error";
+    switch (category) {
+      case "rate_limit":
+        return `Provider rate limit reached (429): ${rawMessage}`;
+      case "authentication":
+        return `Provider authentication failed: ${rawMessage}`;
+      case "provider_unavailable":
+        return `Model provider temporarily unavailable: ${rawMessage}`;
+      case "network":
+        return `Network error reaching model provider: ${rawMessage}`;
+      case "malformed_stream":
+        return `Provider returned an interrupted or malformed response: ${rawMessage}`;
+      default:
+        return rawMessage;
+    }
+  };
   const maxSubagentIterations =
     typeof params.maxSubagentIterations === "number" &&
     Number.isFinite(params.maxSubagentIterations) &&
@@ -396,13 +583,6 @@ export function createSubagentToolCoordinator(
   if (params.skillAgents && params.skillAgents.length > 0) {
     typeRegistry.registerSkillAgents(params.skillAgents);
   }
-  const instances = new Map<string, ManagedSubagentInstance>();
-  const rootNotificationQueue: string[] = [];
-  const rootWakeupWaiters = new Set<() => void>();
-  let legacySubagentCounter = 0;
-  let asyncSubagentCounter = 0;
-  let disposed = false;
-
   const sandboxBaseDir =
     params.sandboxBaseDir ??
     path.join(
@@ -410,6 +590,28 @@ export function createSubagentToolCoordinator(
       params.conversationId.replace(/[^a-zA-Z0-9._-]/g, "_") || "default"
     );
   const parentWorkspaceDir = params.parentWorkspaceDir ?? path.join(sandboxBaseDir, "workspace");
+
+  const sharedArtifactStore = new SharedArtifactStore({
+    persistPath: path.join(sandboxBaseDir, "shared-artifacts.json"),
+  });
+  const coordinatorArtifactTools = createSharedArtifactTools({
+    store: sharedArtifactStore,
+    author: "Sara",
+  });
+  const coordinatorArtifactToolByName = new Map(
+    coordinatorArtifactTools.map((tool) => [tool.name, tool])
+  );
+  const coordinatorArtifactToolDefs = coordinatorArtifactTools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    input_schema: tool.inputSchema,
+  }));
+  const instances = new Map<string, ManagedSubagentInstance>();
+  const rootNotificationQueue: string[] = [];
+  const rootWakeupWaiters = new Set<() => void>();
+  let legacySubagentCounter = 0;
+  let asyncSubagentCounter = 0;
+  let disposed = false;
 
   const mcpByName = new Map(
     (params.mcpBindings ?? []).map((binding) => [binding.definition.name, binding])
@@ -421,6 +623,31 @@ export function createSubagentToolCoordinator(
 
   const getDirectChildren = (parentAgentId: string | null): ManagedSubagentInstance[] =>
     [...instances.values()].filter((inst) => inst.record.parentAgentId === parentAgentId);
+
+  const broadcastLivePeerUpdate = (update: {
+    fromId: string | null;
+    fromLabel: string;
+    summary: string;
+    target?: string | undefined;
+  }): void => {
+    const trimmedTarget = update.target?.trim();
+    const targetLower = trimmedTarget?.toLowerCase();
+    const isTargeted = Boolean(targetLower && targetLower !== "all");
+    const note = `[Live Peer Update from ${update.fromLabel}]: ${update.summary.trim().slice(0, 420)}`;
+    for (const peer of instances.values()) {
+      if (peer.record.status !== "running" || peer.activeRunPromise === null) continue;
+      if (peer.record.conversationId === update.fromId) continue;
+      if (
+        isTargeted &&
+        peer.record.conversationId !== trimmedTarget &&
+        peer.record.role.toLowerCase() !== targetLower
+      ) {
+        continue;
+      }
+      if (peer.steeringQueue.length >= MAX_LIVE_PEER_STEERING_NOTES) continue;
+      peer.steeringQueue.push(note);
+    }
+  };
 
   const activeStateChecks = {
     hasSwarmWork: () => false,
@@ -600,10 +827,12 @@ export function createSubagentToolCoordinator(
     };
   };
 
-  const getToolDefinitions = () =>
-    ORCHESTRATION_SUBAGENT_TOOLS.map((tool) =>
+  const getToolDefinitions = () => [
+    ...ORCHESTRATION_SUBAGENT_TOOLS.map((tool) =>
       tool.name === "invoke_subagent" ? buildDynamicInvokeDefinition() : tool
-    );
+    ),
+    ...coordinatorArtifactToolDefs,
+  ];
 
   const executeGuardedChildTool = async (
     doomLoopGuard: DoomLoopGuard,
@@ -806,6 +1035,8 @@ export function createSubagentToolCoordinator(
         role: inst.record.typeName,
         objective: String(inst.pendingMessages[0] ?? inst.steeringQueue[0] ?? inst.record.role),
         status: "running",
+        ...(inst.record.handoffFrom?.length ? { handoffFrom: inst.record.handoffFrom } : {}),
+        modelId: inst.record.resolvedModel,
         startedAt: inst.record.startedAt,
       });
     }
@@ -813,9 +1044,22 @@ export function createSubagentToolCoordinator(
     const scratchTools = createAgentScratchTools({
       conversationId: params.conversationId,
       agentId: inst.record.conversationId,
+      ...(inst.record.handoffFrom?.length
+        ? { readableHandoffAgentIds: inst.record.handoffFrom }
+        : {}),
     }).filter((tool) => inst.definition.enableWriteTools || tool.name !== "write_scratch");
     const scratchByName = new Map(scratchTools.map((t) => [t.name, t]));
     const scratchToolDefinitions = scratchTools.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      input_schema: tool.inputSchema,
+    }));
+    const subagentArtifactTools = createSharedArtifactTools({
+      store: sharedArtifactStore,
+      author: inst.record.role,
+    });
+    const subagentArtifactByName = new Map(subagentArtifactTools.map((tool) => [tool.name, tool]));
+    const subagentArtifactToolDefinitions = subagentArtifactTools.map((tool) => ({
       name: tool.name,
       description: tool.description,
       input_schema: tool.inputSchema,
@@ -841,10 +1085,17 @@ export function createSubagentToolCoordinator(
       inst.record.depth,
       builtinToolkit.toolDefinitions
     );
-    const tools = filterSpecialistCoordinationTools([...baseTools, ...scratchToolDefinitions]);
+    const tools = filterSpecialistCoordinationTools([
+      ...baseTools,
+      ...scratchToolDefinitions,
+      ...subagentArtifactToolDefinitions,
+    ]);
 
     const runPromise = (async () => {
+      let slotAcquired = false;
       try {
+        await acquireSubagentSlot(combinedSignal);
+        slotAcquired = true;
         while (inst.pendingMessages.length > 0 || inst.steeringQueue.length > 0) {
           if (combinedSignal.aborted || inst.record.status === "killed" || disposed) break;
           const nextUserPrompt =
@@ -857,116 +1108,358 @@ export function createSubagentToolCoordinator(
           }
 
           const doomLoopGuard = createDoomLoopGuard();
-          const subResult = await params.runToolLoop({
-            apiKey: params.apiKey!,
-            baseUrl: params.baseUrl || PROVIDER_CATALOG.anthropic.defaultBaseUrl,
-            model: inst.record.resolvedModel,
-            messages: [...inst.messages],
-            systemInstruction: buildSubagentSystemInstruction(
-              inst.record.role,
-              inst.definition.systemPrompt
-            ),
-            conversationId: inst.record.conversationId,
-            userId: params.userId ?? "dev-user",
-            orgId: params.orgId ?? null,
-            tools,
-            maxIterations: maxSubagentIterations,
-            repo: params.skillRepo,
-            signal: combinedSignal,
-            workspaceDir: inst.record.workspaceDir,
-            ...(inst.record.parentAgentId === null && !inst.suppressParentWakeup
-              ? {
-                  onToolEvent: (event: ChatAgentToolEvent) =>
-                    uiProjector.recordToolEvent({
-                      ...event,
-                      agentId: inst.record.conversationId,
-                    }),
+          let liveStreamBuffer = "";
+          let lastLiveStreamFlushAt = 0;
+          let lastLiveStreamFlushedLen = 0;
+          const handleSubagentDelta = (delta: string): void => {
+            if (!delta || inst.record.status !== "running") return;
+            liveStreamBuffer = (liveStreamBuffer + delta).slice(-3_500);
+            const nowMs = Date.now();
+            if (
+              nowMs - lastLiveStreamFlushAt < 250 &&
+              liveStreamBuffer.length - lastLiveStreamFlushedLen < 120
+            ) {
+              return;
+            }
+            lastLiveStreamFlushAt = nowMs;
+            lastLiveStreamFlushedLen = liveStreamBuffer.length;
+            uiProjector.upsertAgent({
+              id: inst.record.conversationId,
+              name: inst.record.role,
+              role: inst.record.typeName,
+              objective: inst.record.role,
+              status: "running",
+              modelId: inst.record.resolvedModel,
+              startedAt: inst.record.startedAt,
+              summary: liveStreamBuffer,
+              skipPersistence: true,
+            });
+          };
+          const invokeLoopForTarget = (target: {
+            model: string;
+            provider: ProviderId;
+            apiKey: string;
+            baseUrl: string;
+          }) =>
+            runTurnWithResilience({
+              signal: combinedSignal,
+              maxTransientRetries: 2,
+              invoke: () =>
+                params.runToolLoop({
+                  apiKey: target.apiKey,
+                  baseUrl: target.baseUrl,
+                  model: target.model,
+                  provider: target.provider,
+                  messages: [...inst.messages],
+                  systemInstruction: buildSubagentSystemInstruction(
+                    inst.record.role,
+                    inst.definition.systemPrompt
+                  ),
+                  conversationId: inst.record.conversationId,
+                  userId: params.userId ?? "dev-user",
+                  orgId: params.orgId ?? null,
+                  tools,
+                  maxIterations: maxSubagentIterations,
+                  repo: params.skillRepo,
+                  signal: combinedSignal,
+                  workspaceDir: inst.record.workspaceDir,
+                  ...(inst.record.parentAgentId === null && !inst.suppressParentWakeup
+                    ? {
+                        onDelta: handleSubagentDelta,
+                        onToolEvent: (event: ChatAgentToolEvent) =>
+                          uiProjector.recordToolEvent({
+                            ...event,
+                            agentId: inst.record.conversationId,
+                          }),
+                      }
+                    : {}),
+                  consumeSteeringNotes: () =>
+                    inst.steeringQueue.splice(0, inst.steeringQueue.length),
+                  consumePendingNotifications: () => drainNotifications(inst.record.conversationId),
+                  waitForPendingWakeup: (sig) => waitForWakeup(inst.record.conversationId, sig),
+                  executeCustomTool: async (toolName, toolInput) => {
+                    if (!isSpecialistCoordinationTool(toolName)) {
+                      return {
+                        content: `Tool '${toolName}' is unavailable to specialists in this release.`,
+                        isError: true,
+                      };
+                    }
+                    if (CORE_SUBAGENT_TOOL_NAMES.has(toolName)) {
+                      if (!inst.definition.enableSubagentTools || inst.record.depth >= maxDepth) {
+                        return {
+                          content: `Error: Subagent tool '${toolName}' is disabled for '${inst.record.typeName}'.`,
+                          isError: true,
+                        };
+                      }
+                      return executeScopedTool(toolName, toolInput, inst.record.conversationId);
+                    }
+                    const allowBuiltinWrite =
+                      inst.definition.builtinToolNames?.includes(toolName) ?? false;
+                    if (
+                      WRITE_TOOL_NAMES.has(toolName) &&
+                      !inst.definition.enableWriteTools &&
+                      !allowBuiltinWrite
+                    ) {
+                      return {
+                        content: `Error: Write/command tool '${toolName}' is disabled for read-only subagent '${inst.record.typeName}'.`,
+                        isError: true,
+                      };
+                    }
+                    if (isMcpToolName(toolName) && !inst.definition.enableMcpTools) {
+                      return {
+                        content: `Error: MCP tool '${toolName}' is disabled for subagent '${inst.record.typeName}'.`,
+                        isError: true,
+                      };
+                    }
+                    return executeGuardedChildTool(
+                      doomLoopGuard,
+                      toolName,
+                      toolInput,
+                      combinedSignal,
+                      async () => {
+                        const builtinResult = await builtinToolkit.execute(
+                          toolName,
+                          toolInput,
+                          combinedSignal
+                        );
+                        if (builtinResult !== null) {
+                          return builtinResult;
+                        }
+                        const mcpBinding = mcpByName.get(toolName);
+                        if (mcpBinding) {
+                          return mcpBinding.execute(toolInput, combinedSignal);
+                        }
+                        const artifactTool = subagentArtifactByName.get(toolName);
+                        if (artifactTool) {
+                          const output = await artifactTool.execute(toolInput, {
+                            signal: combinedSignal,
+                            runId: activityId,
+                            slotIndex: 0,
+                          });
+                          if (
+                            toolName === "publish_artifact" &&
+                            typeof output === "object" &&
+                            output !== null &&
+                            (output as Record<string, unknown>)["status"] === "published"
+                          ) {
+                            const rec = output as Record<string, unknown>;
+                            const artKey = String(rec["key"] ?? "");
+                            const artVer = String(rec["version"] ?? 1);
+                            const artKind = String(rec["kind"] ?? "markdown");
+                            const rawPreview =
+                              typeof toolInput["content"] === "string"
+                                ? toolInput["content"].replace(/\s+/g, " ").trim().slice(0, 200)
+                                : "";
+                            broadcastLivePeerUpdate({
+                              fromId: inst.record.conversationId,
+                              fromLabel: inst.record.role,
+                              summary: `Published shared artifact '${artKey}' (v${artVer}, ${artKind})${rawPreview ? `: ${rawPreview}` : ""}. Call read_artifact({ key: "${artKey}" }) if relevant.`,
+                            });
+                            if (inst.record.parentAgentId === null && !inst.suppressParentWakeup) {
+                              uiProjector.appendMessage({
+                                from: inst.record.role,
+                                to: "Sara",
+                                content: `Published shared artifact ${artKey} (v${artVer}, ${artKind}).`,
+                                kind: "decision",
+                                status: "completed",
+                              });
+                            }
+                          }
+                          return {
+                            content: JSON.stringify(output),
+                            ...(typeof output === "object" &&
+                            output !== null &&
+                            ((output as Record<string, unknown>)["status"] === "rejected" ||
+                              (output as Record<string, unknown>)["status"] === "version_conflict")
+                              ? { isError: true }
+                              : {}),
+                          };
+                        }
+                        const scratchTool = scratchByName.get(
+                          toolName as "write_scratch" | "read_scratch" | "list_scratch"
+                        );
+                        if (scratchTool) {
+                          const output = await scratchTool.execute(toolInput, {
+                            signal: combinedSignal,
+                            runId: activityId,
+                            slotIndex: 0,
+                          });
+                          return {
+                            content: JSON.stringify(output),
+                            ...(output.status === "failed" ||
+                            output.status === "rejected" ||
+                            output.status === "aborted"
+                              ? { isError: true }
+                              : {}),
+                          };
+                        }
+                        return params.executeSandboxTool(toolName, toolInput, {
+                          workspaceDir: inst.record.workspaceDir,
+                          conversationId: inst.record.conversationId,
+                        });
+                      }
+                    );
+                  },
+                }),
+            });
+          let subResult: {
+            finalText: string;
+            usage?:
+              | {
+                  inputTokens?: number | undefined;
+                  outputTokens?: number | undefined;
+                  totalTokens?: number | undefined;
                 }
-              : {}),
-            consumeSteeringNotes: () => inst.steeringQueue.splice(0, inst.steeringQueue.length),
-            consumePendingNotifications: () => drainNotifications(inst.record.conversationId),
-            waitForPendingWakeup: (sig) => waitForWakeup(inst.record.conversationId, sig),
-            executeCustomTool: async (toolName, toolInput) => {
-              if (!isSpecialistCoordinationTool(toolName)) {
-                return {
-                  content: `Tool '${toolName}' is unavailable to specialists in this release.`,
-                  isError: true,
-                };
-              }
-              if (CORE_SUBAGENT_TOOL_NAMES.has(toolName)) {
-                if (!inst.definition.enableSubagentTools || inst.record.depth >= maxDepth) {
-                  return {
-                    content: `Error: Subagent tool '${toolName}' is disabled for '${inst.record.typeName}'.`,
-                    isError: true,
-                  };
-                }
-                return executeScopedTool(toolName, toolInput, inst.record.conversationId);
-              }
-              const allowBuiltinWrite =
-                inst.definition.builtinToolNames?.includes(toolName) ?? false;
-              if (
-                WRITE_TOOL_NAMES.has(toolName) &&
-                !inst.definition.enableWriteTools &&
-                !allowBuiltinWrite
-              ) {
-                return {
-                  content: `Error: Write/command tool '${toolName}' is disabled for read-only subagent '${inst.record.typeName}'.`,
-                  isError: true,
-                };
-              }
-              if (isMcpToolName(toolName) && !inst.definition.enableMcpTools) {
-                return {
-                  content: `Error: MCP tool '${toolName}' is disabled for subagent '${inst.record.typeName}'.`,
-                  isError: true,
-                };
-              }
-              return executeGuardedChildTool(
-                doomLoopGuard,
-                toolName,
-                toolInput,
-                combinedSignal,
-                async () => {
-                  const builtinResult = await builtinToolkit.execute(
-                    toolName,
-                    toolInput,
-                    combinedSignal
-                  );
-                  if (builtinResult !== null) {
-                    return builtinResult;
-                  }
-                  const mcpBinding = mcpByName.get(toolName);
-                  if (mcpBinding) {
-                    return mcpBinding.execute(toolInput, combinedSignal);
-                  }
-                  const scratchTool = scratchByName.get(
-                    toolName as "write_scratch" | "read_scratch" | "list_scratch"
-                  );
-                  if (scratchTool) {
-                    const output = await scratchTool.execute(toolInput, {
-                      signal: combinedSignal,
-                      runId: activityId,
-                      slotIndex: 0,
-                    });
-                    return {
-                      content: JSON.stringify(output),
-                      ...(output.status === "failed" ||
-                      output.status === "rejected" ||
-                      output.status === "aborted"
-                        ? { isError: true }
-                        : {}),
-                    };
-                  }
-                  return params.executeSandboxTool(toolName, toolInput, {
-                    workspaceDir: inst.record.workspaceDir,
-                    conversationId: inst.record.conversationId,
+              | undefined;
+          };
+          const primaryProvider =
+            params.providerId ?? inferProviderFromModel(inst.record.resolvedModel);
+          const primaryBaseUrl =
+            params.baseUrl ||
+            PROVIDER_CATALOG[primaryProvider]?.defaultBaseUrl ||
+            PROVIDER_CATALOG.anthropic.defaultBaseUrl;
+          const tryCrossProvider = (reason: string) => {
+            const cross = resolveCrossProviderFallbackTarget({
+              primaryProvider,
+              candidates: params.crossProviderFallbacks ?? [],
+              circuitBreaker: providerCircuitBreaker,
+            });
+            if (!cross) return null;
+            inst.record.resolvedModel = cross.modelId;
+            inst.record.logs.push({
+              timestamp: Date.now(),
+              event: "invoked",
+              detail: `Failed over across providers (${primaryProvider} -> ${cross.provider}:${cross.modelId}) after ${reason}.`,
+            });
+            if (inst.record.parentAgentId === null && !inst.suppressParentWakeup) {
+              uiProjector.upsertAgent({
+                id: inst.record.conversationId,
+                name: inst.record.role,
+                role: inst.record.typeName,
+                objective: inst.record.role,
+                status: "running",
+                ...(inst.record.handoffFrom?.length
+                  ? { handoffFrom: inst.record.handoffFrom }
+                  : {}),
+                modelId: cross.modelId,
+                startedAt: inst.record.startedAt,
+              });
+              uiProjector.appendMessage({
+                from: "Sara",
+                to: inst.record.role,
+                content: `Circuit breaker routed ${inst.record.role} from ${primaryProvider} to ${cross.provider} (${cross.modelId}).`,
+                kind: "decision",
+                status: "completed",
+              });
+            }
+            return cross;
+          };
+
+          const preRoutedCross = providerCircuitBreaker.isOpen(primaryProvider)
+            ? tryCrossProvider("open_circuit_breaker")
+            : null;
+          if (preRoutedCross) {
+            subResult = await invokeLoopForTarget({
+              model: preRoutedCross.modelId,
+              provider: preRoutedCross.provider,
+              apiKey: preRoutedCross.apiKey,
+              baseUrl: preRoutedCross.baseUrl,
+            });
+            providerCircuitBreaker.recordSuccess(preRoutedCross.provider);
+          } else {
+            try {
+              subResult = await invokeLoopForTarget({
+                model: inst.record.resolvedModel,
+                provider: primaryProvider,
+                apiKey: params.apiKey!,
+                baseUrl: primaryBaseUrl,
+              });
+              providerCircuitBreaker.recordSuccess(primaryProvider);
+            } catch (primaryErr) {
+              const category = classifyProviderFailure(primaryErr);
+              const canFailover =
+                !combinedSignal.aborted &&
+                (category === "rate_limit" || category === "provider_unavailable");
+              if (!canFailover) throw primaryErr;
+
+              const breakerStatus = providerCircuitBreaker.recordFailure(primaryProvider);
+              const fallbackModel = !breakerStatus.opened
+                ? resolveSameProviderFallbackModel({
+                    currentModelId: inst.record.resolvedModel,
+                    provider: primaryProvider,
+                  })
+                : null;
+
+              if (fallbackModel) {
+                inst.record.resolvedModel = fallbackModel;
+                inst.record.logs.push({
+                  timestamp: Date.now(),
+                  event: "invoked",
+                  detail: `Failed over to sibling model ${fallbackModel} after ${category}.`,
+                });
+                if (inst.record.parentAgentId === null && !inst.suppressParentWakeup) {
+                  uiProjector.upsertAgent({
+                    id: inst.record.conversationId,
+                    name: inst.record.role,
+                    role: inst.record.typeName,
+                    objective: inst.record.role,
+                    status: "running",
+                    ...(inst.record.handoffFrom?.length
+                      ? { handoffFrom: inst.record.handoffFrom }
+                      : {}),
+                    modelId: fallbackModel,
+                    startedAt: inst.record.startedAt,
                   });
                 }
-              );
-            },
-          });
+                try {
+                  subResult = await invokeLoopForTarget({
+                    model: fallbackModel,
+                    provider: primaryProvider,
+                    apiKey: params.apiKey!,
+                    baseUrl: primaryBaseUrl,
+                  });
+                  providerCircuitBreaker.recordSuccess(primaryProvider);
+                } catch (sameProviderErr) {
+                  providerCircuitBreaker.recordFailure(primaryProvider);
+                  const cross = tryCrossProvider(category);
+                  if (!cross) throw sameProviderErr;
+                  subResult = await invokeLoopForTarget({
+                    model: cross.modelId,
+                    provider: cross.provider,
+                    apiKey: cross.apiKey,
+                    baseUrl: cross.baseUrl,
+                  });
+                  providerCircuitBreaker.recordSuccess(cross.provider);
+                }
+              } else {
+                const cross = tryCrossProvider(category);
+                if (!cross) throw primaryErr;
+                subResult = await invokeLoopForTarget({
+                  model: cross.modelId,
+                  provider: cross.provider,
+                  apiKey: cross.apiKey,
+                  baseUrl: cross.baseUrl,
+                });
+                providerCircuitBreaker.recordSuccess(cross.provider);
+              }
+            }
+          }
 
+          const turnUsage = recordTurnUsage(inst.record.resolvedModel, subResult.usage);
+          if (turnUsage) {
+            const prev = inst.record.usage;
+            inst.record.usage = {
+              inputTokens: (prev?.inputTokens ?? 0) + turnUsage.inputTokens,
+              outputTokens: (prev?.outputTokens ?? 0) + turnUsage.outputTokens,
+              totalTokens: (prev?.totalTokens ?? 0) + turnUsage.totalTokens,
+            };
+          }
           inst.messages.push({ role: "assistant", content: subResult.finalText });
           inst.record.summary = subResult.finalText.slice(0, 2_000);
+          inst.record.assessment = extractSubagentAssessment(
+            subResult.finalText,
+            inst.record.decisionAxis
+          );
           inst.record.updatedAt = Date.now();
         }
 
@@ -1001,6 +1494,8 @@ export function createSubagentToolCoordinator(
             role: inst.record.typeName,
             objective: inst.record.role,
             status: "completed",
+            modelId: inst.record.resolvedModel,
+            ...(inst.record.usage ? { usage: inst.record.usage } : {}),
             startedAt: inst.record.startedAt,
             durationMs: Math.max(0, inst.record.finishedAt - inst.record.startedAt),
             ...(inst.record.summary ? { summary: inst.record.summary } : {}),
@@ -1025,9 +1520,27 @@ export function createSubagentToolCoordinator(
           const subtreeSuffix = subtreeStillRunning
             ? `\n\n[Background work still running: nested subagents or jobs for ${inst.record.conversationId} are still active; wait for completion notifications before treating this subtree as idle.]`
             : "";
+          const directRecords =
+            inst.record.parentAgentId === null && !hasActiveChildren(null)
+              ? getDirectChildren(null).map((child) => child.record)
+              : [];
+          if (directRecords.length >= 2) {
+            const diagnostics = analyzeBatchDecisionAxes(directRecords);
+            if (diagnostics.axisConflicts.length > 0) {
+              uiProjector.appendMessage({
+                from: "Sara",
+                to: "coordinator",
+                content: `Detected ${diagnostics.axisConflicts.length} contested decision ${diagnostics.axisConflicts.length === 1 ? "axis" : "axes"} (${diagnostics.axisConflicts.map((c) => c.axisId).join(", ")}).`,
+                kind: "reconciliation",
+                status: "completed",
+              });
+            }
+          }
+          const batchBrief =
+            directRecords.length >= 2 ? buildBatchConvergenceBrief(directRecords) : "";
           notifyParent(
             inst.record.parentAgentId,
-            `[Subagent Message from ${inst.record.conversationId} (${inst.record.role} | status=completed${subtreeStatusTag})]:\n${inst.record.summary || "Task completed."}${browserFactsSuffix}${subtreeSuffix}`,
+            `[Subagent Message from ${inst.record.conversationId} (${inst.record.role} | status=completed${subtreeStatusTag})]:\n${inst.record.summary || "Task completed."}${browserFactsSuffix}${subtreeSuffix}${batchBrief}`,
             inst.record.conversationId
           );
         }
@@ -1035,12 +1548,7 @@ export function createSubagentToolCoordinator(
         inst.completionWaiters.clear();
       } catch (err) {
         if ((inst.record.status as string) === "killed" || disposed) return;
-        const message =
-          isAbortError(err) && combinedSignal.aborted
-            ? "Subagent aborted or timed out."
-            : err instanceof Error
-              ? err.message
-              : "unknown error";
+        const message = formatSubagentFailure(err, combinedSignal.aborted);
         const subtreeStillRunning = hasActiveChildren(inst.record.conversationId);
         if (subtreeStillRunning) {
           inst.record.subtreeStillRunning = true;
@@ -1072,6 +1580,8 @@ export function createSubagentToolCoordinator(
             role: inst.record.typeName,
             objective: inst.record.role,
             status: "failed",
+            modelId: inst.record.resolvedModel,
+            ...(inst.record.usage ? { usage: inst.record.usage } : {}),
             startedAt: inst.record.startedAt,
             durationMs: Math.max(0, inst.record.finishedAt - inst.record.startedAt),
             summary: message,
@@ -1083,15 +1593,22 @@ export function createSubagentToolCoordinator(
           const subtreeSuffix = subtreeStillRunning
             ? `\n\n[Background work still running: nested subagents or jobs for ${inst.record.conversationId} are still active; wait for completion notifications before treating this subtree as idle.]`
             : "";
+          const batchBrief =
+            inst.record.parentAgentId === null && !hasActiveChildren(null)
+              ? buildBatchConvergenceBrief(getDirectChildren(null).map((child) => child.record))
+              : "";
           notifyParent(
             inst.record.parentAgentId,
-            `[Subagent Message from ${inst.record.conversationId} (${inst.record.role} | status=failed${subtreeStatusTag})]:\nError: ${message}${subtreeSuffix}`,
+            `[Subagent Message from ${inst.record.conversationId} (${inst.record.role} | status=failed${subtreeStatusTag})]:\nError: ${message}${subtreeSuffix}${batchBrief}`,
             inst.record.conversationId
           );
         }
         for (const wait of inst.completionWaiters) wait(inst.record);
         inst.completionWaiters.clear();
       } finally {
+        if (slotAcquired) {
+          releaseSubagentSlot();
+        }
         if (!keepPersistentToolkit) {
           await builtinToolkit.dispose();
         }
@@ -1228,6 +1745,7 @@ export function createSubagentToolCoordinator(
           );
         },
       });
+      recordTurnUsage(params.upstreamModelId, subResult.usage);
       params.onProgress?.({
         type: "activity",
         id: activityId,
@@ -1299,9 +1817,33 @@ export function createSubagentToolCoordinator(
           isError: true,
         };
       }
+      const budget = getBudgetSnapshot();
+      if (budget.exhausted) {
+        if (!budgetNoticeEmitted && callerParentAgentId === null) {
+          budgetNoticeEmitted = true;
+          uiProjector.appendMessage({
+            from: "Sara",
+            to: "coordinator",
+            content: `${budget.reason ?? "Run budget cap reached."} Stopping additional specialist launches and synthesizing settled findings.`,
+            kind: "decision",
+            status: "completed",
+          });
+        }
+        return {
+          content: `Error: Run budget limit reached (${budget.reason ?? "cap exceeded"}). Do not spawn additional subagents; synthesize your final answer from the completed specialist findings already collected.`,
+          isError: true,
+        };
+      }
 
-      const typeName = normalizeSubagentTypeName(input["TypeName"]);
-      const definition = typeName ? typeRegistry.get(typeName) : undefined;
+      const rawTypeInput = typeof input["TypeName"] === "string" ? input["TypeName"].trim() : "";
+      const typeName = rawTypeInput ? normalizeSubagentTypeName(rawTypeInput) : "self";
+      let definition = typeName ? typeRegistry.get(typeName) : undefined;
+      if (
+        !definition &&
+        (!rawTypeInput || !BLOCKED_LEGACY_SUBAGENT_TYPES.has(rawTypeInput.toLowerCase()))
+      ) {
+        definition = typeRegistry.get("self");
+      }
       if (!definition) {
         const available = typeRegistry
           .list()
@@ -1349,7 +1891,10 @@ export function createSubagentToolCoordinator(
 
       const modelTier =
         input["Model"] === undefined
-          ? (definition.defaultModelTier ?? "inherit")
+          ? resolveDefaultSubagentTier({
+              typeName: definition.name,
+              definitionDefaultTier: definition.defaultModelTier,
+            })
           : normalizeSubagentModelTier(input["Model"]);
       const resolvedModel = resolveSubagentModel({
         tier: modelTier,
@@ -1357,6 +1902,37 @@ export function createSubagentToolCoordinator(
         ...(params.providerId ? { provider: params.providerId } : {}),
       });
       const workspaceMode = normalizeSubagentWorkspaceMode(input["Workspace"]);
+      const handoffIds = normalizeHandoffIds(input["HandoffFrom"]);
+      const allowPartialHandoff = input["AllowPartialHandoff"] !== false;
+      const handoffResolution = buildStructuredHandoffBlock({
+        handoffIds,
+        getRecord: (id) => instances.get(id)?.record,
+        allowPartial: allowPartialHandoff,
+      });
+      if (!handoffResolution.ok) {
+        return {
+          content: `Error: ${handoffResolution.error}`,
+          isError: true,
+        };
+      }
+      const rawAxis = input["DecisionAxis"];
+      let decisionAxis: SubagentDecisionAxis | undefined;
+      let axisSuffix = "";
+      if (rawAxis && typeof rawAxis === "object" && !Array.isArray(rawAxis)) {
+        const axis = rawAxis as Record<string, unknown>;
+        const axisId = typeof axis["axisId"] === "string" ? axis["axisId"].trim() : "";
+        const question = typeof axis["question"] === "string" ? axis["question"].trim() : "";
+        const allowed = Array.isArray(axis["allowedPositions"])
+          ? axis["allowedPositions"]
+              .filter((p): p is string => typeof p === "string" && p.trim().length > 0)
+              .map((p) => p.trim())
+          : [];
+        if (axisId && question && allowed.length >= 2) {
+          decisionAxis = { axisId, question, allowedPositions: allowed };
+          axisSuffix = `\n\n[Decision Axis: ${axisId}]\nQuestion: ${question}\nEnd your response with:\nAxis Position: <one of: ${allowed.join(" | ")}>\nConfidence: <high | medium | low>\nBlocking Gap: <none | brief reason if blocked>`;
+        }
+      }
+      const promptWithHandoff = `${prompt}${axisSuffix}${handoffResolution.context}`;
 
       asyncSubagentCounter += 1;
       const subagentConvId = `sub-${asyncSubagentCounter}-${randomUUID().slice(0, 8)}`;
@@ -1389,6 +1965,8 @@ export function createSubagentToolCoordinator(
         depth,
         startedAt: now,
         updatedAt: now,
+        ...(handoffIds.length > 0 ? { handoffFrom: handoffIds } : {}),
+        ...(decisionAxis ? { decisionAxis } : {}),
         descendantIds: [],
         logs: [
           {
@@ -1407,7 +1985,7 @@ export function createSubagentToolCoordinator(
         record,
         definition,
         messages: [],
-        pendingMessages: [prompt],
+        pendingMessages: [promptWithHandoff],
         steeringQueue: [],
         controller: null,
         activeRunPromise: null,
@@ -1417,6 +1995,19 @@ export function createSubagentToolCoordinator(
         ...(input["_suppressParentWakeup"] === true ? { suppressParentWakeup: true } : {}),
       };
       instances.set(subagentConvId, instance);
+      if (
+        callerParentAgentId === null &&
+        !instance.suppressParentWakeup &&
+        handoffResolution.resolvedIds.length > 0
+      ) {
+        uiProjector.appendMessage({
+          from: "Sara",
+          to: role,
+          content: `Handed off settled findings from ${handoffResolution.resolvedIds.length} upstream ${handoffResolution.resolvedIds.length === 1 ? "specialist" : "specialists"}.`,
+          kind: "handoff",
+          status: "completed",
+        });
+      }
       runInstanceTurn(instance);
 
       return {
@@ -1658,7 +2249,16 @@ export function createSubagentToolCoordinator(
         return { content: "Error: content is required.", isError: true };
       }
       const fromName = callerParentAgentId ?? "coordinator";
+      const fromLabel = callerParentAgentId
+        ? (instances.get(callerParentAgentId)?.record.role ?? callerParentAgentId)
+        : "Sara";
       const posted = swarmManager.postMessage(fromName, to, content);
+      broadcastLivePeerUpdate({
+        fromId: callerParentAgentId,
+        fromLabel,
+        target: to,
+        summary: content.replace(/\s+/g, " ").trim().slice(0, 320),
+      });
       return { content: JSON.stringify({ posted: true, ...posted }) };
     }
 
@@ -1804,6 +2404,40 @@ export function createSubagentToolCoordinator(
           questionCount: questions.length,
           note: "Clarification card emitted to the user. Stop and wait for the user's answer before continuing.",
         }),
+      };
+    }
+
+    const coordinatorArtifactTool = coordinatorArtifactToolByName.get(name);
+    if (coordinatorArtifactTool) {
+      const output = await coordinatorArtifactTool.execute(input, {
+        signal: params.signal ?? new AbortController().signal,
+        runId: params.conversationId,
+        slotIndex: 0,
+      });
+      if (
+        name === "publish_artifact" &&
+        typeof output === "object" &&
+        output !== null &&
+        (output as Record<string, unknown>)["status"] === "published"
+      ) {
+        const rec = output as Record<string, unknown>;
+        const artKey = String(rec["key"] ?? "");
+        const artVer = String(rec["version"] ?? 1);
+        const artKind = String(rec["kind"] ?? "markdown");
+        broadcastLivePeerUpdate({
+          fromId: null,
+          fromLabel: "Sara",
+          summary: `Published shared artifact '${artKey}' (v${artVer}, ${artKind}). Call read_artifact({ key: "${artKey}" }) if relevant.`,
+        });
+      }
+      return {
+        content: JSON.stringify(output),
+        ...(typeof output === "object" &&
+        output !== null &&
+        ((output as Record<string, unknown>)["status"] === "rejected" ||
+          (output as Record<string, unknown>)["status"] === "version_conflict")
+          ? { isError: true }
+          : {}),
       };
     }
 
@@ -2091,6 +2725,9 @@ export function createSubagentToolCoordinator(
     getSwarmMember: (name) => swarmManager.getMember(name),
     getWorkflowRecord: (workflowId) => workflowExecutor.getRecord(workflowId),
     listSchedules: () => scheduleCoordinator.listSchedules(),
+    getBudgetSnapshot,
+    getDecisionDiagnostics: () =>
+      analyzeBatchDecisionAxes(getDirectChildren(null).map((child) => child.record)),
     getSwarmStateSnapshot: () => uiProjector.getSnapshot(),
     finalizeUiProjection: (outcome = "completed") => uiProjector.finalize(outcome),
     dispose: async () => {

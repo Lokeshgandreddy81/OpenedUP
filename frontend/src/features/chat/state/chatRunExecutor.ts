@@ -85,6 +85,65 @@ export interface ChatRunExecutionRequest extends ChatRunExecutionContext {
   dispatchRunKey?: string;
 }
 
+const ACTIVE_STREAM_RESUME_PREFIX = "sara:active-stream:";
+
+export interface ResumableChatRunPointer {
+  runId: string;
+  steerToken: string;
+  lastEventId: string;
+  conversationId: string;
+  startedAt: number;
+}
+
+function saveResumableChatRun(pointer: ResumableChatRunPointer): void {
+  try {
+    if (typeof window === "undefined" || !window.sessionStorage) return;
+    window.sessionStorage.setItem(
+      `${ACTIVE_STREAM_RESUME_PREFIX}${pointer.conversationId}`,
+      JSON.stringify(pointer)
+    );
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
+
+function clearResumableChatRun(conversationId: string): void {
+  try {
+    if (typeof window === "undefined" || !window.sessionStorage) return;
+    window.sessionStorage.removeItem(`${ACTIVE_STREAM_RESUME_PREFIX}${conversationId}`);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+export function getResumableChatRun(conversationId: string): ResumableChatRunPointer | null {
+  try {
+    if (typeof window === "undefined" || !window.sessionStorage) return null;
+    const raw = window.sessionStorage.getItem(`${ACTIVE_STREAM_RESUME_PREFIX}${conversationId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ResumableChatRunPointer>;
+    if (
+      typeof parsed.runId === "string" &&
+      typeof parsed.steerToken === "string" &&
+      typeof parsed.lastEventId === "string" &&
+      typeof parsed.startedAt === "number" &&
+      Date.now() - parsed.startedAt < 1_800_000
+    ) {
+      return {
+        runId: parsed.runId,
+        steerToken: parsed.steerToken,
+        lastEventId: parsed.lastEventId,
+        conversationId,
+        startedAt: parsed.startedAt,
+      };
+    }
+    window.sessionStorage.removeItem(`${ACTIVE_STREAM_RESUME_PREFIX}${conversationId}`);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function isDraftConversationId(id: string): boolean {
   return id.startsWith("draft:") || id.startsWith("chat-");
 }
@@ -207,7 +266,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
   chatRunStore.updateElapsed(runKey, startedAt + 1000);
   const requestTimeoutId: ReturnType<typeof setTimeout> = setTimeout(
     () => controller.abort(),
-    90000
+    195000
   );
   const stoppedForIdentityChange = () => {
     if (chatRunStore.isCurrentIdentity(ownerUserId)) return false;
@@ -846,111 +905,178 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       let streamExecutionTrace: ChatExecutionTrace | undefined;
       let streamSources: ChatSource[] = [];
       const streamReasoning = "";
-      const finalResponseContent = await consumeChatStream(
-        response,
-        (delta) => {
-          if (!delta || !chatRunStore.isCurrentIdentity(ownerUserId)) return;
-          if (firstTokenAt === null) {
-            firstTokenAt = Date.now();
-            if (import.meta.env.DEV) {
-              requestAnimationFrame(() => {
-                performance.mark("chat:first-token-rendered");
-                printDevTimingReport();
-              });
-            }
-            const elapsedThinking = Math.max(
-              1,
-              Math.ceil((firstTokenAt - generationStartMs) / 1000)
-            );
-            chatRunStore.updateRun(runKey, (run) => ({
-              ...run,
-              elapsedSeconds: elapsedThinking,
-              isResponding: true,
-            }));
-            updateAssistant({ thinkingTime: `${elapsedThinking}s` });
-            queueStreamText(delta);
-            return;
-          }
-          queueStreamText(delta);
-        },
-        (event) => {
-          if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;
-          if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
-            cancelPendingStreamText();
-            updateAssistant({
-              content: typeof event.data.content === "string" ? event.data.content : "",
+      let lastEventId = "0";
+      let receivedServerErrorEvent = false;
+      const handleDelta = (delta: string) => {
+        if (!delta || !chatRunStore.isCurrentIdentity(ownerUserId)) return;
+        if (firstTokenAt === null) {
+          firstTokenAt = Date.now();
+          if (import.meta.env.DEV) {
+            requestAnimationFrame(() => {
+              performance.mark("chat:first-token-rendered");
+              printDevTimingReport();
             });
-            return;
           }
-          if (event.type === "done") {
-            streamUsage = parseTokenUsage(event.data.usage) ?? streamUsage;
-            streamExecutionTrace =
-              parseExecutionTrace(event.data.executionTrace) ?? streamExecutionTrace;
-            if (Array.isArray(event.data.sources)) {
-              streamSources = event.data.sources
-                .filter((item): item is { title: string; url?: string; snippet?: string } =>
-                  Boolean(item && typeof item === "object" && typeof item.title === "string")
-                )
-                .map((item) => ({
-                  title: item.title,
-                  ...(typeof item.url === "string" ? { url: item.url } : {}),
-                  ...(typeof item.snippet === "string" ? { snippet: item.snippet } : {}),
-                }));
-            }
-            requestProgress =
-              applyChatProgressEvent(requestProgress, {
-                type: "done",
-                swarmState: event.data.swarmState,
-              }) ?? requestProgress;
-            if (requestProgress.mode === "swarm") {
-              chatRunStore.updateRun(runKey, (run) => ({
-                ...run,
-                thinkingProgress: requestProgress,
-              }));
-            }
-            return;
-          }
-          if (event.type !== "progress") return;
-          const repairStatus = extractVisualRepairStatus(event);
-          if (repairStatus) {
-            chatRunStore.updateRun(runKey, (run) => ({
-              ...run,
-              visualRepairStatus: repairStatus,
-            }));
-          }
-          const clarification = parseChatClarificationRequest(event.data);
-          if (clarification) {
-            clarificationReceived = true;
-            requestProgress = getInitialChatProgress();
-            chatRunStore.updateRun(runKey, (run) => ({
-              ...run,
-              clarificationRequest: clarification,
-              permissionRequest: null,
-              thinkingProgress: null,
-              visualRepairStatus: null,
-              isResponding: true,
-            }));
-            return;
-          }
-          const permission = parseChatPermissionRequest(event.data);
-          if (permission) {
-            permissionReceived = true;
-            chatRunStore.updateRun(runKey, (run) => ({
-              ...run,
-              permissionRequest: permission,
-              thinkingProgress: null,
-              visualRepairStatus: null,
-              isResponding: true,
-            }));
-            return;
-          }
-          requestProgress = applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
+          const elapsedThinking = Math.max(1, Math.ceil((firstTokenAt - generationStartMs) / 1000));
           chatRunStore.updateRun(runKey, (run) => ({
             ...run,
-            thinkingProgress: requestProgress,
+            elapsedSeconds: elapsedThinking,
+            isResponding: true,
+          }));
+          updateAssistant({ thinkingTime: `${elapsedThinking}s` });
+          queueStreamText(delta);
+          return;
+        }
+        queueStreamText(delta);
+      };
+      const handleStreamEvent = (event: { type: string; data: Record<string, unknown> }) => {
+        if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;
+        if (event.type === "error") {
+          receivedServerErrorEvent = true;
+          return;
+        }
+        if (event.type === "ai-sdk-ui" && event.data.type === "reset-step") {
+          cancelPendingStreamText();
+          updateAssistant({
+            content: typeof event.data.content === "string" ? event.data.content : "",
+          });
+          return;
+        }
+        if (event.type === "done") {
+          streamUsage = parseTokenUsage(event.data.usage) ?? streamUsage;
+          streamExecutionTrace =
+            parseExecutionTrace(event.data.executionTrace) ?? streamExecutionTrace;
+          if (Array.isArray(event.data.sources)) {
+            streamSources = event.data.sources
+              .filter((item): item is { title: string; url?: string; snippet?: string } =>
+                Boolean(item && typeof item === "object" && typeof item.title === "string")
+              )
+              .map((item) => ({
+                title: item.title,
+                ...(typeof item.url === "string" ? { url: item.url } : {}),
+                ...(typeof item.snippet === "string" ? { snippet: item.snippet } : {}),
+              }));
+          }
+          requestProgress =
+            applyChatProgressEvent(requestProgress, {
+              type: "done",
+              swarmState: event.data.swarmState,
+            }) ?? requestProgress;
+          if (requestProgress.mode === "swarm") {
+            chatRunStore.updateRun(runKey, (run) => ({
+              ...run,
+              thinkingProgress: requestProgress,
+            }));
+          }
+          return;
+        }
+        if (event.type !== "progress") return;
+        const repairStatus = extractVisualRepairStatus(event);
+        if (repairStatus) {
+          chatRunStore.updateRun(runKey, (run) => ({
+            ...run,
+            visualRepairStatus: repairStatus,
           }));
         }
-      );
+        const clarification = parseChatClarificationRequest(event.data);
+        if (clarification) {
+          clarificationReceived = true;
+          requestProgress = getInitialChatProgress();
+          chatRunStore.updateRun(runKey, (run) => ({
+            ...run,
+            clarificationRequest: clarification,
+            permissionRequest: null,
+            thinkingProgress: null,
+            visualRepairStatus: null,
+            isResponding: true,
+          }));
+          return;
+        }
+        const permission = parseChatPermissionRequest(event.data);
+        if (permission) {
+          permissionReceived = true;
+          chatRunStore.updateRun(runKey, (run) => ({
+            ...run,
+            permissionRequest: permission,
+            thinkingProgress: null,
+            visualRepairStatus: null,
+            isResponding: true,
+          }));
+          return;
+        }
+        requestProgress = applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
+        chatRunStore.updateRun(runKey, (run) => ({
+          ...run,
+          thinkingProgress: requestProgress,
+        }));
+      };
+
+      const MAX_RESUME_ATTEMPTS = 3;
+      let activeResponse = response;
+      let finalResponseContent = "";
+      for (let resumeAttempt = 0; resumeAttempt <= MAX_RESUME_ATTEMPTS; resumeAttempt += 1) {
+        try {
+          finalResponseContent = await consumeChatStream(
+            activeResponse,
+            handleDelta,
+            handleStreamEvent,
+            {
+              onEventId: (id) => {
+                lastEventId = id;
+                if (!isTemporaryChat && targetId) {
+                  saveResumableChatRun({
+                    runId: backendRunId,
+                    steerToken,
+                    lastEventId: id,
+                    conversationId: targetId,
+                    startedAt,
+                  });
+                }
+              },
+              initialContent: assistantMessage.content + queuedText,
+            }
+          );
+          chatRunStore.setRetry(runKey, null);
+          break;
+        } catch (streamErr: unknown) {
+          const isAbort = streamErr instanceof Error && streamErr.name === "AbortError";
+          const canResume =
+            !isAbort &&
+            !receivedServerErrorEvent &&
+            !controller.signal.aborted &&
+            resumeAttempt < MAX_RESUME_ATTEMPTS &&
+            chatRunStore.isCurrentIdentity(ownerUserId);
+          if (!canResume) {
+            throw streamErr;
+          }
+          const delayMs = 1_000 * 2 ** resumeAttempt;
+          chatRunStore.setRetry(runKey, {
+            attempt: resumeAttempt + 1,
+            message: "Connection interrupted — reconnecting to active run…",
+            nextAt: Date.now() + delayMs,
+          });
+          await sleepWithAbort(delayMs, controller.signal);
+          const resumeHeaders = new Headers({
+            "Last-Event-ID": lastEventId,
+            "X-Chat-Run-Token": steerToken,
+          });
+          const resumeUrl = `/api/chat/runs/${encodeURIComponent(backendRunId)}/events`;
+          const resumeInit: RequestInit = {
+            method: "GET",
+            headers: resumeHeaders,
+            signal: controller.signal,
+          };
+          const resumedResponse = user
+            ? await authenticatedChatFetch(resumeUrl, resumeInit, user.uid)
+            : await fetch(resumeUrl, resumeInit);
+          if (!resumedResponse.ok) {
+            chatRunStore.setRetry(runKey, null);
+            throw streamErr;
+          }
+          chatRunStore.setRetry(runKey, null);
+          activeResponse = resumedResponse;
+        }
+      }
       flushPendingStreamText();
       if (finalResponseContent !== assistantMessage.content) {
         updateAssistant({ content: finalResponseContent });
@@ -1347,6 +1473,9 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
     }
     chatRunStore.failRun(runKey, errorMessage);
   } finally {
+    if (!isTemporaryChat && targetId) {
+      clearResumableChatRun(targetId);
+    }
     cancelPendingStreamText();
     if (requestTimeoutId) clearTimeout(requestTimeoutId);
     if (chatRunStore.isCurrentIdentity(ownerUserId)) {
@@ -1363,5 +1492,224 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         if (nextRequest) void chatRunStore.executeRun(nextRequest);
       }
     }
+  }
+}
+
+/**
+ * Re-attaches to a still-running (or recently completed) decoupled backend run after a full
+ * browser reload using the sessionStorage pointer and `GET /api/chat/runs/:runId/events`.
+ */
+export async function resumeActiveChatRun(params: {
+  conversationId: string;
+  user: { uid: string } | null;
+  model: AiModelId;
+}): Promise<boolean> {
+  const { conversationId, user, model } = params;
+  if (!conversationId || isDraftConversationId(conversationId)) return false;
+  const existingRun = chatRunStore.getRun(conversationId);
+  if (existingRun && !existingRun.streamSettled) return false;
+
+  const pointer = getResumableChatRun(conversationId);
+  if (!pointer) return false;
+
+  const ownerUserId = user?.uid ?? null;
+  const controller = new AbortController();
+  const resumeUrl = `/api/chat/runs/${encodeURIComponent(pointer.runId)}/events`;
+  const resumeHeaders = new Headers({
+    "Last-Event-ID": pointer.lastEventId,
+    "X-Chat-Run-Token": pointer.steerToken,
+  });
+
+  let response: Response;
+  try {
+    const init: RequestInit = {
+      method: "GET",
+      headers: resumeHeaders,
+      signal: controller.signal,
+    };
+    response = user
+      ? await authenticatedChatFetch(resumeUrl, init, user.uid)
+      : await fetch(resumeUrl, init);
+  } catch {
+    return false;
+  }
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      try {
+        const planUrl = `/api/chat/runs/${encodeURIComponent(pointer.runId)}/resume-plan`;
+        const planInit: RequestInit = {
+          method: "GET",
+          headers: { "X-Chat-Run-Token": pointer.steerToken },
+          signal: controller.signal,
+        };
+        const planRes = user
+          ? await authenticatedChatFetch(planUrl, planInit, user.uid)
+          : await fetch(planUrl, planInit);
+        if (planRes.ok) {
+          const planData = (await planRes.json()) as {
+            recoverable?: boolean;
+            resumePrompt?: string;
+            completedSubagents?: number;
+          };
+          if (planData.recoverable && typeof planData.resumePrompt === "string") {
+            const noticeMsg: ChatMessage = {
+              id: `msg-a-interrupted-${Date.now()}`,
+              role: "assistant",
+              content: `**Run interrupted on server restart** (${planData.completedSubagents ?? 0} settled specialist ${(planData.completedSubagents ?? 0) === 1 ? "finding" : "findings"} preserved). Click **Retry** to continue from the saved checkpoint without re-running completed specialists.`,
+              timestamp: new Date().toISOString(),
+              isStreaming: false,
+              generationStatus: "error",
+              model,
+              retryPayload: {
+                prompt: planData.resumePrompt,
+                model,
+                effort: "Medium",
+                attachments: [],
+              },
+            };
+            chatConversationStore.setConversations((prev) =>
+              prev.map((conv) =>
+                conv.id === conversationId
+                  ? { ...conv, messages: [...conv.messages, noticeMsg] }
+                  : conv
+              )
+            );
+          }
+        }
+      } catch {
+        // Best-effort checkpoint recovery check.
+      }
+    }
+    if (response.status === 404 || response.status === 403 || response.status === 400) {
+      clearResumableChatRun(conversationId);
+    }
+    return false;
+  }
+
+  const runStart = chatRunStore.startRun({
+    runKey: conversationId,
+    conversationId,
+    isTemporaryChat: false,
+    ownerUserId,
+    abortController: controller,
+    startedAt: pointer.startedAt,
+  });
+  if (!runStart.ok) return false;
+
+  chatRunStore.updateRun(conversationId, (run) => ({
+    ...run,
+    backendRunId: pointer.runId,
+    steerToken: pointer.steerToken,
+    thinkingProgress: getInitialChatProgress(),
+    isResponding: false,
+  }));
+
+  const msgId = `msg-a-resumed-${Date.now()}`;
+  let assistantMessage: ChatMessage = {
+    id: msgId,
+    role: "assistant",
+    content: "",
+    timestamp: new Date().toISOString(),
+    isStreaming: true,
+    model,
+  };
+  chatConversationStore.setConversations((prev) =>
+    prev.map((conv) =>
+      conv.id === conversationId
+        ? { ...conv, messages: [...conv.messages, assistantMessage] }
+        : conv
+    )
+  );
+
+  const updateAssistant = (patch: Partial<ChatMessage>) => {
+    if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;
+    assistantMessage = { ...assistantMessage, ...patch };
+    chatRunStore.updateRun(conversationId, (run) => ({
+      ...run,
+      streamingContent: assistantMessage.content,
+    }));
+    chatConversationStore.setConversations((prev) =>
+      prev.map((conv) =>
+        conv.id === conversationId
+          ? {
+              ...conv,
+              messages: conv.messages.map((m) => (m.id === msgId ? assistantMessage : m)),
+            }
+          : conv
+      )
+    );
+  };
+
+  let requestProgress: LiveChatProgress = getInitialChatProgress();
+  let streamUsage: TokenUsage | undefined;
+  let streamExecutionTrace: ChatExecutionTrace | undefined;
+
+  try {
+    const finalContent = await consumeChatStream(
+      response,
+      (delta) => {
+        if (!delta || !chatRunStore.isCurrentIdentity(ownerUserId)) return;
+        chatRunStore.updateRun(conversationId, (run) => ({ ...run, isResponding: true }));
+        updateAssistant({ content: assistantMessage.content + delta });
+      },
+      (event) => {
+        if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;
+        if (event.type === "done") {
+          streamUsage = parseTokenUsage(event.data.usage) ?? streamUsage;
+          streamExecutionTrace =
+            parseExecutionTrace(event.data.executionTrace) ?? streamExecutionTrace;
+          requestProgress =
+            applyChatProgressEvent(requestProgress, {
+              type: "done",
+              swarmState: event.data.swarmState,
+            }) ?? requestProgress;
+          if (requestProgress.mode === "swarm") {
+            chatRunStore.updateRun(conversationId, (run) => ({
+              ...run,
+              thinkingProgress: requestProgress,
+            }));
+          }
+          return;
+        }
+        if (event.type !== "progress") return;
+        requestProgress = applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
+        chatRunStore.updateRun(conversationId, (run) => ({
+          ...run,
+          thinkingProgress: requestProgress,
+        }));
+      },
+      {
+        onEventId: (id) => {
+          saveResumableChatRun({ ...pointer, lastEventId: id });
+        },
+      }
+    );
+
+    const elapsedSec = Math.max(1, Math.ceil((Date.now() - pointer.startedAt) / 1000));
+    updateAssistant({
+      content: finalContent || assistantMessage.content,
+      isStreaming: false,
+      timestamp: new Date().toISOString(),
+      thinkingTime: `${elapsedSec}s`,
+      ...(streamUsage ? { usage: streamUsage } : {}),
+      ...(streamExecutionTrace ? { executionTrace: streamExecutionTrace } : {}),
+      ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
+    });
+
+    const snapshot = chatConversationStore.getSnapshot();
+    const viewedRunKey = snapshot.isTemporaryChat
+      ? snapshot.temporaryRunKey
+      : snapshot.activeConversationId;
+    chatRunStore.completeRun(conversationId, viewedRunKey);
+    return true;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Resumed stream interrupted.";
+    updateAssistant({ isStreaming: false });
+    chatRunStore.failRun(conversationId, message);
+    return false;
+  } finally {
+    clearResumableChatRun(conversationId);
+    chatRunStore.settleRun(conversationId);
   }
 }

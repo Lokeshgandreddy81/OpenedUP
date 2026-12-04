@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type {
-  ChatSubagentNode,
-  ChatSubagentReviewStatus,
-  ChatSubagentStatus,
-  ChatSwarmState,
+import {
+  MODEL_REGISTRY,
+  type ChatSubagentNode,
+  type ChatSubagentReviewStatus,
+  type ChatSubagentStatus,
+  type ChatSwarmState,
 } from "@charan-interiors/contracts";
 import { AgentInspectorDrawer } from "./AgentInspectorDrawer";
 import { SubagentProgressIndicator } from "./SubagentProgressIndicator";
@@ -25,6 +26,31 @@ interface AgentSwarmPanelProps {
   onResizeAgentPreview?: (event: React.PointerEvent<HTMLDivElement>) => void;
   showInlineAgentPreview?: boolean;
   activities?: LiveChatActivity[];
+  interruptedRunNotice?: { runId: string; onResume?: () => void } | null;
+}
+
+function formatCompactTokens(totalTokens?: number): string | null {
+  if (typeof totalTokens !== "number" || !Number.isFinite(totalTokens) || totalTokens <= 0) {
+    return null;
+  }
+  return totalTokens >= 1_000
+    ? `${(totalTokens / 1_000).toFixed(1)}k tok`
+    : `${Math.round(totalTokens)} tok`;
+}
+
+function estimateSwarmCostUsd(agents: readonly ChatSubagentNode[]): number {
+  let totalUsd = 0;
+  for (const agent of agents) {
+    if (!agent.usage || !agent.modelId) continue;
+    const entry =
+      MODEL_REGISTRY[agent.modelId] ??
+      Object.values(MODEL_REGISTRY).find((m) => m.upstreamModelId === agent.modelId);
+    if (!entry?.pricing) continue;
+    totalUsd +=
+      (Math.max(0, agent.usage.inputTokens) / 1_000_000) * entry.pricing.inputUsdPerMillion +
+      (Math.max(0, agent.usage.outputTokens) / 1_000_000) * entry.pricing.outputUsdPerMillion;
+  }
+  return totalUsd;
 }
 
 function statusLabel(status: ChatSubagentStatus, reviewStatus?: ChatSubagentReviewStatus) {
@@ -118,6 +144,7 @@ export function AgentSwarmPanel({
   onResizeAgentPreview,
   showInlineAgentPreview = true,
   activities,
+  interruptedRunNotice,
 }: AgentSwarmPanelProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded && swarm.phase !== "synthesizing");
   const [localInspectorAgentId, setLocalInspectorAgentId] = useState<string | null>(null);
@@ -129,6 +156,13 @@ export function AgentSwarmPanel({
 
   const totalCount = swarm.agents.length;
   const countLabel = `${totalCount} ${totalCount === 1 ? "subagent" : "subagents"}`;
+  const totalSwarmTokens = swarm.agents.reduce(
+    (sum, agent) => sum + (agent.usage?.totalTokens ?? 0),
+    0
+  );
+  const totalTokensLabel = formatCompactTokens(totalSwarmTokens);
+  const estimatedCostUsd = estimateSwarmCostUsd(swarm.agents);
+  const costLabel = estimatedCostUsd >= 0.005 ? `~$${estimatedCostUsd.toFixed(2)}` : null;
   const elapsed = Math.floor(elapsedSeconds);
   const completedCount = swarm.agents.filter((agent) => agent.status === "completed").length;
   const idleCount = swarm.agents.filter((agent) => agent.status === "idle").length;
@@ -227,6 +261,24 @@ export function AgentSwarmPanel({
         </>
       ) : (
         <>
+          {interruptedRunNotice && (
+            <div
+              data-testid="swarm-interrupted-banner"
+              role="status"
+              className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900"
+            >
+              <span>Run interrupted on server restart; settled findings were preserved.</span>
+              {interruptedRunNotice.onResume && (
+                <button
+                  type="button"
+                  onClick={interruptedRunNotice.onResume}
+                  className="shrink-0 rounded-md bg-amber-900 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-amber-800"
+                >
+                  Resume from checkpoint
+                </button>
+              )}
+            </div>
+          )}
           {swarm.planningFallback && (
             <p className="mb-2 text-[12px] font-[440] text-[#808080]" role="status">
               Using default specialist assignments
@@ -248,6 +300,15 @@ export function AgentSwarmPanel({
             {!hasRunningAgents && (
               <span className="shrink-0 rounded-full border-0 bg-white px-2 py-0.5 text-[12px] font-[440] tabular-nums text-[#5c5c5c]">
                 {countLabel}
+              </span>
+            )}
+            {totalTokensLabel && (
+              <span
+                data-testid="swarm-total-tokens"
+                title={`Total specialist tokens across ${totalCount} ${totalCount === 1 ? "subagent" : "subagents"}: ${totalSwarmTokens.toLocaleString()}${estimatedCostUsd > 0 ? ` · est. $${estimatedCostUsd.toFixed(4)}` : ""}`}
+                className="shrink-0 rounded-full border-0 bg-white px-2 py-0.5 text-[11px] font-[440] tabular-nums text-[#5c5c5c]"
+              >
+                {costLabel ? `${totalTokensLabel} · ${costLabel}` : totalTokensLabel}
               </span>
             )}
             <ChevronDown
@@ -311,6 +372,15 @@ export function AgentSwarmPanel({
                               {toolSummary.calls}{" "}
                               {toolSummary.calls === 1 ? "tool result" : "tool results"} ·{" "}
                               {toolSummary.grounded} succeeded
+                            </span>
+                          ) : null}
+                          {agent.usage?.totalTokens ? (
+                            <span
+                              data-testid="chat-agent-token-badge"
+                              title={`${agent.usage.inputTokens.toLocaleString()} in / ${agent.usage.outputTokens.toLocaleString()} out${agent.modelId ? ` · ${agent.modelId}` : ""}`}
+                              className="ml-auto shrink-0 text-[11px] font-[440] tabular-nums text-[#808080]"
+                            >
+                              {formatCompactTokens(agent.usage.totalTokens)}
                             </span>
                           ) : null}
                         </div>

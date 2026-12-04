@@ -8,6 +8,7 @@ interface ActiveRunEntry {
   steerToken?: string | undefined;
   canSteerMidTurn: boolean;
   pendingNotes: string[];
+  onCancel?: (() => void) | undefined;
 }
 
 export interface RegisteredActiveChatRun {
@@ -44,11 +45,13 @@ export function registerActiveChatRun(params: {
   runId: string;
   ownerId: string;
   steerToken?: string | undefined;
+  onCancel?: (() => void) | undefined;
 }): RegisteredActiveChatRun {
   const entry: ActiveRunEntry = {
     runId: params.runId,
     ownerId: params.ownerId,
     ...(params.steerToken ? { steerToken: params.steerToken } : {}),
+    ...(params.onCancel ? { onCancel: params.onCancel } : {}),
     canSteerMidTurn: true,
     pendingNotes: [],
   };
@@ -102,4 +105,22 @@ export function injectActiveRunSteering(params: {
   }
   entry.pendingNotes.push(cleanNote);
   return "injected";
+}
+
+export type CancelActiveRunResult = "cancelled" | "not_found" | "unauthorized";
+
+/** Explicitly cancels an active background chat run after verifying ownership and token. */
+export function cancelActiveChatRun(params: {
+  runId: string;
+  ownerId: string;
+  steerToken?: string | undefined;
+}): CancelActiveRunResult {
+  const entry = activeRuns.get(params.runId);
+  if (!entry) return "not_found";
+  if (entry.ownerId !== params.ownerId) return "unauthorized";
+  if (entry.steerToken && entry.steerToken !== params.steerToken) {
+    return "unauthorized";
+  }
+  entry.onCancel?.();
+  return "cancelled";
 }

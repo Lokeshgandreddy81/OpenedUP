@@ -696,9 +696,19 @@ test("context-only built-in specialists expose no general-purpose tools", async 
 
     // All specialists receive context only. Coordination is supplied by their caller.
     for (const specialist of ["ai-architect", "deployment-expert", "performance-optimizer"]) {
-      assert.deepEqual(observedByType[specialist]?.toolNames, ["read_scratch", "list_scratch"]);
+      assert.deepEqual(observedByType[specialist]?.toolNames, [
+        "read_scratch",
+        "list_scratch",
+        "publish_artifact",
+        "read_artifact",
+      ]);
     }
-    assert.deepEqual(observedByType["research"]?.toolNames, ["read_scratch", "list_scratch"]);
+    assert.deepEqual(observedByType["research"]?.toolNames, [
+      "read_scratch",
+      "list_scratch",
+      "publish_artifact",
+      "read_artifact",
+    ]);
     assert.match(observedByType["ai-architect"]!.systemInstruction, /AI Architect/);
     assert.match(observedByType["deployment-expert"]!.systemInstruction, /Deployment Expert/);
     assert.match(

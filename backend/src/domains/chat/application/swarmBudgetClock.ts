@@ -12,7 +12,7 @@ export class SwarmBudgetClock {
 
   constructor(
     private readonly now: () => number = Date.now,
-    private readonly totalBudgetMs = 90_000,
+    private readonly totalBudgetMs = 180_000,
     private readonly synthesisReserveMs = 25_000,
     startedAtMs = now()
   ) {

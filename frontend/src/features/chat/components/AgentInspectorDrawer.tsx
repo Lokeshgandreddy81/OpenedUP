@@ -1,5 +1,14 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, Check, Circle, CornerDownRight, LoaderCircle, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUp,
+  Check,
+  Circle,
+  CornerDownRight,
+  LoaderCircle,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import type {
   ChatAgentToolEvent,
   ChatSubagentNode,
@@ -35,6 +44,15 @@ function formatToolDuration(durationMs?: number): string | null {
     return null;
   }
   return durationMs < 1_000 ? `${Math.round(durationMs)}ms` : `${(durationMs / 1_000).toFixed(1)}s`;
+}
+
+function formatTokenCount(totalTokens?: number): string | null {
+  if (typeof totalTokens !== "number" || !Number.isFinite(totalTokens) || totalTokens <= 0) {
+    return null;
+  }
+  return totalTokens >= 1_000
+    ? `${(totalTokens / 1_000).toFixed(1)}k tok`
+    : `${Math.round(totalTokens)} tok`;
 }
 
 function formatToolName(toolName: string): string {
@@ -424,6 +442,18 @@ export function AgentInspectorDrawer({
                 <span className="capitalize">{agent.archetype}</span>
               </>
             )}
+            {agent.usage?.totalTokens ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span
+                  data-testid="agent-token-usage"
+                  title={`${agent.usage.inputTokens.toLocaleString()} in / ${agent.usage.outputTokens.toLocaleString()} out${agent.modelId ? ` · ${agent.modelId}` : ""}`}
+                  className="shrink-0"
+                >
+                  {formatTokenCount(agent.usage.totalTokens)}
+                </span>
+              </>
+            ) : null}
           </span>
         </div>
       </header>
@@ -505,7 +535,18 @@ export function AgentInspectorDrawer({
                 The agent&apos;s answer could not be formatted.
               </p>
             ) : agent.summary ? (
-              <p className="whitespace-pre-wrap leading-7">{agent.summary}</p>
+              <p
+                data-testid={agent.status === "running" ? "agent-live-stream" : undefined}
+                className="whitespace-pre-wrap leading-7"
+              >
+                {agent.summary}
+                {agent.status === "running" && (
+                  <span
+                    aria-hidden="true"
+                    className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-xs bg-neutral-400 align-middle"
+                  />
+                )}
+              </p>
             ) : agent.status === "running" ? null : (
               <p className="text-sm text-neutral-500">No answer was returned.</p>
             )}
@@ -722,6 +763,23 @@ export function AgentInspectorDrawer({
                     ) : null}
                   </div>
                   <div className="flex items-center gap-1.5">
+                    {isFailed(agent) && onMessageAgent ? (
+                      <button
+                        type="button"
+                        disabled={isSendingFollowUp}
+                        data-testid="retry-agent-button"
+                        onClick={() =>
+                          onMessageAgent(
+                            agent,
+                            "Retry your assignment from the beginning and provide your complete findings."
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+                      >
+                        <RotateCcw size={11} aria-hidden="true" />
+                        <span>Retry agent</span>
+                      </button>
+                    ) : null}
                     {canCancel && onCancelAgent ? (
                       <button
                         type="button"

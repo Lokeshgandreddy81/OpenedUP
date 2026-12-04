@@ -328,6 +328,27 @@ export async function steerActiveRun(params: {
   }
 }
 
+export async function cancelActiveRun(params: {
+  runId: string;
+  steerToken?: string | null;
+  expectedUserId?: string;
+}): Promise<"cancelled" | "unavailable"> {
+  try {
+    const headers: Record<string, string> = {};
+    if (params.steerToken) {
+      headers["X-Chat-Run-Token"] = params.steerToken;
+    }
+    const url = `/api/chat/runs/${encodeURIComponent(params.runId)}/cancel`;
+    const init: RequestInit = { method: "POST", headers };
+    const response = params.expectedUserId
+      ? await authenticatedChatFetch(url, init, params.expectedUserId)
+      : await fetch(url, init);
+    return response.ok ? "cancelled" : "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
 /** Resolves a pending mid-stream tool permission gate for an active chat run. */
 export async function resolveActiveRunPermission(
   params: {
@@ -394,7 +415,8 @@ function protocolError(message: string): Error {
 export async function consumeChatStream(
   response: Response,
   onDelta: (delta: string) => void,
-  onEvent: (event: { type: string; data: Record<string, unknown> }) => void = () => undefined
+  onEvent: (event: { type: string; data: Record<string, unknown> }) => void = () => undefined,
+  options?: { onEventId?: (eventId: string) => void; initialContent?: string }
 ) {
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
@@ -407,7 +429,7 @@ export async function consumeChatStream(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let pending = "";
-  let content = "";
+  let content = options?.initialContent ?? "";
   let streamError: string | null = null;
   let finalContent: string | null = null;
   let clarificationRequested = false;
@@ -419,6 +441,10 @@ export async function consumeChatStream(
   let terminalEventReceived = false;
   const agUiMessages = new Map<string, AgUiMessage>();
   const handleEvent = (event: string) => {
+    const eventId = event.match(/^id:\s*(.+)$/m)?.[1]?.trim();
+    if (eventId) {
+      options?.onEventId?.(eventId);
+    }
     const eventName = event.match(/^event:\s*(.+)$/m)?.[1]?.trim();
     const rawData = event
       .split(/\r?\n/)

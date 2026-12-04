@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
+  AgentHandoffDagView,
   AgentWorkspaceLayoutMenu,
   resolveAgentWorkspaceGridSpec,
 } from "./AgentWorkspaceLayoutMenu.js";
@@ -88,4 +89,61 @@ test("AgentWorkspaceLayoutMenu renders arrange and full-view controls cleanly", 
   assert.match(markup, /aria-label="Arrange agent views"/);
   assert.match(markup, /data-testid="agent-layout-full-toggle"/);
   assert.match(markup, /aria-label="Expand agents full width"/);
+});
+
+test("AgentHandoffDagView groups agents into dependency waves and shows handoff lineage", () => {
+  assert.deepEqual(resolveAgentWorkspaceGridSpec(3, "dag"), {
+    columns: 1,
+    rows: 1,
+    scrollableRows: true,
+    scrollableColumns: false,
+    heroLeftTriple: false,
+  });
+
+  const markup = renderToStaticMarkup(
+    createElement(AgentHandoffDagView, {
+      swarm: {
+        swarmId: "dag-test",
+        goal: "Audit architecture",
+        phase: "deliberating",
+        agents: [
+          {
+            id: "a1",
+            name: "API Auditor",
+            role: "research",
+            objective: "Audit SSE",
+            status: "completed",
+            usage: { inputTokens: 1200, outputTokens: 600, totalTokens: 1800 },
+          },
+          {
+            id: "a2",
+            name: "Chaos Reviewer",
+            role: "ai-architect",
+            objective: "Review gaps",
+            status: "running",
+            handoffFrom: ["a1"],
+          },
+        ],
+        messages: [
+          {
+            id: "m1",
+            from: "Sara",
+            to: "Chaos Reviewer",
+            round: 1,
+            content: "Handed off settled findings from 1 upstream specialist.",
+            kind: "handoff",
+            status: "completed",
+          },
+        ],
+        toolEvents: [],
+      },
+      activeAgentIds: ["a2"],
+    })
+  );
+
+  assert.match(markup, /data-testid="agent-handoff-dag"/);
+  assert.match(markup, /Wave 1/);
+  assert.match(markup, /Wave 2/);
+  assert.match(markup, /1\.8k tok/);
+  assert.match(markup, /← API Auditor/);
 });

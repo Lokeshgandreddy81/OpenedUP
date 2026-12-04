@@ -11,6 +11,8 @@ const SPECIALIST_COORDINATION_TOOLS = new Set([
   "write_scratch",
   "read_scratch",
   "list_scratch",
+  "publish_artifact",
+  "read_artifact",
 ]);
 
 export function isSpecialistCoordinationTool(toolName: string): boolean {

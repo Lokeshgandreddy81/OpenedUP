@@ -39,6 +39,7 @@ import {
   SKILL_TOOL_DEFINITION,
 } from "../../skills/application/skillToolHandler.js";
 import { SUBAGENT_TOOL_DEFINITION, createSubagentToolCoordinator } from "./subagentExecutor.js";
+import type { CrossProviderFallbackCandidate } from "./providerCircuitBreaker.js";
 import { resolveSubagentModel } from "./subagentPrimitives.js";
 import { TODO_WRITE_TOOL_DEFINITION, executeTodoWrite } from "./todoTool.js";
 import { classifyProviderFailure } from "../providers/providerErrors.js";
@@ -306,6 +307,9 @@ async function runAnthropicSkillsToolLoop(params: {
       onProgress: params.options.onProgress,
       ...(subagentPersistence ? { subagentPersistence } : {}),
       ...(params.skillAgents?.length ? { skillAgents: params.skillAgents } : {}),
+      ...(params.options.crossProviderFallbacks?.length
+        ? { crossProviderFallbacks: params.options.crossProviderFallbacks }
+        : {}),
       permissionCoordinator,
       maxSubagentIterations: 8,
       skillRepo: params.skillRepo,
@@ -325,10 +329,11 @@ async function runAnthropicSkillsToolLoop(params: {
               )
               .map(({ role, content }) => ({ role, content })),
       runToolLoop: (loopParams) => {
+        const loopProvider = loopParams.provider ?? params.effectiveProvider;
         const requestedModel = loopParams.model?.trim();
         const registeredModel = requestedModel ? MODEL_REGISTRY[requestedModel] : undefined;
         const useRegisteredModel =
-          Boolean(registeredModel) && registeredModel?.provider === params.effectiveProvider;
+          Boolean(registeredModel) && registeredModel?.provider === loopProvider;
         const subAdapter =
           createSwarmToolTurnAdapter({
             modelId: useRegisteredModel ? registeredModel!.id : "custom-model",
@@ -336,10 +341,10 @@ async function runAnthropicSkillsToolLoop(params: {
               ? {}
               : {
                   customModel: requestedModel || params.upstreamModelId,
-                  customProvider: params.effectiveProvider,
+                  customProvider: loopProvider,
                 }),
-            injectedApiKey: params.options.injectedApiKey,
-            injectedBaseUrl: params.options.injectedBaseUrl,
+            injectedApiKey: loopParams.apiKey || params.options.injectedApiKey,
+            injectedBaseUrl: loopParams.baseUrl || params.options.injectedBaseUrl,
             allowLocalHttpForTests: params.options.allowLocalHttpForTests,
           }) ?? primaryAdapter;
         if (!subAdapter) {
@@ -359,7 +364,8 @@ async function runAnthropicSkillsToolLoop(params: {
           conversationId: loopParams.conversationId,
           agentId: loopParams.conversationId,
           tools: loopParams.tools ?? [],
-          stream: Boolean(params.onDelta),
+          stream: Boolean(params.onDelta || loopParams.onDelta),
+          ...(loopParams.onDelta ? { onDelta: loopParams.onDelta } : {}),
           ...(loopParams.maxIterations ? { maxIterations: loopParams.maxIterations } : {}),
           ...(loopParams.signal ? { signal: loopParams.signal } : {}),
           ...(subWorkspaceDir ? { workspaceDir: subWorkspaceDir } : {}),
@@ -461,8 +467,21 @@ async function runAnthropicSkillsToolLoop(params: {
     const hasTodoWriteTool = allTools.some(
       (tool) => (tool as { name?: unknown }).name === "todowrite"
     );
-    const effectiveSystemInstruction = hasTodoWriteTool
-      ? `${params.systemInstruction}\n\nWhen the \`todowrite\` tool is available, prefer calling \`todowrite\` to track multi-step plans instead of printing \`<sara_plan>\` or \`<sara_task>\` XML tags in your prose.`
+    const hasInvokeSubagentTool = allTools.some(
+      (tool) => (tool as { name?: unknown }).name === "invoke_subagent"
+    );
+    const dynamicToolGuidance = [
+      hasTodoWriteTool
+        ? "When the `todowrite` tool is available, prefer calling `todowrite` to track multi-step plans instead of printing `<sara_plan>` or `<sara_task>` XML tags in your prose."
+        : null,
+      hasInvokeSubagentTool
+        ? "When `invoke_subagent` is available, dynamically launch as many parallel subagents in a single turn as the request genuinely warrants (e.g., 2 for focused checks, 6–8 for multi-domain audits). Use `HandoffFrom` for dependent waves, `DecisionAxis` for structured comparisons, and `publish_artifact`/`read_artifact` for lossless typed findings. Wait for automatic completion notifications (do not poll). If a settled brief reports `Deterministic Axis Conflicts:` or `[Convergence Stall Alert]`, issue at most one targeted reconciliation follow-up or explicitly preserve the unresolved trade-off in your final answer rather than looping. If a tool returns `Run budget limit reached`, stop spawning immediately and synthesize from the completed specialist findings already collected, preserving attribution and explicit coverage gaps."
+        : null,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const effectiveSystemInstruction = dynamicToolGuidance
+      ? `${params.systemInstruction}\n\n${dynamicToolGuidance}`
       : params.systemInstruction;
 
     const todoIds = new Set<string>();
@@ -657,7 +676,7 @@ async function runAnthropicSkillsToolLoop(params: {
   }
 }
 
-export const CHAT_GENERATION_TIMEOUT_MS = 90_000;
+export const CHAT_GENERATION_TIMEOUT_MS = 180_000;
 
 function isDynamicLeadEnabled(): boolean {
   return process.env["SWARM_DYNAMIC_LEAD_ENABLED"]?.trim().toLowerCase() === "true";
@@ -700,6 +719,10 @@ Use \`intelligence_activity\` only when the user explicitly asks for a recent ac
 
 export interface ProcessChatOptions {
   injectedApiKey?: string | undefined;
+  /** Optional secondary BYOK provider credentials for cross-provider circuit-breaker failover. */
+  crossProviderFallbacks?: readonly CrossProviderFallbackCandidate[] | undefined;
+  /** Optional total run budget in ms (defaults to CHAT_GENERATION_TIMEOUT_MS). */
+  budgetMs?: number | undefined;
   injectedBaseUrl?: string | undefined;
   /** Test-only opt-in for local loopback provider fixtures. */
   allowLocalHttpForTests?: boolean | undefined;
@@ -1025,7 +1048,12 @@ async function prepareTurnExecution(
   options: ProcessChatOptions | undefined,
   startTime: number
 ) {
-  const budgetClock = new SwarmBudgetClock(Date.now, CHAT_GENERATION_TIMEOUT_MS, 25_000, startTime);
+  const budgetClock = new SwarmBudgetClock(
+    Date.now,
+    options?.budgetMs ?? CHAT_GENERATION_TIMEOUT_MS,
+    25_000,
+    startTime
+  );
   const { model, customModel, customProvider, effort, images } = payload;
   let messages = payload.messages;
   if (options?.userId && payload.conversationId) {
@@ -1107,13 +1135,16 @@ async function prepareTurnExecution(
       supportsSwarmTools(effectiveProvider) &&
       (conversationSkills.length > 0 || isMultiagentToolsEnabled());
     const isPlanMode = payload.swarmMode === "plan";
+    const unifiedOrchestratorDefault =
+      process.env["SARA_UNIFIED_ORCHESTRATOR"]?.trim().toLowerCase() !== "false";
+    const explicitSwarmOverride =
+      payload.swarmMode === "swarm" || /(?:^|\s)\/swarm(?:\s|$)/i.test(latestUserMessage);
     const preferUnifiedToolLoop =
       canRunPrimaryToolLoop &&
-      payload.swarmMode !== "swarm" &&
       !/(?:^|\s)\/swarm(?:\s|$)/i.test(latestUserMessage) &&
-      (isPlanMode ||
-        conversationSkills.length > 0 ||
-        explicitlyPrefersUnifiedTools(latestUserMessage));
+      (explicitlyPrefersUnifiedTools(latestUserMessage) ||
+        (!explicitSwarmOverride &&
+          (unifiedOrchestratorDefault || isPlanMode || conversationSkills.length > 0)));
     const bypassedDynamicLead =
       isPlanMode ||
       preferUnifiedToolLoop ||
@@ -1353,6 +1384,7 @@ export async function processChat(
         ],
         modelUsed,
         providerUsed,
+        ...("usage" in loopResult && loopResult.usage ? { usage: loopResult.usage } : {}),
         executionTrace: buildExecutionTrace({
           startTime,
           toolCallsCount: loopResult.toolTraces.length,
@@ -1596,6 +1628,7 @@ export async function processChatStream(
         modelUsed,
         providerUsed,
         ...(loopResult.stopReason ? { finishReason: loopResult.stopReason } : {}),
+        ...("usage" in loopResult && loopResult.usage ? { usage: loopResult.usage } : {}),
         executionTrace: buildExecutionTrace({
           startTime,
           toolCallsCount: loopResult.toolTraces.length,

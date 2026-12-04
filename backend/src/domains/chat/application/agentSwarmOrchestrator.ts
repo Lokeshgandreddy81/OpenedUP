@@ -52,7 +52,7 @@ import type { SwarmToolTurnAdapter } from "./swarmToolTurnAdapter.js";
 import type { SwarmToolCoalescer, SwarmToolDefinition } from "./swarmWorkspaceTools.js";
 import type { SwarmSessionExtraTool, SwarmToolSessionBudgetLimits } from "./swarmToolSession.js";
 
-const MAX_SPECIALIST_AGENTS = 4;
+const MAX_SPECIALIST_AGENTS = 12;
 const MIN_SPECIALIST_AGENTS = 2;
 
 export interface SwarmLlmDeps {
@@ -635,7 +635,6 @@ export async function resolveAgentSwarmRoute(params: {
   const latestUserMessage =
     [...payload.messages].reverse().find((message) => message.role === "user")?.content ?? "";
   if (
-    payload.swarmMode !== "swarm" &&
     !/(?:^|\s)\/swarm(?:\s|$)/i.test(latestUserMessage) &&
     explicitlyPrefersUnifiedTools(latestUserMessage)
   ) {
@@ -657,7 +656,7 @@ export async function resolveAgentSwarmRoute(params: {
       : "";
   const plannerPrompt = `You are Sara's request coordinator. Decide whether the user's request needs parallel specialist analysis before Sara answers.
 Choose "direct" for greetings, simple facts, and questions one focused answer can handle. Choose "swarm" only when the request has multiple substantial, separable areas that benefit from independent expertise or explicit cross-review.
-When choosing swarm, create 2–4 distinct, non-overlapping specialist assignments. For each assignment, include up to 3 doNotCover boundaries naming sibling work that should stay out of scope. Assign only capabilities from the explicitly available list, at most 2 per specialist; leave the list empty for pure synthesis or work that does not need files. Never invent tool names. Add one shared decisionAxis only for genuine comparisons or decisions; otherwise return decisionAxis: null. A decision axis must include a stable snake_case axisId, a short question, and 2–4 short allowedPositions. An informational question about agent systems can be answered directly; a direct request to delegate substantive work should be honored.
+When choosing swarm, create as many distinct, non-overlapping specialist assignments as the request genuinely warrants (typically 2–4 for focused tasks, and up to 12 when the user requests more or the task spans many independent domains). For each assignment, include up to 3 doNotCover boundaries naming sibling work that should stay out of scope. Assign only capabilities from the explicitly available list, at most 2 per specialist; leave the list empty for pure synthesis or work that does not need files. Never invent tool names. Add one shared decisionAxis only for genuine comparisons or decisions; otherwise return decisionAxis: null. A decision axis must include a stable snake_case axisId, a short question, and 2–4 short allowedPositions. An informational question about agent systems can be answered directly; a direct request to delegate substantive work should be honored.
 Available capabilities: ${availableCapabilities.join(", ") || "none"}.${workspaceManifest}
 Return ONLY JSON using this schema: {"mode":"direct"} OR {"mode":"swarm","goal":"one-sentence goal","decisionAxis":null,"specialists":[{"id":"lowercase-slug","name":"short role name","role":"expertise","objective":"specific bounded work","doNotCover":["sibling boundary"],"allowedCapabilities":["workspace_files"],"decisionAxis":null}]}`;
   const planningStartedAt = performance.now();
@@ -988,7 +987,7 @@ async function runAgentSwarmOrchestrationInternal(
   params.onProgress?.({ type: "swarm_phase", swarmId, phase: "spawning" });
 
   const specialistBudgetMs = Math.min(
-    42_000,
+    90_000,
     Math.max(0, budgetClock.remainingPreSynthesisMs() - 10_000)
   );
   const specialistLease = budgetClock.leasePhase(

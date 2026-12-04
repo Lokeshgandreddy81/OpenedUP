@@ -1,0 +1,669 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import {
+  clearInMemoryReplaysForTest,
+  createChatStreamReplay,
+  subscribeChatStreamReplay,
+} from "./chatStreamReplay.js";
+import { SharedArtifactStore, createSharedArtifactTools } from "./sharedArtifactStore.js";
+import { estimateRunCostUsd, resolveSameProviderFallbackModel } from "./swarmModelTier.js";
+import { buildBatchConvergenceBrief, buildStructuredHandoffBlock } from "./unifiedHandoffBridge.js";
+import { resolveDefaultSubagentTier, type SubagentRecord } from "./subagentPrimitives.js";
+import { createSubagentToolCoordinator } from "./subagentExecutor.js";
+import {
+  buildInterruptedRunResumePrompt,
+  createDecoupledChatRun,
+  getBackgroundRunCheckpoint,
+  recoverInterruptedBackgroundRuns,
+  resolveBackgroundRunTimeoutMs,
+  writeBackgroundRunCheckpoint,
+} from "./backgroundChatRunManager.js";
+import {
+  ProviderCircuitBreaker,
+  resolveCrossProviderFallbackTarget,
+} from "./providerCircuitBreaker.js";
+import {
+  CANONICAL_SWARM_EVAL_TASKS,
+  scoreSwarmEvalRun,
+} from "../../../../scripts/swarmLiveEvalCore.js";
+
+function makeChaosRecord(
+  overrides: Partial<SubagentRecord> & { conversationId: string; role: string }
+): SubagentRecord {
+  return {
+    parentConversationId: "chaos-parent",
+    parentAgentId: null,
+    typeName: "research",
+    modelTier: "inherit",
+    resolvedModel: "claude-sonnet-4-6",
+    workspaceMode: "inherit",
+    workspaceDir: "/tmp/chaos",
+    status: "completed",
+    depth: 1,
+    startedAt: 1_000,
+    updatedAt: 2_000,
+    descendantIds: [],
+    logs: [],
+    ...overrides,
+  };
+}
+
+test("chaos: durable disk-backed SSE replay survives in-memory restart and preserves Last-Event-ID", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sara-replay-chaos-"));
+  try {
+    const runId = `chaos-restart-${Date.now()}`;
+    const handle = createChatStreamReplay({
+      runId,
+      ownerId: "user-chaos",
+      steerToken: "chaos-token-xyz",
+      persistDir: tmpDir,
+    });
+    handle.record("step", { stepTitle: "Launching 8 specialists" });
+    handle.record("progress", { type: "swarm_phase", phase: "spawning" });
+    handle.record("token", { delta: "Executive report: " });
+    handle.record("done", { content: "Executive report: complete." });
+    handle.finish();
+
+    // Simulate process restart wiping all in-memory state.
+    clearInMemoryReplaysForTest();
+
+    const resumed = subscribeChatStreamReplay({
+      runId,
+      ownerId: "user-chaos",
+      steerToken: "chaos-token-xyz",
+      lastEventId: 2,
+      persistDir: tmpDir,
+      onEvent: () => undefined,
+    });
+
+    assert.equal(resumed.status, "ok");
+    assert.equal(resumed.finished, true);
+    assert.deepEqual(
+      resumed.replayed.map((e) => e.event),
+      ["token", "done"]
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("chaos: typed shared artifacts detect concurrent write conflicts instead of silent overwrite", async () => {
+  const store = new SharedArtifactStore();
+  const [publishA] = createSharedArtifactTools({ store, author: "API Auditor" });
+  const [publishB, readB] = createSharedArtifactTools({ store, author: "Chaos Reviewer" });
+
+  const first = (await publishA!.execute(
+    {
+      key: "audit/streaming",
+      title: "Streaming Audit",
+      kind: "markdown",
+      content: "SSE with Last-Event-ID is preferred.",
+      expectedVersion: 0,
+    },
+    { signal: new AbortController().signal, runId: "r1", slotIndex: 0 }
+  )) as Record<string, unknown>;
+  assert.equal(first["status"], "published");
+  assert.equal(first["version"], 1);
+
+  const staleWrite = (await publishB!.execute(
+    {
+      key: "audit/streaming",
+      title: "Streaming Audit",
+      kind: "markdown",
+      content: "WebSockets are preferred.",
+      expectedVersion: 0,
+    },
+    { signal: new AbortController().signal, runId: "r1", slotIndex: 1 }
+  )) as Record<string, unknown>;
+  assert.equal(staleWrite["status"], "version_conflict");
+  assert.equal(staleWrite["currentVersion"], 1);
+
+  const mergedWrite = (await publishB!.execute(
+    {
+      key: "audit/streaming",
+      title: "Streaming Audit",
+      kind: "markdown",
+      content: "SSE with Last-Event-ID + WebSocket upgrade for duplex voice.",
+      expectedVersion: 1,
+    },
+    { signal: new AbortController().signal, runId: "r1", slotIndex: 1 }
+  )) as Record<string, unknown>;
+  assert.equal(mergedWrite["status"], "published");
+  assert.equal(mergedWrite["version"], 2);
+
+  const readResult = (await readB!.execute(
+    { key: "audit/streaming" },
+    { signal: new AbortController().signal, runId: "r1", slotIndex: 1 }
+  )) as Record<string, unknown>;
+  assert.equal(readResult["status"], "ok");
+});
+
+test("chaos: 8-specialist fan-out with 2 429s, 1 timeout, and 1 cancel preserves surviving attribution and dissent", () => {
+  const records: SubagentRecord[] = [
+    makeChaosRecord({
+      conversationId: "s1",
+      role: "API Auditor",
+      summary: "SSE replay verified; caveat: proxy buffering must be disabled.",
+    }),
+    makeChaosRecord({
+      conversationId: "s2",
+      role: "BYOK Auditor",
+      summary: "AES-256-GCM key vault verified.",
+    }),
+    makeChaosRecord({
+      conversationId: "s3",
+      role: "DB Modeler",
+      summary: "Row locks prevent race conditions.",
+    }),
+    makeChaosRecord({
+      conversationId: "s4",
+      role: "UX Architect",
+      summary: "Split panes hold 60fps with 8 agents.",
+    }),
+    makeChaosRecord({
+      conversationId: "s5",
+      role: "Cost Analyst",
+      summary: "Per-agent token attribution active.",
+    }),
+    makeChaosRecord({
+      conversationId: "s6",
+      role: "Chaos Reviewer",
+      status: "failed",
+      error: "Provider rate limit reached (429)",
+    }),
+    makeChaosRecord({
+      conversationId: "s7",
+      role: "Load Tester",
+      status: "failed",
+      error: "Subagent aborted or timed out.",
+    }),
+    makeChaosRecord({
+      conversationId: "s8",
+      role: "Compliance Checker",
+      status: "killed",
+    }),
+  ];
+
+  const byId = new Map(records.map((r) => [r.conversationId, r]));
+  const handoff = buildStructuredHandoffBlock({
+    handoffIds: records.map((r) => r.conversationId),
+    getRecord: (id) => byId.get(id),
+    allowPartial: true,
+  });
+  assert.equal(handoff.ok, true);
+  assert.equal(handoff.resolvedIds.length, 5);
+  assert.equal(handoff.missingIds.length, 3);
+
+  const brief = buildBatchConvergenceBrief(records);
+  assert.match(brief, /Completed \(5\/8\)/);
+  assert.match(brief, /Conflict & Dissent Signals:/);
+  assert.match(brief, /Coverage Gaps \/ Failed \(3\)/);
+});
+
+test("chaos: cost estimation and same-provider failover stay deterministic", () => {
+  const cost = estimateRunCostUsd({
+    modelId: "claude-sonnet-4-6",
+    inputTokens: 100_000,
+    outputTokens: 20_000,
+  });
+  assert.ok(cost >= 0);
+
+  const sibling = resolveSameProviderFallbackModel({
+    currentModelId: "claude-opus-4-6",
+    provider: "anthropic",
+  });
+  assert.ok(sibling && sibling !== "claude-opus-4-6");
+});
+
+test("chaos: SharedArtifactStore persists typed artifacts to disk and hydrates across reloads", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sara-artifacts-chaos-"));
+  const persistPath = path.join(tmpDir, "shared-artifacts.json");
+  try {
+    const firstStore = new SharedArtifactStore({ persistPath });
+    const pub = firstStore.publish({
+      key: "audit/persistence",
+      title: "Persistence Check",
+      kind: "finding",
+      content: "Artifacts survive reload.",
+      author: "DB Modeler",
+      expectedVersion: 0,
+    });
+    assert.equal(pub.status, "published");
+
+    // Simulate reload / next turn with a fresh store instance pointed at the same conversation path.
+    const reloadedStore = new SharedArtifactStore({ persistPath });
+    const loaded = reloadedStore.read("audit/persistence");
+    assert.ok(loaded);
+    assert.equal(loaded.version, 1);
+    assert.equal(loaded.author, "DB Modeler");
+    assert.equal(loaded.content, "Artifacts survive reload.");
+
+    // Optimistic version check still guards against stale writes after reload.
+    const conflict = reloadedStore.publish({
+      key: "audit/persistence",
+      title: "Persistence Check",
+      kind: "finding",
+      content: "Stale overwrite",
+      author: "Other Agent",
+      expectedVersion: 0,
+    });
+    assert.equal(conflict.status, "version_conflict");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("chaos: opt-out fast-tier routing defaults read-only explorers to flash and respects opt-out", () => {
+  assert.equal(resolveDefaultSubagentTier({ typeName: "research", env: {} }), "flash");
+  assert.equal(resolveDefaultSubagentTier({ typeName: "planner", env: {} }), "flash");
+  assert.equal(resolveDefaultSubagentTier({ typeName: "ai-architect", env: {} }), "inherit");
+  assert.equal(
+    resolveDefaultSubagentTier({
+      typeName: "research",
+      env: { SARA_SUBAGENT_AUTO_FAST_TIER: "false" },
+    }),
+    "inherit"
+  );
+});
+
+test("chaos: publish_artifact broadcasts live mid-turn updates into running peer steeringQueue", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sara-live-peer-"));
+  let peerBSteering: string[] = [];
+  let releasePeerB: (() => void) | null = null;
+  const peerBReady = new Promise<void>((resolve) => {
+    releasePeerB = resolve;
+  });
+  let releasePeerA: (() => void) | null = null;
+  const peerADone = new Promise<void>((resolve) => {
+    releasePeerA = resolve;
+  });
+
+  const coordinator = createSubagentToolCoordinator({
+    upstreamModelId: "claude-sonnet-4-6",
+    providerId: "anthropic",
+    conversationId: "chaos-live-peer",
+    apiKey: "test-key",
+    sandboxBaseDir: tmpDir,
+    baseSubagentTools: [],
+    executeSandboxTool: async () => ({ content: "ok" }),
+    runToolLoop: async (loopParams) => {
+      if (loopParams.systemInstruction.includes("API Auditor")) {
+        await peerBReady;
+        await loopParams.executeCustomTool?.("publish_artifact", {
+          key: "audit/live-signal",
+          title: "Live Signal",
+          kind: "finding",
+          content: "Auth middleware skips rate-limit on /replay.",
+        });
+        releasePeerA?.();
+        return { finalText: "Published live finding." };
+      }
+      releasePeerB?.();
+      await peerADone;
+      peerBSteering = loopParams.consumeSteeringNotes?.() ?? [];
+      return { finalText: "Consumed live peer update." };
+    },
+  });
+
+  try {
+    await Promise.all([
+      coordinator.executeTool("invoke_subagent", {
+        TypeName: "self",
+        Role: "UX Reviewer",
+        Prompt: "Review UX while listening for peer artifacts.",
+      }),
+      coordinator.executeTool("invoke_subagent", {
+        TypeName: "self",
+        Role: "API Auditor",
+        Prompt: "Audit API and publish finding.",
+      }),
+    ]);
+    while (coordinator.hasActiveSubagents()) {
+      await coordinator.waitForPendingWakeup();
+    }
+    assert.ok(
+      peerBSteering.some((note) => note.includes("audit/live-signal")),
+      `Expected live peer update in steeringQueue, got: ${JSON.stringify(peerBSteering)}`
+    );
+  } finally {
+    await coordinator.dispose();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("chaos: decoupled background run checkpoints persist progress and recover stale PIDs on restart", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sara-bg-run-"));
+  try {
+    assert.equal(resolveBackgroundRunTimeoutMs({}), 600_000);
+    assert.equal(
+      resolveBackgroundRunTimeoutMs({ CHAT_BACKGROUND_RUN_TIMEOUT_MS: "900000" }),
+      900_000
+    );
+
+    const run = createDecoupledChatRun({
+      runId: "bg-run-active-01",
+      ownerId: "user-1",
+      conversationId: "conv-1",
+      model: "claude-sonnet-4-6",
+      steerToken: "tok-secret-1",
+      checkpointDir: tmpDir,
+    });
+    run.updateProgress({ phase: "deliberating", lastEventSeq: 12 });
+    run.markTerminal("completed", { lastEventSeq: 24 });
+
+    const loaded = getBackgroundRunCheckpoint({
+      runId: "bg-run-active-01",
+      ownerId: "user-1",
+      steerToken: "tok-secret-1",
+      checkpointDir: tmpDir,
+    });
+    assert.equal(loaded.status, "ok");
+    if (loaded.status === "ok") {
+      assert.equal(loaded.checkpoint.status, "completed");
+      assert.equal(loaded.checkpoint.lastEventSeq, 24);
+    }
+
+    writeBackgroundRunCheckpoint(
+      {
+        runId: "bg-run-orphan-02",
+        ownerId: "user-1",
+        conversationId: "conv-1",
+        model: "claude-sonnet-4-6",
+        status: "running",
+        phase: "deliberating",
+        lastEventSeq: 9,
+        processPid: process.pid + 99_999,
+        startedAt: Date.now() - 10_000,
+        updatedAt: Date.now() - 5_000,
+      },
+      tmpDir
+    );
+
+    const recovered = recoverInterruptedBackgroundRuns({ checkpointDir: tmpDir });
+    assert.equal(recovered.length, 1);
+    assert.equal(recovered[0]?.runId, "bg-run-orphan-02");
+    assert.equal(recovered[0]?.status, "interrupted");
+    assert.equal(recovered[0]?.recoverable, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("chaos: hard cumulative token and USD cost caps block new subagents while preserving completed findings", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sara-budget-cap-"));
+  const coordinator = createSubagentToolCoordinator({
+    upstreamModelId: "claude-sonnet-4-6",
+    providerId: "anthropic",
+    conversationId: "chaos-budget-cap",
+    apiKey: "test-key",
+    sandboxBaseDir: tmpDir,
+    maxRunTokens: 1_000,
+    maxRunCostUsd: 5.0,
+    baseSubagentTools: [],
+    executeSandboxTool: async () => ({ content: "ok" }),
+    runToolLoop: async () => ({
+      finalText: "Settled audit finding from first specialist.",
+      usage: { inputTokens: 800, outputTokens: 400, totalTokens: 1_200 },
+    }),
+  });
+
+  try {
+    const first = await coordinator.executeTool("invoke_subagent", {
+      TypeName: "self",
+      Role: "Cost Auditor",
+      Prompt: "Audit token consumption.",
+    });
+    assert.equal(first.isError, undefined);
+    while (coordinator.hasActiveSubagents()) {
+      await coordinator.waitForPendingWakeup();
+    }
+
+    const snap = coordinator.getBudgetSnapshot();
+    assert.equal(snap.tokensUsed, 1_200);
+    assert.equal(snap.maxTokens, 1_000);
+    assert.equal(snap.exhausted, true);
+    assert.match(snap.reason ?? "", /Token cap reached/);
+
+    const blocked = await coordinator.executeTool("invoke_subagent", {
+      TypeName: "self",
+      Role: "Extra Specialist",
+      Prompt: "Should be blocked by budget cap.",
+    });
+    assert.equal(blocked.isError, true);
+    assert.match(blocked.content, /Run budget limit reached/);
+
+    const completed = coordinator.listDirectRecords();
+    assert.equal(completed.length, 1);
+    assert.equal(completed[0]?.status, "completed");
+    assert.match(completed[0]?.summary ?? "", /Settled audit finding/);
+  } finally {
+    await coordinator.dispose();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("chaos: deterministic axis-conflict and stall detection surfaces opposing positions and blocking gaps", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sara-axis-conflict-"));
+  const axis = {
+    axisId: "transport",
+    question: "Which streaming transport should Sara standardize on?",
+    allowedPositions: ["sse", "websocket"],
+  };
+  const coordinator = createSubagentToolCoordinator({
+    upstreamModelId: "claude-sonnet-4-6",
+    providerId: "anthropic",
+    conversationId: "chaos-axis-conflict",
+    apiKey: "test-key",
+    sandboxBaseDir: tmpDir,
+    baseSubagentTools: [],
+    executeSandboxTool: async () => ({ content: "ok" }),
+    runToolLoop: async (loopParams) => {
+      if (loopParams.systemInstruction.includes("API Auditor")) {
+        return {
+          finalText:
+            "SSE works reliably behind corporate proxies.\nAxis Position: sse\nConfidence: high\nBlocking Gap: none",
+        };
+      }
+      return {
+        finalText:
+          "WebSocket reduces round-trip latency for duplex voice.\nAxis Position: websocket\nConfidence: high\nBlocking Gap: Proxy idle timeout policy unverified",
+      };
+    },
+  });
+
+  try {
+    await Promise.all([
+      coordinator.executeTool("invoke_subagent", {
+        TypeName: "self",
+        Role: "API Auditor",
+        Prompt: "Evaluate streaming transport.",
+        DecisionAxis: axis,
+      }),
+      coordinator.executeTool("invoke_subagent", {
+        TypeName: "self",
+        Role: "Realtime Architect",
+        Prompt: "Evaluate streaming transport.",
+        DecisionAxis: axis,
+      }),
+    ]);
+
+    const notifications: string[] = [];
+    while (coordinator.hasActiveSubagents()) {
+      const batch = await coordinator.waitForPendingWakeup();
+      if (batch) notifications.push(...batch);
+    }
+    notifications.push(...coordinator.consumePendingNotifications());
+
+    const diagnostics = coordinator.getDecisionDiagnostics();
+    assert.equal(diagnostics.axisConflicts.length, 1);
+    assert.equal(diagnostics.axisConflicts[0]?.axisId, "transport");
+    assert.equal(diagnostics.axisConflicts[0]?.isContested, true);
+    assert.equal(diagnostics.axisConflicts[0]?.positions.length, 2);
+    assert.equal(diagnostics.blockingGaps.length, 1);
+    assert.match(diagnostics.blockingGaps[0]?.reason ?? "", /Proxy idle timeout/);
+    assert.equal(diagnostics.stalled, true);
+    assert.match(diagnostics.stallReason ?? "", /High-confidence deadlock/);
+
+    const combinedWakeup = notifications.join("\n");
+    assert.match(combinedWakeup, /Deterministic Axis Conflicts:/);
+    assert.match(combinedWakeup, /Blocking Gaps:/);
+    assert.match(combinedWakeup, /\[Convergence Stall Alert\]/);
+  } finally {
+    await coordinator.dispose();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("chaos: provider circuit breaker opens on sustained 429s and fails over across BYOK providers", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sara-cross-provider-"));
+  const breaker = new ProviderCircuitBreaker({ failureThreshold: 2, cooldownMs: 30_000 });
+  const seenCalls: Array<{ provider: string | undefined; apiKey: string; model: string }> = [];
+
+  const coordinator = createSubagentToolCoordinator({
+    upstreamModelId: "claude-sonnet-4-6",
+    providerId: "anthropic",
+    conversationId: "chaos-cross-provider",
+    apiKey: "anthropic-primary-key",
+    sandboxBaseDir: tmpDir,
+    providerCircuitBreaker: breaker,
+    crossProviderFallbacks: [
+      {
+        provider: "openai",
+        apiKey: "openai-secondary-key",
+        modelId: "gpt-4o-mini",
+      },
+    ],
+    baseSubagentTools: [],
+    executeSandboxTool: async () => ({ content: "ok" }),
+    runToolLoop: async (loopParams) => {
+      seenCalls.push({
+        provider: loopParams.provider,
+        apiKey: loopParams.apiKey,
+        model: loopParams.model,
+      });
+      if (loopParams.provider === "anthropic") {
+        throw new Error("429 rate limit exceeded for anthropic account");
+      }
+      return {
+        finalText: `Completed on fallback provider ${loopParams.provider} (${loopParams.model}).`,
+        usage: { inputTokens: 100, outputTokens: 50, totalTokens: 150 },
+      };
+    },
+  });
+
+  try {
+    await coordinator.executeTool("invoke_subagent", {
+      TypeName: "self",
+      Role: "Resilience Auditor",
+      Prompt: "Verify cross-provider failover.",
+    });
+    while (coordinator.hasActiveSubagents()) {
+      await coordinator.waitForPendingWakeup();
+    }
+
+    assert.equal(breaker.isOpen("anthropic"), true);
+    const firstRecord = coordinator.listDirectRecords()[0];
+    assert.equal(firstRecord?.status, "completed");
+    assert.match(firstRecord?.summary ?? "", /fallback provider openai/);
+
+    // Second specialist should route directly to openai without hitting anthropic while breaker is open.
+    const callsBeforeSecond = seenCalls.length;
+    await coordinator.executeTool("invoke_subagent", {
+      TypeName: "self",
+      Role: "Second Auditor",
+      Prompt: "Confirm open circuit breaker skips unhealthy primary.",
+    });
+    while (coordinator.hasActiveSubagents()) {
+      await coordinator.waitForPendingWakeup();
+    }
+    const secondCalls = seenCalls.slice(callsBeforeSecond);
+    assert.equal(secondCalls.length, 1);
+    assert.equal(secondCalls[0]?.provider, "openai");
+    assert.equal(secondCalls[0]?.apiKey, "openai-secondary-key");
+
+    const target = resolveCrossProviderFallbackTarget({
+      primaryProvider: "anthropic",
+      candidates: [{ provider: "openai", apiKey: "openai-secondary-key" }],
+      circuitBreaker: breaker,
+    });
+    assert.equal(target?.provider, "openai");
+  } finally {
+    await coordinator.dispose();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("chaos: live swarm eval rubric scores 4/6/8-specialist canonical tasks deterministically", () => {
+  assert.equal(CANONICAL_SWARM_EVAL_TASKS.length, 3);
+  assert.deepEqual(
+    CANONICAL_SWARM_EVAL_TASKS.map((t) => t.targetSpecialistCount),
+    [4, 6, 8]
+  );
+
+  const task = CANONICAL_SWARM_EVAL_TASKS[0]!;
+  const card = scoreSwarmEvalRun({
+    task,
+    modelId: "claude-sonnet-4-6",
+    finalContent:
+      "API Auditor and Realtime Architect contrasted SSE vs WebSocket trade-offs; Security Auditor and Cost Analyst confirmed caveat mitigation.",
+    agents: [
+      {
+        name: "API Auditor",
+        status: "completed",
+        usage: { inputTokens: 1_000, outputTokens: 300, totalTokens: 1_300 },
+      },
+      {
+        name: "Realtime Architect",
+        status: "completed",
+        usage: { inputTokens: 1_000, outputTokens: 300, totalTokens: 1_300 },
+      },
+      {
+        name: "Security Auditor",
+        status: "completed",
+        usage: { inputTokens: 1_000, outputTokens: 300, totalTokens: 1_300 },
+      },
+      {
+        name: "Cost Analyst",
+        status: "completed",
+        usage: { inputTokens: 1_000, outputTokens: 300, totalTokens: 1_300 },
+      },
+    ],
+    handoffCount: 2,
+    latencyMs: 4_200,
+  });
+
+  assert.equal(card.handoffRetentionScore, 100);
+  assert.equal(card.conflictReconciliationScore, 100);
+  assert.equal(card.overallScore, 100);
+  assert.equal(card.totalTokens, 5_200);
+  assert.ok(card.estimatedCostUsd >= 0);
+  assert.equal(card.passed, true);
+});
+
+test("chaos: interrupted background run resume prompt preserves settled specialists without re-running them", () => {
+  const resumePrompt = buildInterruptedRunResumePrompt({
+    checkpoint: {
+      runId: "bg-run-interrupted-99",
+      ownerId: "user-1",
+      conversationId: "conv-99",
+      model: "claude-sonnet-4-6",
+      status: "interrupted",
+      phase: "deliberating",
+      lastEventSeq: 18,
+      processPid: 99999,
+      startedAt: 1_000,
+      updatedAt: 5_000,
+      recoverable: true,
+    },
+    settledSubagents: [
+      { role: "API Auditor", status: "completed", summary: "SSE replay verified." },
+      { role: "Load Tester", status: "running", summary: null },
+    ],
+  });
+  assert.match(resumePrompt, /do NOT re-run these specialists/);
+  assert.match(resumePrompt, /API Auditor: SSE replay verified\./);
+  assert.match(resumePrompt, /Load Tester \(running\)/);
+});

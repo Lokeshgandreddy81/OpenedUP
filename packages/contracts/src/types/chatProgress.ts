@@ -72,6 +72,12 @@ export type ChatSwarmPhase =
   | "failed"
   | "cancelled";
 
+export interface ChatSubagentUsage {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
 export interface ChatSubagentNode {
   id: string;
   name: string;
@@ -91,6 +97,8 @@ export interface ChatSubagentNode {
   reviewStatus?: ChatSubagentReviewStatus;
   recoveryStatus?: "primary_model" | "transient_retry";
   toolSummary?: ChatAgentToolSummary;
+  modelId?: string;
+  usage?: ChatSubagentUsage;
   summary?: string;
   releaseReason?: string;
   durationMs?: number;
