@@ -24,6 +24,7 @@
     "start": "npm run build && npm run --workspace=backend start",
     "e2e:skills": "npm run --workspace=@charan-interiors/backend e2e:skills",
     "check:feature-boundaries": "node frontend/scripts/check-feature-boundaries.mjs",
+    "check:backend-domain-boundaries": "node scripts/check-backend-domain-boundaries.mjs",
     "audit:secrets": "node scripts/audit-secrets.mjs",
     "verify:intelligent-ui": "node scripts/verify-intelligent-ui.mjs"
   },
