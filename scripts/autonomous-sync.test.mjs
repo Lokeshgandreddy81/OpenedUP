@@ -12,6 +12,7 @@ import {
   isLockStale,
   istMinuteOfDay,
   resolveLockFilePath,
+  resolveSharedBusFilePath,
   runProcess,
   stageScopedFiles,
 } from "./autonomous-sync.mjs";
@@ -132,6 +133,14 @@ test("daily CEO release scheduler workflow exists and publishes only via the CEO
 test("lock file resolves inside the real git directory (worktree-safe)", () => {
   const lockPath = resolveLockFilePath();
   assert.ok(lockPath.endsWith(".git/autonomous-sync.lock"), `unexpected lock path: ${lockPath}`);
+});
+
+test("shared team bus resolves inside the real git common directory (worktree-safe)", () => {
+  const sharedBusPath = resolveSharedBusFilePath();
+  assert.ok(
+    sharedBusPath.endsWith(".git/autonomous-team-bus.json"),
+    `unexpected shared bus path: ${sharedBusPath}`
+  );
 });
 
 test("release branch must be the protected main branch (fail closed)", () => {

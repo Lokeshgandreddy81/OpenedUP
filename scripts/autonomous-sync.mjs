@@ -31,12 +31,23 @@ const BUS_FILE = path.join(BUS_DIR, "team-bus.json");
  * `.git` is a *file*, so the lock path must be resolved through git instead of
  * being naively joined onto the worktree root (HIGH #9 fix).
  */
-function resolveLockFilePath() {
-  const gitCommonDir = execSync("git rev-parse --path-format=absolute --git-common-dir", {
+function resolveGitCommonDir() {
+  return execSync("git rev-parse --path-format=absolute --git-common-dir", {
     cwd: ROOT_DIR,
     encoding: "utf8",
   }).trim();
-  return path.join(gitCommonDir, "autonomous-sync.lock");
+}
+
+function resolveLockFilePath() {
+  return path.join(resolveGitCommonDir(), "autonomous-sync.lock");
+}
+
+/**
+ * Shared runtime bus path in the git common directory so parallel worktrees
+ * observe the same live agent & lock telemetry without fighting over tracked files.
+ */
+function resolveSharedBusFilePath() {
+  return path.join(resolveGitCommonDir(), "autonomous-team-bus.json");
 }
 
 const LOCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes max lock age
@@ -307,7 +318,13 @@ function writeBusLockState(status, extra = {}) {
     }
     busData.concurrencyLock = { status, ...extra };
     busData.lastUpdated = new Date().toISOString();
-    fs.writeFileSync(BUS_FILE, JSON.stringify(busData, null, 2) + "\n");
+    const serialized = JSON.stringify(busData, null, 2) + "\n";
+    fs.writeFileSync(BUS_FILE, serialized);
+    try {
+      fs.writeFileSync(resolveSharedBusFilePath(), serialized);
+    } catch {
+      // Best-effort shared runtime mirror.
+    }
   } catch (err) {
     console.warn(`[autonomous-sync] Failed to record concurrency lock state: ${err.message}`);
   }
@@ -341,14 +358,22 @@ function updateTeamBus(agentId, status, details = {}) {
     busData.agents[agentId] = nextAgentState;
     busData.lastUpdated = new Date().toISOString();
 
-    fs.writeFileSync(BUS_FILE, JSON.stringify(busData, null, 2) + "\n");
+    const serialized = JSON.stringify(busData, null, 2) + "\n";
+    fs.writeFileSync(BUS_FILE, serialized);
+    try {
+      fs.writeFileSync(resolveSharedBusFilePath(), serialized);
+    } catch {
+      // Best-effort shared runtime mirror.
+    }
   } catch (err) {
     console.warn(`[autonomous-sync] Failed to record heartbeat to team-bus: ${err.message}`);
   }
 }
 
 function printStatus() {
-  if (!fs.existsSync(BUS_FILE)) {
+  const sharedPath = resolveSharedBusFilePath();
+  const busPath = fs.existsSync(sharedPath) ? sharedPath : BUS_FILE;
+  if (!fs.existsSync(busPath)) {
     console.log("[autonomous-sync] Team Bus has not recorded any agent runs yet.");
     return;
   }
@@ -529,6 +554,7 @@ export {
   istMinuteOfDay,
   refreshLockTimestamp,
   resolveLockFilePath,
+  resolveSharedBusFilePath,
   runProcess,
   stageScopedFiles,
 };

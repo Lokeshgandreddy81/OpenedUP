@@ -31,8 +31,8 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Static Typecheck
         run: npm run typecheck
@@ -44,8 +44,8 @@ jobs:
         run: npx playwright test --config=playwright.intelligent-ui.config.ts
         working-directory: frontend
 
-      - name: Verify default Playwright suite in Chromium
-        run: npx playwright test --config=playwright.config.ts --project=chromium
+      - name: Verify default Playwright suite in Chromium and WebKit
+        run: npx playwright test --config=playwright.config.ts --project=chromium --project=webkit
         working-directory: frontend
 
       - name: Set up Python
