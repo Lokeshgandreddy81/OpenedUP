@@ -2597,8 +2597,8 @@ select:focus-visible,
   width: 100%;
   max-width: 100%;
   overflow: auto;
-  border: 1px solid #e7e7e7;
-  border-radius: 0.8rem;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   scrollbar-width: thin;
   scrollbar-color: #d4d4d4 transparent;
@@ -2615,43 +2615,51 @@ select:focus-visible,
 }
 .comparison-workspace-table {
   width: 100%;
-  min-width: 42rem;
-  table-layout: fixed;
+  min-width: 100%;
+  table-layout: auto;
   border-collapse: separate;
   border-spacing: 0;
   background: transparent;
   color: #262626;
-  font-size: 0.84rem;
+  font-size: 13px;
   line-height: 1.5;
+  letter-spacing: -0.04px;
   text-align: left;
+  font-variant-numeric: tabular-nums;
 }
-/* Pinned edge columns keep a fixed, narrow width so they never swallow the
-   scrollable criteria between them. */
+/* Pinned edge columns keep a clean readable width while criteria columns
+   scroll smoothly horizontally instead of squeezing into narrow strips. */
 .comparison-workspace-table thead th:first-child {
-  width: 9rem;
+  min-width: 10rem;
+}
+.comparison-workspace-table thead th:not(:first-child):not(:last-child),
+.comparison-workspace-table tbody td:not(.comparison-workspace-score) {
+  min-width: 9.5rem;
 }
 .comparison-workspace-table thead th:last-child {
-  width: 7.5rem;
+  min-width: 7.5rem;
 }
 .comparison-workspace-table thead th {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 0.8rem 0.9rem;
-  border-bottom: 1px solid #e7e7e7;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
   background: transparent;
-  color: #525252;
-  font-size: 0.76rem;
-  font-weight: 600;
-  line-height: 1.4;
+  color: #5c5c5c;
+  font-size: 13px;
+  font-weight: 530;
+  line-height: 1.45;
   white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 .comparison-workspace-table tbody tr {
   background: transparent;
   transition: background-color 120ms ease;
 }
 .comparison-workspace-table tbody tr + tr > * {
-  border-top: 1px solid #ededed;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
 }
 .comparison-workspace-table tbody tr[data-best-match="true"],
 .comparison-workspace-table tbody tr:hover {
@@ -2659,13 +2667,15 @@ select:focus-visible,
 }
 .comparison-workspace-table tbody th,
 .comparison-workspace-table tbody td {
-  padding: 0.85rem 0.9rem;
+  padding: 0.75rem 0.85rem;
   vertical-align: top;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 .comparison-workspace-table tbody th {
-  min-width: 9rem;
-  color: #171717;
-  font-weight: 600;
+  min-width: 10rem;
+  color: #161616;
+  font-weight: 530;
 }
 .comparison-workspace-weight-label {
   display: block;
@@ -2723,6 +2733,7 @@ select:focus-visible,
 .comparison-workspace-cell-value {
   max-width: 23rem;
   color: #404040;
+  word-break: normal;
   overflow-wrap: break-word;
   text-wrap: pretty;
 }

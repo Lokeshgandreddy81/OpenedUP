@@ -14,6 +14,7 @@ import type {
   ChatSubagentNode,
   ChatSwarmState,
 } from "@charan-interiors/contracts";
+import { AssistantResponse } from "./AssistantResponse";
 import { SubagentProgressIndicator } from "./SubagentProgressIndicator";
 import { formatSubagentDuration } from "./subagentDuration";
 
@@ -499,9 +500,13 @@ export function AgentInspectorDrawer({
             )}
             {hasStructuredResult && result ? (
               <div className="space-y-3">
-                <p className="whitespace-pre-wrap leading-7">
-                  {result.conclusion || result.headline}
-                </p>
+                <div className="assistant-markdown min-w-0">
+                  <AssistantResponse
+                    content={result.conclusion || result.headline}
+                    isStreaming={false}
+                    showSpeechPlayback={false}
+                  />
+                </div>
                 {result.keyPoints.length > 0 && (
                   <ul className="list-disc space-y-1.5 pl-5 leading-6">
                     {result.keyPoints.map((point, index) => (
@@ -544,18 +549,16 @@ export function AgentInspectorDrawer({
                 The agent&apos;s answer could not be formatted.
               </p>
             ) : agent.summary ? (
-              <p
+              <div
                 data-testid={agent.status === "running" ? "agent-live-stream" : undefined}
-                className="whitespace-pre-wrap leading-7"
+                className="assistant-markdown min-w-0"
               >
-                {agent.summary}
-                {agent.status === "running" && (
-                  <span
-                    aria-hidden="true"
-                    className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-xs bg-neutral-400 align-middle"
-                  />
-                )}
-              </p>
+                <AssistantResponse
+                  content={agent.summary}
+                  isStreaming={agent.status === "running"}
+                  showSpeechPlayback={false}
+                />
+              </div>
             ) : agent.status === "running" ? null : (
               <p className="text-sm text-neutral-500">No answer was returned.</p>
             )}
@@ -694,7 +697,13 @@ export function AgentInspectorDrawer({
                       {item.content}
                     </div>
                   ) : (
-                    <p className="whitespace-pre-wrap">{item.content}</p>
+                    <div className="assistant-markdown min-w-0">
+                      <AssistantResponse
+                        content={item.content}
+                        isStreaming={false}
+                        showSpeechPlayback={false}
+                      />
+                    </div>
                   )}
                 </div>
               ))}

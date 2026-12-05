@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ChatSwarmState } from "@charan-interiors/contracts";
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith("katex/dist/katex.min.css")) {
+      return { format: "module", source: "export default {};", shortCircuit: true };
+    }
+    return nextLoad(url, context);
+  },
+});
 
 const { AgentSwarmPanel } = await import("./AgentSwarmPanel.js");
 
