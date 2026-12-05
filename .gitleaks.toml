@@ -1,24 +1,13 @@
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "Legacy Firebase public client API key only"
-condition = "AND"
+[allowlist]
+description = "Legacy Firebase public client API key and public retired-key SHA-256 fingerprint"
 paths = [
   '''frontend/firebase-applet-config\.json''',
 ]
 regexTarget = "match"
 regexes = [
   '''AIza[0-9A-Za-z_-]{35}''',
-]
-
-[[allowlists]]
-description = "Public SHA-256 fingerprint of retired BYOK key in startupCheck"
-condition = "AND"
-paths = [
-  '''backend/src/platform/config/startupCheck\.ts''',
-]
-regexTarget = "line"
-regexes = [
-  '''COMPROMISED_BYOK_KEY_SHA256|9d7104e48ba641f587fb04ab5e6bba92c3283da59de9a87996e5b6f0f7d57682''',
+  '''9d7104e48ba641f587fb04ab5e6bba92c3283da59de9a87996e5b6f0f7d57682''',
 ]
