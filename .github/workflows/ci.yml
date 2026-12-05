@@ -47,6 +47,10 @@ jobs:
         run: npx playwright test --config=playwright.intelligent-ui.config.ts
         working-directory: frontend
 
+      - name: Verify default Playwright suite in Chromium
+        run: npx playwright test --config=playwright.config.ts --project=chromium
+        working-directory: frontend
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -60,6 +64,9 @@ jobs:
 
       - name: Lint Python
         run: ruff check python
+
+      - name: Check Eval Freeze Guard
+        run: bash scripts/check-eval-frozen.sh
 
       - name: Check Feature Import Boundaries
         run: npm run check:feature-boundaries

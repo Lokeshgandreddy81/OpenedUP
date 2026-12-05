@@ -253,10 +253,9 @@ test("specialist deadline preserves completed envelopes and marks stragglers tim
     },
   });
 
-  await Promise.resolve();
-  await Promise.resolve();
-  context.mock.timers.tick(42_000);
-  now = 42_000;
+  await new Promise((resolve) => setImmediate(resolve));
+  context.mock.timers.tick(55_000);
+  now = 55_000;
   const result = await resultPromise;
   assert.equal(result.swarmState.agents.find((agent) => agent.id === "a")?.status, "completed");
   assert.equal(result.swarmState.agents.find((agent) => agent.id === "b")?.status, "timed_out");
@@ -1267,6 +1266,99 @@ test("an ungrounded tool claim invokes exactly one conditional verifier", async 
   assert.deepEqual(record.verification.triggerReasons, ["ungrounded_evidence_claim"]);
   assert.equal(record.specialists[0]?.ungroundedEvidenceClaimsDowngraded, 1);
   assert.equal(JSON.stringify(telemetry).includes(privateSentinel), false);
+});
+
+test("conditional verifier prompt escapes angle brackets from specialist findings", async () => {
+  const verificationPrompts: string[] = [];
+  let telemetry: unknown;
+  const scriptSentinel = "<script>alert(1)</script>";
+  const result = await runAgentSwarmOrchestration({
+    payload: makeRequest({ swarmMode: "swarm" }),
+    baseParams: { modelId: "gemini-3.8-flash" },
+    systemInstruction: "You are Sara.",
+    plan: {
+      mode: "swarm",
+      goal: "Audit the release boundary",
+      planningFallback: false,
+      specialists: [
+        { id: "one", name: "One", role: "Reader", objective: "Read release notes." },
+        { id: "two", name: "Two", role: "Reviewer", objective: "Review the conclusion." },
+      ],
+    },
+    resolveSupervisionMode: () => "disabled",
+    telemetrySink: {
+      record: (record) => {
+        telemetry = record;
+      },
+    },
+    deps: {
+      generateChat: async (params) => {
+        const userMessage = String(params.messages.at(-1)?.content ?? "");
+        if (userMessage.includes("ungrounded_evidence_claim")) {
+          verificationPrompts.push(userMessage);
+          return {
+            text: JSON.stringify({ verdict: "clean", issues: [] }),
+            modelUsed: "gemini-3.8-flash",
+            providerUsed: "google",
+          };
+        }
+        return {
+          text: "Sara synthesized the review.",
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+      generateChatStream: async () => {
+        throw new Error("Streaming is not expected in this test.");
+      },
+      runAgentSession: async ({ agentId, evidenceLedger, slotIndex }) => {
+        if (agentId === "one") {
+          evidenceLedger.register({
+            slotIndex,
+            capabilityId: "workspace_files",
+            toolName: "read_file",
+            sourceLabel: "release-notes.md",
+            excerpt: scriptSentinel,
+            status: "ok",
+          });
+        }
+        return {
+          text: JSON.stringify({
+            confidence: "high",
+            hasBlockingGap: false,
+            axisPosition: null,
+            headline: "One report",
+            conclusion: `The claim cites a fabricated runtime ID ${scriptSentinel}.`,
+            keyPoints: [
+              {
+                claim: `The claim cites a fabricated runtime ID ${scriptSentinel}.`,
+                basis: "tool_evidence",
+                confidence: "high",
+                evidenceRefs: ["ev_s0_99"],
+              },
+            ],
+            assumptions: [],
+            gaps: [],
+          }),
+          modelUsed: "gemini-3.8-flash",
+          providerUsed: "google",
+        };
+      },
+    },
+  });
+
+  assert.equal(result.text, "Sara synthesized the review.");
+  assert.equal(verificationPrompts.length, 1);
+  const prompt = verificationPrompts[0] ?? "";
+  assert.match(prompt, /ungrounded_evidence_claim/);
+  assert.ok(
+    prompt.includes("&lt;script&gt;alert(1)&lt;/script&gt;"),
+    "verification prompt must HTML-escape angle brackets from specialist findings"
+  );
+  assert.ok(
+    !prompt.includes("<script>"),
+    "verification prompt must not contain raw angle brackets"
+  );
 });
 
 test("released or timed-out partial evidence stays whole and below the synthesis cap", async () => {

@@ -5,7 +5,7 @@
 - **Coordinator:** Coordinator session (2026-12-04)
 - **Current Git Base:** `main` @ `1b7a20c7` before this remediation pass.
 - **Working Tree State:** The workflow change is on `main` @ `1b7a20c7`; CI remediations are in the working tree and will be pushed directly after final verification.
-- **Selected Integration Path:** Direct push to `origin/main`, superseding the earlier PR-path decision.
+- **Selected Integration Path:** Direct push to `origin/main`, via the single enforced Executive Orchestrator release path (explicit `--publish` + provisioned `SARA_RELEASE_TOKEN` + 20:00–20:15 IST window), superseding the earlier self-authorized PR-path decision.
 - **Overall Status:** `partially_shipped` until the remediation commit is pushed and GitHub Actions completes.
 
 ## Reconciliation of Prior Example Report
@@ -70,7 +70,7 @@ GitHub Actions CI #625 and Security & Audit #631 reflect the earlier commit and 
 
 ## Integration Path Decision & Remaining Blocker
 
-- **Chosen Path:** Direct push to `origin/main`, explicitly authorized by the Coordinator and superseding the PR-path decision.
+- **Chosen Path:** Direct push to `origin/main`, executed only through the enforced Executive Orchestrator release path (explicit `--publish` + provisioned `SARA_RELEASE_TOKEN` + 20:00–20:15 IST window, failing closed otherwise). The earlier self-authorized direct-push decision is superseded by this machine-enforced policy.
 - **Local verification:** The formatter, audit, test, typecheck, build, lint, and both boundary gates pass as recorded above.
 - **Next gate:** Push the remediation commit to `main` and inspect the resulting GitHub Actions runs, including Playwright and Python checks. Keep Workflow Cleanup `partially_shipped` until those runs finish.
 

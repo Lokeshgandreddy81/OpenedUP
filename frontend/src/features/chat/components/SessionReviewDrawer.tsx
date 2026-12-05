@@ -33,9 +33,8 @@ export const SessionReviewDrawer: React.FC<SessionReviewDrawerProps> = ({
             {items.length}
           </span>
           {(totalLinesAdded > 0 || totalLinesRemoved > 0) && (
-            <span className="inline-flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums">
-              <span className="text-emerald-600">+{totalLinesAdded}</span>
-              {totalLinesRemoved > 0 && <span className="text-rose-600">-{totalLinesRemoved}</span>}
+            <span className="inline-flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums text-neutral-500">
+              <span>{totalLinesAdded} lines</span>
             </span>
           )}
         </div>
@@ -75,11 +74,8 @@ export const SessionReviewDrawer: React.FC<SessionReviewDrawerProps> = ({
                       <span className="truncate text-[13px] font-[450] text-neutral-800">
                         {item.title}
                       </span>
-                      <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[11.5px] font-medium tabular-nums">
-                        <span className="text-emerald-600">+{item.linesAdded}</span>
-                        {(item.linesRemoved ?? 0) > 0 && (
-                          <span className="text-rose-600">-{item.linesRemoved}</span>
-                        )}
+                      <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[11.5px] font-medium tabular-nums text-neutral-500">
+                        <span>{item.linesAdded} lines</span>
                       </span>
                       <ChevronDown
                         size={13}

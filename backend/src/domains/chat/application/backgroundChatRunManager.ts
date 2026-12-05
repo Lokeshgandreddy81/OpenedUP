@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import process from "node:process";
 
 export type BackgroundRunStatus = "running" | "completed" | "failed" | "cancelled" | "interrupted";
 
@@ -30,6 +31,17 @@ const SAFE_RUN_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
 function hashSteerToken(token?: string): string | undefined {
   if (!token) return undefined;
   return createHash("sha256").update(token).digest("hex");
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (code === "EPERM") return true;
+    return false;
+  }
 }
 
 export function resolveBackgroundRunTimeoutMs(
@@ -130,6 +142,10 @@ export function recoverInterruptedBackgroundRuns(params?: {
     const cp = readCheckpointRaw(fullPath);
     if (!cp || cp.status !== "running") continue;
     if (cp.processPid === currentPid) continue;
+    // Only recover checkpoints owned by a process that is actually gone. A running
+    // checkpoint owned by a live process (e.g. another replica on a shared host) must
+    // not be marked interrupted by this process starting up.
+    if (isProcessAlive(cp.processPid)) continue;
     const updated: BackgroundRunCheckpoint = {
       ...cp,
       status: "interrupted",

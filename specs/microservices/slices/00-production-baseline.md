@@ -14,7 +14,7 @@ Inventory the current Vercel project/services, domain routes, environment-variab
 - In the Vercel dashboard, capture the active project, Production commit, service map, cron definitions, and recent `/api/cron/*` status/log counts.
 - Verify Northflank job existence, command, schedule, image commit, environment-variable names, and latest run status if access is available. If not, record this as an external blocker and keep the previous behavior untouched.
 - Reconcile `README.md`'s Northflank description with `DEPLOY.md`/`vercel.json` Vercel Cron configuration.
-- Compare Dockerfile runtime environment defaults with Vercel Production variable names, targets, and effective precedence without displaying values. Confirm the active Supabase project reference and preserve the current BYOK encryption key before removing any image default.
+- Confirm the removed Dockerfile credential defaults are supplied by Vercel Production variables (without displaying values), and confirm the active Supabase project reference. The committed BYOK key is compromised: verify it has been rotated to a new primary key with the old key demoted to `BYOK_FALLBACK_ENCRYPTION_KEYS` for decryption-only during migration.
 - Record migration names and required table ownership without applying migrations. Verify backups/restore capability for the existing Postgres database.
 - Write a service inventory: public routes, database tables, storage buckets, auth policy, sensitive variable names, and runtime owner.
 

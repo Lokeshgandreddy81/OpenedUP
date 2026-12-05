@@ -1,3 +1,66 @@
+import crypto from "node:crypto";
+
+/**
+ * SHA-256 (hex) of a BYOK encryption key that was previously committed to this
+ * repository. It is permanently compromised and must never be used as the
+ * primary encryption key again. Only a one-way fingerprint is stored here so the
+ * secret itself is not re-committed to source control.
+ */
+export const COMPROMISED_BYOK_KEY_SHA256 =
+  "9d7104e48ba641f587fb04ab5e6bba92c3283da59de9a87996e5b6f0f7d57682";
+
+export function byokKeyFingerprint(decoded: Buffer): string {
+  return crypto.createHash("sha256").update(decoded).digest("hex");
+}
+
+/**
+ * Rejects a primary BYOK key whose fingerprint matches a known-compromised key.
+ * Accepts the denylist as a parameter so the guard can be unit-tested without
+ * embedding the real leaked key in the test suite.
+ */
+export function assertByokKeyNotCompromised(
+  decoded: Buffer,
+  compromisedFingerprints: readonly string[] = [COMPROMISED_BYOK_KEY_SHA256]
+): void {
+  if (compromisedFingerprints.includes(byokKeyFingerprint(decoded))) {
+    throw new Error(
+      "FATAL: BYOK_ENCRYPTION_KEY is a previously committed, compromised key. " +
+        "Rotate it: set a new primary key and move the old key to " +
+        "BYOK_FALLBACK_ENCRYPTION_KEYS so existing credentials can still be " +
+        "decrypted and re-encrypted under the new key."
+    );
+  }
+}
+
+/**
+ * Warns (does not throw) when a compromised key is present in the fallback list.
+ * During rotation the old key may still decrypt legacy ciphertext, but it must
+ * not remain a fallback once those credentials have been re-encrypted.
+ */
+export function warnIfCompromisedFallbackKeys(
+  envValue: string | undefined,
+  compromisedFingerprints: readonly string[] = [COMPROMISED_BYOK_KEY_SHA256]
+): boolean {
+  if (!envValue?.trim()) return false;
+  const hasCompromised = envValue
+    .split(/[,:]+/)
+    .map((token) => token.trim())
+    .filter(Boolean)
+    .some((token) => {
+      const buf = Buffer.from(token, "base64");
+      return buf.length === 32 && compromisedFingerprints.includes(byokKeyFingerprint(buf));
+    });
+  if (hasCompromised) {
+    console.warn(
+      "WARN: BYOK_FALLBACK_ENCRYPTION_KEYS contains a previously committed, " +
+        "compromised key. It may only decrypt legacy ciphertext during rotation; " +
+        "re-encrypt those credentials under the new primary key and then remove " +
+        "it from the fallback list."
+    );
+  }
+  return hasCompromised;
+}
+
 /**
  * Validates mandatory environment variables when starting the server in production mode.
  * Fails fast with clear fatal error messages if critical persistent storage or security
@@ -30,6 +93,10 @@ export function assertProductionConfig(): void {
       `FATAL: BYOK_ENCRYPTION_KEY must be a valid base64-encoded 32-byte key (got ${decoded.length} bytes).`
     );
   }
+  // 2b. A key that was ever committed to the repository is compromised and must
+  // not be accepted as the primary key, even if it is still valid base64.
+  assertByokKeyNotCompromised(decoded);
+  warnIfCompromisedFallbackKeys(process.env["BYOK_FALLBACK_ENCRYPTION_KEYS"]);
 
   // 3. In production, warn if CRON_SECRET is unset (do not crash)
   if (!process.env["CRON_SECRET"]?.trim()) {

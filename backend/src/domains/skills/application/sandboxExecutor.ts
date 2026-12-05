@@ -199,7 +199,7 @@ export class UnsafeLocalSandboxExecutor implements SandboxExecutor {
   private assertAllowed(): void {
     const sandboxMode = process.env["SANDBOX_MODE"];
     const nodeEnv = process.env["NODE_ENV"];
-    const isDevOrTest = nodeEnv === "development" || nodeEnv === "test" || !nodeEnv;
+    const isDevOrTest = nodeEnv === "development" || nodeEnv === "test";
 
     if (sandboxMode !== "unsafe-local" || !isDevOrTest) {
       throw new Error(

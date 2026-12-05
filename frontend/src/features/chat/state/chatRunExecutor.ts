@@ -264,10 +264,14 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
   let requestProgress: LiveChatProgress = getInitialChatProgress();
   const generationStartMs = startedAt;
   chatRunStore.updateElapsed(runKey, startedAt + 1000);
-  const requestTimeoutId: ReturnType<typeof setTimeout> = setTimeout(
+  let requestTimeoutId: ReturnType<typeof setTimeout> = setTimeout(
     () => controller.abort(),
     195000
   );
+  const resetRequestTimeout = () => {
+    clearTimeout(requestTimeoutId);
+    requestTimeoutId = setTimeout(() => controller.abort(), 195000);
+  };
   const stoppedForIdentityChange = () => {
     if (chatRunStore.isCurrentIdentity(ownerUserId)) return false;
     clearTimeout(requestTimeoutId);
@@ -733,7 +737,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
     const requestHeaders = new Headers(providerConfig.headers);
     requestHeaders.set("X-Chat-Run-Id", backendRunId);
     requestHeaders.set("X-Chat-Run-Token", steerToken);
-    requestHeaders.set("X-Sara-Permission-Mode", request.sandboxPolicy ?? "auto");
+    requestHeaders.set("X-Sara-Permission-Mode", request.sandboxPolicy ?? "ask");
     const requestInit = {
       method: "POST",
       headers: requestHeaders,
@@ -930,6 +934,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         queueStreamText(delta);
       };
       const handleStreamEvent = (event: { type: string; data: Record<string, unknown> }) => {
+        resetRequestTimeout();
         if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;
         if (event.type === "error") {
           receivedServerErrorEvent = true;
@@ -1326,7 +1331,20 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           thinkingTime: streamedAssistantMessage.thinkingTime ?? `${elapsedSeconds}s`,
           ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
           ...(requestProgress.mode === "swarm"
-            ? { swarmState: { ...requestProgress.swarm, phase: "cancelled" as const } }
+            ? {
+                swarmState: {
+                  ...requestProgress.swarm,
+                  phase: "cancelled" as const,
+                  agents: requestProgress.swarm.agents.map((agent) =>
+                    agent.status === "running" || agent.status === "queued"
+                      ? { ...agent, status: "cancelled" as const }
+                      : agent
+                  ),
+                  toolEvents: requestProgress.swarm.toolEvents.map((event) =>
+                    event.status === "running" ? { ...event, status: "failed" as const } : event
+                  ),
+                },
+              }
             : {}),
           retryPayload: {
             prompt: text,
@@ -1514,6 +1532,11 @@ export async function resumeActiveChatRun(params: {
 
   const ownerUserId = user?.uid ?? null;
   const controller = new AbortController();
+  let resumeTimeoutId: ReturnType<typeof setTimeout> = setTimeout(() => controller.abort(), 195000);
+  const resetResumeTimeout = () => {
+    clearTimeout(resumeTimeoutId);
+    resumeTimeoutId = setTimeout(() => controller.abort(), 195000);
+  };
   const resumeUrl = `/api/chat/runs/${encodeURIComponent(pointer.runId)}/events`;
   const resumeHeaders = new Headers({
     "Last-Event-ID": pointer.lastEventId,
@@ -1584,6 +1607,7 @@ export async function resumeActiveChatRun(params: {
     if (response.status === 404 || response.status === 403 || response.status === 400) {
       clearResumableChatRun(conversationId);
     }
+    clearTimeout(resumeTimeoutId);
     return false;
   }
 
@@ -1605,22 +1629,47 @@ export async function resumeActiveChatRun(params: {
     isResponding: false,
   }));
 
-  const msgId = `msg-a-resumed-${Date.now()}`;
-  let assistantMessage: ChatMessage = {
-    id: msgId,
-    role: "assistant",
-    content: "",
-    timestamp: new Date().toISOString(),
-    isStreaming: true,
-    model,
-  };
-  chatConversationStore.setConversations((prev) =>
-    prev.map((conv) =>
-      conv.id === conversationId
-        ? { ...conv, messages: [...conv.messages, assistantMessage] }
-        : conv
-    )
-  );
+  const existingConversation = chatConversationStore
+    .getSnapshot()
+    .conversations.find((conv) => conv.id === conversationId);
+  const lastMessage = existingConversation?.messages?.at(-1);
+  const seedExisting =
+    lastMessage?.role === "assistant" &&
+    (lastMessage.isStreaming ||
+      !lastMessage.generationStatus ||
+      lastMessage.generationStatus === "stopped");
+  const msgId = seedExisting && lastMessage ? lastMessage.id : `msg-a-resumed-${Date.now()}`;
+  let assistantMessage: ChatMessage =
+    seedExisting && lastMessage
+      ? { ...lastMessage, isStreaming: true, model: lastMessage.model ?? model }
+      : {
+          id: msgId,
+          role: "assistant",
+          content: "",
+          timestamp: new Date().toISOString(),
+          isStreaming: true,
+          model,
+        };
+  if (!seedExisting) {
+    chatConversationStore.setConversations((prev) =>
+      prev.map((conv) =>
+        conv.id === conversationId
+          ? { ...conv, messages: [...conv.messages, assistantMessage] }
+          : conv
+      )
+    );
+  } else {
+    chatConversationStore.setConversations((prev) =>
+      prev.map((conv) =>
+        conv.id === conversationId
+          ? {
+              ...conv,
+              messages: conv.messages.map((m) => (m.id === msgId ? assistantMessage : m)),
+            }
+          : conv
+      )
+    );
+  }
 
   const updateAssistant = (patch: Partial<ChatMessage>) => {
     if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;
@@ -1654,6 +1703,7 @@ export async function resumeActiveChatRun(params: {
         updateAssistant({ content: assistantMessage.content + delta });
       },
       (event) => {
+        resetResumeTimeout();
         if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;
         if (event.type === "done") {
           streamUsage = parseTokenUsage(event.data.usage) ?? streamUsage;
@@ -1697,19 +1747,27 @@ export async function resumeActiveChatRun(params: {
       ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
     });
 
-    const snapshot = chatConversationStore.getSnapshot();
-    const viewedRunKey = snapshot.isTemporaryChat
-      ? snapshot.temporaryRunKey
-      : snapshot.activeConversationId;
-    chatRunStore.completeRun(conversationId, viewedRunKey);
-    return true;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Resumed stream interrupted.";
-    updateAssistant({ isStreaming: false });
-    chatRunStore.failRun(conversationId, message);
-    return false;
-  } finally {
+    clearTimeout(resumeTimeoutId);
     clearResumableChatRun(conversationId);
     chatRunStore.settleRun(conversationId);
+    return true;
+  } catch (err) {
+    clearTimeout(resumeTimeoutId);
+    const message = err instanceof Error ? err.message : "Resumed stream interrupted.";
+    updateAssistant({
+      isStreaming: false,
+      generationStatus: "error",
+      content:
+        assistantMessage.content || "The previous response was interrupted. Reload to resume.",
+    });
+    chatRunStore.updateRun(conversationId, (run) => ({
+      ...run,
+      isStreaming: false,
+      isResponding: false,
+      error: message,
+    }));
+    chatRunStore.settleRun(conversationId);
+    // Keep the resumable pointer so a transient failure can be retried on next load.
+    return false;
   }
 }

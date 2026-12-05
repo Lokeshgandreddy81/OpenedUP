@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertProductionConfig } from "./startupCheck.js";
+import {
+  assertByokKeyNotCompromised,
+  assertProductionConfig,
+  byokKeyFingerprint,
+  COMPROMISED_BYOK_KEY_SHA256,
+  warnIfCompromisedFallbackKeys,
+} from "./startupCheck.js";
 
 test("assertProductionConfig passes in development mode regardless of missing vars", () => {
   const oldNodeEnv = process.env["NODE_ENV"];
@@ -169,6 +175,47 @@ test("assertProductionConfig requires PostgreSQL in production", () => {
     else process.env["DATABASE_URL"] = oldDbUrl;
     if (oldDb === undefined) delete process.env["CHAT_DB_PATH"];
     else process.env["CHAT_DB_PATH"] = oldDb;
+  }
+});
+
+test("COMPROMISED_BYOK_KEY_SHA256 is a valid sha256 fingerprint", () => {
+  assert.match(COMPROMISED_BYOK_KEY_SHA256, /^[0-9a-f]{64}$/);
+});
+
+test("assertByokKeyNotCompromised rejects a denylisted key fingerprint", () => {
+  const key = Buffer.alloc(32, 7);
+  const fingerprint = byokKeyFingerprint(key);
+  assert.throws(
+    () => assertByokKeyNotCompromised(key, [fingerprint]),
+    /previously committed, compromised key/
+  );
+  // An empty denylist and the real default denylist both accept a fresh key.
+  assert.doesNotThrow(() => assertByokKeyNotCompromised(key, []));
+  assert.doesNotThrow(() => assertByokKeyNotCompromised(key));
+});
+
+test("warnIfCompromisedFallbackKeys warns only when a denylisted key is present", () => {
+  const compromised = Buffer.alloc(32, 9);
+  const compromisedFingerprint = byokKeyFingerprint(compromised);
+  const compromisedToken = compromised.toString("base64");
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = (msg: string) => {
+    warnings.push(msg);
+  };
+  try {
+    assert.equal(warnIfCompromisedFallbackKeys(undefined, [compromisedFingerprint]), false);
+    assert.equal(warnings.length, 0);
+
+    assert.equal(warnIfCompromisedFallbackKeys(compromisedToken, [compromisedFingerprint]), true);
+    assert.ok(warnings.some((w) => w.includes("compromised key")));
+
+    warnings.length = 0;
+    const safeToken = Buffer.alloc(32, 11).toString("base64");
+    assert.equal(warnIfCompromisedFallbackKeys(safeToken, [compromisedFingerprint]), false);
+    assert.equal(warnings.length, 0);
+  } finally {
+    console.warn = originalWarn;
   }
 });
 

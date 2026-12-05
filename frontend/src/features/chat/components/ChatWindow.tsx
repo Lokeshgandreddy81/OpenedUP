@@ -1347,16 +1347,23 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     [conversations, currentUserId]
   );
 
-  const stopGeneration = useCallback(() => {
+  const stopGeneration = useCallback(async () => {
     if (!currentRunKey) return;
     const run = chatRunStore.getRun(currentRunKey);
     chatRunStore.stopRun(currentRunKey);
     if (run?.backendRunId) {
-      void cancelActiveRun({
+      const result = await cancelActiveRun({
         runId: run.backendRunId,
         steerToken: run.steerToken,
         expectedUserId: user?.uid,
       });
+      if (result !== "cancelled") {
+        chatRunStore.updateRun(currentRunKey, (r) => ({
+          ...r,
+          saveMessageWarning:
+            "Stop request was not confirmed by the server. The run may still be active.",
+        }));
+      }
     }
   }, [currentRunKey, user?.uid]);
 
@@ -1496,22 +1503,26 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         !runSnapshot.streamSettled &&
         runSnapshot.backendRunId
       ) {
-        void import("../../../app/api/chatApi").then(({ steerActiveRun }) =>
-          steerActiveRun({
-            runId: runSnapshot.backendRunId!,
-            message: queuedMsg.text,
-            steerToken: runSnapshot.steerToken,
-            expectedUserId: user?.uid,
-          }).then((outcome) => {
-            if (
-              outcome === "injected" &&
-              chatRunStore.recordMidTurnSteer(currentRunKey, messageId)
-            ) {
-              return;
-            }
+        void import("../../../app/api/chatApi")
+          .then(({ steerActiveRun }) =>
+            steerActiveRun({
+              runId: runSnapshot.backendRunId!,
+              message: queuedMsg.text,
+              steerToken: runSnapshot.steerToken,
+              expectedUserId: user?.uid,
+            }).then((outcome) => {
+              if (
+                outcome === "injected" &&
+                chatRunStore.recordMidTurnSteer(currentRunKey, messageId)
+              ) {
+                return;
+              }
+              fallbackRestart();
+            })
+          )
+          .catch(() => {
             fallbackRestart();
-          })
-        );
+          });
         return;
       }
       fallbackRestart();
@@ -1540,15 +1551,22 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     [handleSelectView, setActiveConversationId]
   );
   const handleStopRun = useCallback(
-    (runKey: string) => {
+    async (runKey: string) => {
       const run = chatRunStore.getRun(runKey);
       chatRunStore.stopRun(runKey);
       if (run?.backendRunId) {
-        void cancelActiveRun({
+        const result = await cancelActiveRun({
           runId: run.backendRunId,
           steerToken: run.steerToken,
           expectedUserId: user?.uid,
         });
+        if (result !== "cancelled") {
+          chatRunStore.updateRun(runKey, (r) => ({
+            ...r,
+            saveMessageWarning:
+              "Stop request was not confirmed by the server. The run may still be active.",
+          }));
+        }
       }
     },
     [user?.uid]

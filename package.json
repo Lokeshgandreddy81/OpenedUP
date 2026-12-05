@@ -14,7 +14,7 @@
     "dev:backend": "npm run --workspace=@charan-interiors/backend dev",
     "dev": "node packages/scripts/dev.mjs",
     "build": "npm run --workspaces --if-present build",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && node --test scripts/autonomous-sync.test.mjs",
     "test:chaos": "node --import tsx --test backend/src/domains/chat/application/chatStreamReplay.test.ts backend/src/domains/chat/application/unifiedHandoffBridge.test.ts backend/src/domains/chat/application/multiAgentChaosEval.test.ts",
     "eval:swarm:live": "npm run --workspace=@charan-interiors/backend eval:swarm:live",
     "test:e2e": "npm run --workspace=@charan-interiors/frontend test:e2e",

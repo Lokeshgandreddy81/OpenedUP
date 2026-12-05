@@ -502,7 +502,7 @@ export async function handleChatStream(
   const clientRunId = normalizeActiveRunId(readHeaderValue(req, "x-chat-run-id"));
   const steerToken = readHeaderValue(req, "x-chat-run-token");
   const rawPermissionMode = readHeaderValue(req, "x-sara-permission-mode")?.toLowerCase();
-  const permissionMode: "ask" | "auto" = rawPermissionMode === "ask" ? "ask" : "auto";
+  const permissionMode: "ask" | "auto" = rawPermissionMode === "auto" ? "auto" : "ask";
   const decoupledRun =
     clientRunId && steerToken
       ? createDecoupledChatRun({
