@@ -33,7 +33,7 @@ export const InThreadFindBar: React.FC<InThreadFindBarProps> = ({
       role="search"
       aria-label="Find in conversation"
       data-testid="in-thread-find-bar"
-      className="absolute right-4 top-14 z-30 flex items-center gap-1 rounded-xl border border-black/[0.08] bg-white px-2.5 py-1.5 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.12)] max-sm:left-3 max-sm:right-3"
+      className="absolute right-4 top-24 z-30 flex items-center gap-1 rounded-[10px] border-0 bg-white px-2.5 py-1.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] max-sm:left-3 max-sm:right-3"
     >
       <Search size={14} className="shrink-0 text-neutral-400" aria-hidden="true" />
       <input
