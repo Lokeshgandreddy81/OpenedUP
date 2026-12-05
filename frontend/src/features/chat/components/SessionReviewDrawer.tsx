@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowUpRight, ChevronDown, Code2, FileCode2, Layers, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Code2, Copy, FileCode2, Layers, X } from "lucide-react";
 import type { TurnDiffItem } from "../state/turnDiffs";
 
 interface SessionReviewDrawerProps {
@@ -16,25 +16,46 @@ export const SessionReviewDrawer: React.FC<SessionReviewDrawerProps> = ({
   onJumpToMessage,
 }) => {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const totalLinesAdded = items.reduce((sum, item) => sum + item.linesAdded, 0);
   const totalLinesRemoved = items.reduce((sum, item) => sum + (item.linesRemoved ?? 0), 0);
+
+  const handleCopy = async (item: TurnDiffItem) => {
+    if (!item.preview) return;
+    try {
+      await navigator.clipboard.writeText(item.preview);
+      setCopiedId(item.id);
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === item.id ? null : current));
+      }, 1_600);
+    } catch {
+      // Clipboard access can be denied in restricted contexts.
+    }
+  };
 
   return (
     <aside
       role="region"
       aria-label="Conversation review"
       data-testid="session-review-drawer"
-      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-black/[0.08] bg-[#fafafa] text-neutral-900 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.12)]"
+      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-black/[0.08] bg-[#fafafa] text-[#161616] shadow-[0_12px_40px_-12px_rgba(0,0,0,0.12)]"
     >
       <header className="flex shrink-0 items-center justify-between gap-3 px-5 py-3.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="text-[14px] font-medium tracking-[-0.01em] text-neutral-900">Review</h2>
-          <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[11px] font-medium text-neutral-600 tabular-nums">
+          <h2 className="text-[14px] font-medium tracking-[-0.01em] text-[#161616]">Review</h2>
+          <span className="rounded-[5px] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] tabular-nums">
             {items.length}
           </span>
           {(totalLinesAdded > 0 || totalLinesRemoved > 0) && (
-            <span className="inline-flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums text-neutral-500">
-              <span>{totalLinesAdded} lines</span>
+            <span className="inline-flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums text-[#808080]">
+              {totalLinesRemoved > 0 ? (
+                <>
+                  <span className="text-emerald-700">+{totalLinesAdded}</span>
+                  <span className="text-rose-700">-{totalLinesRemoved}</span>
+                </>
+              ) : (
+                <span>{totalLinesAdded} lines</span>
+              )}
             </span>
           )}
         </div>
@@ -42,7 +63,7 @@ export const SessionReviewDrawer: React.FC<SessionReviewDrawerProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Close review panel"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-black/[0.05] hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 border-0 bg-transparent cursor-pointer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border-0 bg-transparent text-[#808080] transition-colors hover:bg-black/[0.05] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] cursor-pointer"
         >
           <X size={15} />
         </button>
@@ -50,56 +71,91 @@ export const SessionReviewDrawer: React.FC<SessionReviewDrawerProps> = ({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {items.length === 0 ? (
-          <div className="rounded-2xl border border-black/[0.07] bg-white px-4 py-8 text-center text-xs text-neutral-500">
+          <div className="rounded-[10px] bg-white px-4 py-8 text-center text-[13px] text-[#808080] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08)]">
             Generated code blocks, diagrams, and agent files in this conversation will appear here
             for review.
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-black/[0.08] bg-white divide-y divide-black/[0.06]">
+          <div className="overflow-hidden rounded-[10px] bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.10)] divide-y divide-black/[0.06]">
             {items.map((item) => {
               const isFocused = focusMessageId === item.messageId;
               const isOpen = expandedIds[item.id] ?? isFocused;
+              const isCopied = copiedId === item.id;
               const Icon =
                 item.kind === "visual" ? Layers : item.kind === "file" ? FileCode2 : Code2;
+              const previewLines = item.preview ? item.preview.split("\n") : [];
               return (
-                <section key={item.id} className={isFocused ? "bg-neutral-50/90" : "bg-white"}>
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 transition-colors hover:bg-neutral-50/70">
+                <section key={item.id} className={isFocused ? "bg-[#fafafa]" : "bg-white"}>
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 transition-colors hover:bg-[#fafafa]">
                     <button
                       type="button"
                       onClick={() => setExpandedIds((prev) => ({ ...prev, [item.id]: !isOpen }))}
                       aria-expanded={isOpen}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded-md cursor-pointer"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[6px] border-0 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] cursor-pointer"
                     >
-                      <Icon size={14} className="shrink-0 text-neutral-400" />
-                      <span className="truncate text-[13px] font-[450] text-neutral-800">
+                      <Icon size={14} className="shrink-0 text-[#808080]" />
+                      <span className="truncate text-[13px] font-medium text-[#161616]">
                         {item.title}
                       </span>
-                      <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[11.5px] font-medium tabular-nums text-neutral-500">
-                        <span>{item.linesAdded} lines</span>
+                      <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[11.5px] font-medium tabular-nums text-[#808080]">
+                        {item.linesRemoved ? (
+                          <>
+                            <span className="text-emerald-700">+{item.linesAdded}</span>
+                            <span className="text-rose-700">-{item.linesRemoved}</span>
+                          </>
+                        ) : (
+                          <span>{item.linesAdded} lines</span>
+                        )}
                       </span>
                       <ChevronDown
                         size={13}
-                        className={`ml-auto shrink-0 text-neutral-400 transition-transform duration-150 ${
+                        className={`ml-auto shrink-0 text-[#808080] transition-transform duration-150 ${
                           isOpen ? "rotate-180" : ""
                         }`}
                       />
                     </button>
+                    {item.preview && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(item)}
+                        title={isCopied ? "Copied" : "Copy snippet"}
+                        aria-label={isCopied ? `Copied ${item.title}` : `Copy ${item.title}`}
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border-0 bg-transparent text-[#808080] hover:bg-black/[0.05] hover:text-[#161616] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+                      >
+                        {isCopied ? (
+                          <Check size={12.5} className="text-emerald-700" />
+                        ) : (
+                          <Copy size={12.5} />
+                        )}
+                      </button>
+                    )}
                     {onJumpToMessage && (
                       <button
                         type="button"
                         onClick={() => onJumpToMessage(item.messageId)}
                         title="Jump to message"
                         aria-label={`Jump to ${item.title} in chat`}
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-black/[0.05] hover:text-neutral-900 border-0 bg-transparent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border-0 bg-transparent text-[#808080] hover:bg-black/[0.05] hover:text-[#161616] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
                       >
                         <ArrowUpRight size={13} />
                       </button>
                     )}
                   </div>
                   {isOpen && item.preview && (
-                    <pre className="max-h-56 overflow-auto border-t border-black/[0.05] bg-[#fafafa] px-3.5 py-2.5 font-mono text-[11px] leading-5 text-neutral-800 whitespace-pre">
-                      <code>{item.preview}</code>
-                    </pre>
+                    <div className="max-h-64 overflow-auto border-t border-black/[0.06] bg-[#fafafa] px-2 py-2 font-mono text-[11.5px] leading-5 text-[#161616]">
+                      <table className="w-full border-collapse">
+                        <tbody>
+                          {previewLines.map((line, lineIdx) => (
+                            <tr key={lineIdx} className="align-top">
+                              <td className="w-8 select-none pr-2.5 text-right text-[10.5px] text-[#808080] tabular-nums">
+                                {lineIdx + 1}
+                              </td>
+                              <td className="whitespace-pre pr-2">{line || " "}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </section>
               );

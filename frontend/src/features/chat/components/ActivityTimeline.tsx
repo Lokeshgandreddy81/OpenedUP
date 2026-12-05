@@ -60,7 +60,7 @@ export function ActivityTimeline({ activities }: { activities?: LiveChatActivity
     <ol
       aria-label="Live activity timeline"
       data-testid="chat-activity-timeline"
-      className="ml-7 space-y-1 border-l border-neutral-200 pl-3 py-1"
+      className="space-y-1 py-1"
     >
       {grouped.map((entry) => {
         if (entry.type === "single") {
@@ -70,20 +70,20 @@ export function ActivityTimeline({ activities }: { activities?: LiveChatActivity
               key={activity.id}
               data-activity-kind={activity.kind}
               data-activity-status={activity.status ?? ""}
-              className="flex min-w-0 items-start gap-2 py-1 text-xs text-neutral-600"
+              className="flex min-w-0 items-center gap-2 rounded-[8px] px-2 py-1 text-[13px] leading-5 text-[#5c5c5c]"
               role={activity.status === "active" ? "status" : undefined}
               aria-live={activity.status === "active" ? "polite" : undefined}
             >
               <span
-                className={`mt-0.5 shrink-0 ${activity.status === "active" ? "text-[#0047ff]" : "text-[#5c5c5c]"}`}
+                className={`shrink-0 ${activity.status === "active" ? "text-[#3b5cf6]" : "text-[#808080]"}`}
               >
                 <ActivityIcon activity={activity} />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="mr-1.5 rounded-full bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-neutral-500">
+              <span className="min-w-0 flex-1 truncate">
+                <span className="mr-1.5 rounded-[5px] bg-[#fafafa] px-1.5 py-0.5 text-[11px] font-medium text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
                   {KIND_LABELS[activity.kind]}
                 </span>
-                {activity.summary}
+                <span className="text-[#161616]">{activity.summary}</span>
               </span>
             </li>
           );
@@ -94,35 +94,33 @@ export function ActivityTimeline({ activities }: { activities?: LiveChatActivity
         const latestItem = entry.items[entry.items.length - 1];
 
         return (
-          <li key={entry.id} className="py-1 text-xs text-neutral-600">
+          <li key={entry.id} className="text-[13px] leading-5 text-[#5c5c5c]">
             <button
               type="button"
               onClick={() => setOpenGroups((prev) => ({ ...prev, [entry.id]: !prev[entry.id] }))}
               aria-expanded={isOpen}
-              className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-neutral-100/80 border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              className="flex w-full min-w-0 items-center gap-2 rounded-[8px] border-0 bg-[#fafafa] px-2.5 py-1.5 text-left shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#f2f2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
             >
-              <span className={`shrink-0 ${hasActive ? "text-[#0047ff]" : "text-[#5c5c5c]"}`}>
+              <span className={`shrink-0 ${hasActive ? "text-[#3b5cf6]" : "text-[#808080]"}`}>
                 <Wrench size={13} aria-hidden="true" />
               </span>
-              <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-neutral-500 tabular-nums">
+              <span className="rounded-[5px] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] tabular-nums">
                 Tools ({entry.items.length})
               </span>
-              <span className="min-w-0 flex-1 truncate text-neutral-600">
-                {latestItem?.summary}
-              </span>
+              <span className="min-w-0 flex-1 truncate text-[#161616]">{latestItem?.summary}</span>
               <ChevronDown
                 size={12}
-                className={`shrink-0 text-neutral-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                className={`shrink-0 text-[#808080] transition-transform ${isOpen ? "rotate-180" : ""}`}
               />
             </button>
             {isOpen && (
-              <ul className="mt-1 ml-4 space-y-1 border-l border-neutral-200 pl-2.5">
+              <ul className="mt-1 space-y-1 rounded-[8px] bg-[#fafafa] px-2.5 py-1.5 shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
                 {entry.items.map((item) => (
                   <li
                     key={item.id}
-                    className="flex items-start gap-1.5 py-0.5 text-[11px] text-neutral-500"
+                    className="flex items-start gap-2 py-0.5 text-[12px] leading-4 text-[#5c5c5c]"
                   >
-                    <span className="mt-0.5 shrink-0">
+                    <span className="mt-0.5 shrink-0 text-[#808080]">
                       <ActivityIcon activity={item} />
                     </span>
                     <span className="min-w-0 flex-1">{item.summary}</span>
