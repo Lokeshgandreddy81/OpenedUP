@@ -2390,6 +2390,9 @@ select:focus-visible,
   text-transform: none;
   padding: 0.55rem 0.75rem;
   border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+  min-width: 7rem;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 .assistant-markdown-table thead th:first-child {
   left: 0;
@@ -2414,7 +2417,7 @@ select:focus-visible,
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   word-break: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .assistant-table-region td:first-child {
   font-weight: 530;
@@ -2783,10 +2786,16 @@ select:focus-visible,
     padding: 0.7rem 0.65rem;
   }
   .comparison-workspace-table thead th:first-child {
+    min-width: 0;
     width: 7.5rem;
   }
   .comparison-workspace-table thead th:last-child {
+    min-width: 0;
     width: 4.75rem;
+  }
+  .comparison-workspace-table thead th:not(:first-child):not(:last-child),
+  .comparison-workspace-table tbody td:not(.comparison-workspace-score) {
+    min-width: 7rem;
   }
   .comparison-workspace-table tbody th {
     min-width: 0;

@@ -15,6 +15,7 @@ import type {
   ChatSwarmState,
 } from "@charan-interiors/contracts";
 import { AssistantResponse } from "./AssistantResponse";
+import { OPENCODE_QUESTION_NEUTRAL_BTN } from "./intelligent-ui/OpenCodeQuestionCard";
 import { SubagentProgressIndicator } from "./SubagentProgressIndicator";
 import { formatSubagentDuration } from "./subagentDuration";
 
@@ -718,7 +719,7 @@ export function AgentInspectorDrawer({
             {followUpError ? (
               <p
                 role="alert"
-                className="mb-2 rounded-xl border border-red-200/70 bg-red-50/70 px-3.5 py-2 text-xs font-medium text-red-700"
+                className="mb-2 rounded-[8px] bg-[#fafafa] px-3 py-2 text-[12px] font-[530] text-[#b42318] shadow-[inset_0_0_0_0.5px_rgba(180,35,24,0.22)]"
               >
                 {followUpError}
               </p>
@@ -730,7 +731,7 @@ export function AgentInspectorDrawer({
                   submitChildMessage();
                 }}
                 data-testid="agent-composer-shell"
-                className="relative flex flex-col gap-0 rounded-xl border border-[#e7e7e7] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-150 focus-within:border-[#dcdcdc] sm:min-h-[88px]"
+                className="relative flex flex-col gap-0 rounded-[10px] bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_-1px_rgba(0,0,0,0.08)] transition-colors duration-150 focus-within:shadow-[0_0_0_0.5px_rgba(0,0,0,0.22),0_1px_2px_-1px_rgba(0,0,0,0.10)] sm:min-h-[88px]"
               >
                 <textarea
                   ref={composerTextareaRef}
@@ -792,7 +793,7 @@ export function AgentInspectorDrawer({
                             "Retry your assignment from the beginning and provide your complete findings."
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+                        className={`${OPENCODE_QUESTION_NEUTRAL_BTN} gap-1 px-2.5 py-1 text-[12px]`}
                       >
                         <RotateCcw size={11} aria-hidden="true" />
                         <span>Retry agent</span>
@@ -803,7 +804,7 @@ export function AgentInspectorDrawer({
                         type="button"
                         disabled={isCancelling}
                         onClick={() => void cancelAgent()}
-                        className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+                        className={`${OPENCODE_QUESTION_NEUTRAL_BTN} px-2.5 py-1 text-[12px]`}
                       >
                         {isCancelling ? "Stopping…" : "Stop agent"}
                       </button>
@@ -856,7 +857,7 @@ export function AgentInspectorDrawer({
             ) : (
               <div
                 data-testid="agent-composer-shell"
-                className="relative flex flex-col gap-0 rounded-xl border border-[#e7e7e7] bg-neutral-50/70 shadow-[0_1px_2px_rgba(0,0,0,0.02)] sm:min-h-[88px]"
+                className="relative flex flex-col gap-0 rounded-[10px] bg-[#fafafa] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] sm:min-h-[88px]"
               >
                 <textarea
                   aria-label="Subagent composer is locked"
@@ -877,7 +878,7 @@ export function AgentInspectorDrawer({
                       type="button"
                       disabled={isCancelling}
                       onClick={() => void cancelAgent()}
-                      className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:opacity-50"
+                      className={`${OPENCODE_QUESTION_NEUTRAL_BTN} px-2.5 py-1 text-[12px]`}
                     >
                       {isCancelling ? "Stopping…" : "Stop agent"}
                     </button>
@@ -889,7 +890,7 @@ export function AgentInspectorDrawer({
         </footer>
       ) : (
         <footer className="relative z-10 w-full min-w-0 shrink-0 bg-gradient-to-t from-white from-70% via-white/95 to-transparent px-5 pt-3 pb-2 dark:from-white dark:via-white/95 sm:px-7 sm:pb-2.5">
-          <div className="mx-auto max-w-3xl rounded-xl border border-[#e7e7e7] bg-neutral-50/70 px-4 py-3">
+          <div className="mx-auto max-w-3xl rounded-[10px] bg-[#fafafa] px-4 py-3 shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
             <p className="text-[13px] font-[440] leading-[20px] text-[#8c8c8c]">
               This agent&apos;s preview is read-only.
             </p>

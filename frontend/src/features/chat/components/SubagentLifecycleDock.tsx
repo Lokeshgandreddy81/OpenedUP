@@ -115,7 +115,7 @@ export function SubagentLifecycleDock({
             id="subagent-lifecycle-popover"
             data-testid="subagent-lifecycle-popover"
             data-component="session-activity-panel"
-            className="absolute bottom-full left-0 z-30 mb-2 grid max-h-[min(270px,70vh)] w-max min-w-[240px] max-w-[min(360px,calc(100vw-56px))] grid-cols-[auto_auto_minmax(0,1fr)_auto] content-start gap-x-2 overflow-y-auto rounded-[10px] border-0 bg-white p-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.10),0_1px_3px_rgba(0,0,0,0.06)] animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
+            className="absolute bottom-full left-0 z-30 mb-2 grid max-h-[min(270px,70vh)] w-max min-w-[240px] max-w-[min(360px,calc(100vw-56px))] grid-cols-[auto_auto_minmax(0,1fr)_auto] content-start gap-x-2 overflow-y-auto rounded-[10px] border-0 bg-white p-1.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10),0_1px_3px_rgba(0,0,0,0.06)] animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
           >
             <ul className="col-span-4 grid grid-cols-subgrid content-start gap-y-0.5">
               {runningAgents.map((agent) => {
@@ -198,7 +198,7 @@ export function SubagentLifecycleDock({
           onClick={() => setIsOpen((open) => !open)}
           data-component="session-activity-chip"
           data-composer-pill
-          className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-[8px] border-0 bg-[#f5f5f5] px-2.5 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#161616] shadow-none transition-colors hover:bg-[#ececec] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 [@media(hover:none)]:min-h-11"
+          className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-[8px] border-0 bg-[#fafafa] px-2.5 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#f2f2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] [@media(hover:none)]:min-h-11"
         >
           <span
             data-composer-pill-icon
