@@ -3303,6 +3303,7 @@ select:focus-visible,
 @media (max-width: 1023px) {
   .chat-sidebar-conversation-actions {
     opacity: 1 !important;
+    pointer-events: auto !important;
   }
 }
 @media (max-width: 1023px) {

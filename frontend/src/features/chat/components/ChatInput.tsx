@@ -1852,7 +1852,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             setIsPlusMenuOpen(false);
                             fileInputRef.current?.click();
                           }}
-                          className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                         >
                           <span className="text-[12px] text-neutral-800 font-normal">
                             Images and files
@@ -1878,7 +1878,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               syncCursorFromTextarea(el, true, nextValue);
                             });
                           }}
-                          className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                         >
                           <span className="text-[12px] text-neutral-800 font-normal">Commands</span>
                           <span className="text-[11px] font-mono text-neutral-400 shrink-0">/</span>
@@ -1900,7 +1900,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               syncCursorFromTextarea(el, true, nextValue);
                             });
                           }}
-                          className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                         >
                           <span className="text-[12px] text-neutral-800 font-normal">Context</span>
                           <span className="text-[11px] font-mono text-neutral-400 shrink-0">@</span>
@@ -1913,7 +1913,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             setIsPlusMenuOpen(false);
                             toggleDictation();
                           }}
-                          className="w-full !min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                         >
                           <span className="text-[12px] text-neutral-800 font-normal">
                             {isDictating ? "Stop dictation" : "Dictate"}

@@ -417,7 +417,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const processedInitialViewRef = useRef<typeof initialView | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(
     () =>
-      window.matchMedia("(min-width: 640px)").matches &&
+      window.matchMedia("(min-width: 768px)").matches &&
       !(
         initialView === "scheduled" ||
         initialView === "benchmarks" ||
