@@ -47,3 +47,42 @@ test("collectConversationTurnDiffs aggregates across turns and exposes TURN_DIFF
   ]);
   assert.equal(all.length, 7);
 });
+
+test("extractTurnDiffs parses diff fences for added/removed line counts and includes scratch file previews", () => {
+  const diffMsg: ChatMessage = {
+    id: "a-diff",
+    role: "assistant",
+    content: [
+      "```diff",
+      "--- a/foo.ts",
+      "+++ b/foo.ts",
+      "-const a = 1;",
+      "-const b = 2;",
+      "+const a = 10;",
+      "```",
+    ].join("\n"),
+    swarmState: {
+      swarmId: "s-1",
+      goal: "Patch foo",
+      phase: "completed",
+      messages: [],
+      toolEvents: [],
+      agents: [
+        {
+          id: "patcher",
+          name: "Patcher",
+          role: "Editor",
+          objective: "Edit foo",
+          status: "completed",
+          scratchFiles: ["notes.md"],
+        },
+      ],
+    },
+  };
+  const items = extractTurnDiffs(diffMsg);
+  assert.equal(items.length, 2);
+  assert.equal(items[0]?.linesAdded, 1);
+  assert.equal(items[0]?.linesRemoved, 2);
+  assert.equal(items[1]?.kind, "file");
+  assert.match(items[1]?.preview ?? "", /Patcher/);
+});

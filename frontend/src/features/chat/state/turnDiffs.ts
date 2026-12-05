@@ -42,7 +42,20 @@ export function extractTurnDiffs(message: ChatMessage): TurnDiffItem[] {
       const body = match[2] ?? "";
       const lines = body.split("\n");
       if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
-      const linesAdded = Math.max(1, lines.length);
+      const langLower = rawLang.toLowerCase().split(/\s+/)[0] ?? "";
+      const isDiff = langLower === "diff" || langLower === "patch" || langLower === "udiff";
+      let linesAdded = Math.max(1, lines.length);
+      let linesRemoved: number | undefined;
+      if (isDiff) {
+        const added = lines.filter(
+          (line) => line.startsWith("+") && !line.startsWith("+++")
+        ).length;
+        const removed = lines.filter(
+          (line) => line.startsWith("-") && !line.startsWith("---")
+        ).length;
+        linesAdded = added;
+        if (removed > 0) linesRemoved = removed;
+      }
       const { kind, title } = labelVisualFence(rawLang);
       const numberedTitle = `${title} #${index}`;
       items.push({
@@ -52,6 +65,7 @@ export function extractTurnDiffs(message: ChatMessage): TurnDiffItem[] {
         kind,
         ...(rawLang ? { language: rawLang.split(/\s+/)[0] } : {}),
         linesAdded,
+        ...(linesRemoved !== undefined ? { linesRemoved } : {}),
         preview: body.trimEnd(),
       });
       seenTitles.add(numberedTitle.toLowerCase());
@@ -69,7 +83,7 @@ export function extractTurnDiffs(message: ChatMessage): TurnDiffItem[] {
         title: file,
         kind: "file",
         linesAdded: 1,
-        preview: "",
+        preview: `Scratch file written by ${agent.name}: ${file}`,
       });
     }
   }

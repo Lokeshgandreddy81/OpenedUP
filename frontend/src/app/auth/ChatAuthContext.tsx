@@ -86,7 +86,13 @@ export const ChatAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setUser(null);
       return;
     }
-    await logout();
+    try {
+      await logout();
+    } catch (error) {
+      setSignInError(error instanceof Error ? error.message : "Sign-out failed. Please try again.");
+    } finally {
+      setUser(null);
+    }
   }, []);
 
   const getIdToken = useCallback(() => getSupabaseAccessToken(), []);
