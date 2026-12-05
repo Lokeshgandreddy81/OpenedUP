@@ -877,6 +877,10 @@ test.describe("comparison workspace integration", () => {
     await expect(guide.getByText("Added capacity can protect the date.")).toBeVisible();
     await checkOverflow(guide, 375);
     const continueButton = guide.getByRole("button", { name: "Continue with these answers" });
+    const messageLog = page.getByRole("log", { name: "Chat messages" });
+    await messageLog.evaluate((element) => {
+      element.scrollTop = 0;
+    });
     const jumpToLatest = page.getByRole("button", { name: "Jump to latest message" });
     await expect(jumpToLatest).toBeVisible();
     const continueBounds = await continueButton.boundingBox();
