@@ -39,7 +39,7 @@ export function ThinkingProgressIndicator({
           type="button"
           onClick={() => setIsExpanded((open) => !open)}
           aria-expanded={isExpanded}
-          className="inline-flex min-w-0 items-center gap-2.5 rounded-full py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="inline-flex min-w-0 items-center gap-2.5 rounded-[6px] py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
         >
           {!collapseAfterResponse && (
             <span className="opencode-spinner shrink-0" aria-hidden="true">

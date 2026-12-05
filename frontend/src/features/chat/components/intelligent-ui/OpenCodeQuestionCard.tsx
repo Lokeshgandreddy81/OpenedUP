@@ -18,11 +18,11 @@ export const OpenCodeQuestionCard: React.FC<OpenCodeQuestionCardProps> = ({
 }) => {
   return (
     <div className={`isolate flex flex-col ${className}`} data-opencode-question-card="true">
-      <div className="relative z-[1] flex min-h-0 flex-col gap-3 rounded-[10px] bg-white px-3.5 py-2.5 pb-3 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]">
+      <div className="relative z-[1] flex min-h-0 flex-col gap-3 rounded-[10px] bg-[var(--surface-base,#ffffff)] px-3.5 py-2.5 pb-3 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]">
         {children}
       </div>
       {footer ? (
-        <div className="relative z-0 -mt-[9px] flex flex-wrap items-center justify-between gap-2 rounded-b-[10px] border-[0.5px] border-[rgba(0,0,0,0.10)] bg-[#fafafa] px-2 pt-[16px] pb-[8px]">
+        <div className="relative z-0 -mt-[9px] flex flex-wrap items-center justify-between gap-2 rounded-b-[10px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.10))] bg-[var(--surface-raised,#fafafa)] px-2 pt-[16px] pb-[8px]">
           {footer}
         </div>
       ) : null}
@@ -100,17 +100,17 @@ export const OpenCodeQuestionOption: React.FC<OpenCodeQuestionOptionProps> = ({
       onClick={onClick}
       className={`group flex w-full items-start gap-2 rounded-[6px] border-0 p-[10px] text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] disabled:cursor-not-allowed disabled:opacity-50 ${
         picked
-          ? "bg-[#f2f2f2] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]"
-          : "bg-white shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] hover:bg-[#fafafa]"
+          ? "bg-[var(--surface-inset,#f2f2f2)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]"
+          : "bg-[var(--surface-base,#ffffff)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] hover:bg-[var(--surface-raised,#fafafa)]"
       }`}
     >
       <OpenCodeQuestionMark picked={picked} multi={multi} />
       <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
-        <span className="text-[13px] font-[440] leading-[1.4] tracking-[-0.04px] text-[#161616] [overflow-wrap:anywhere]">
+        <span className="text-[13px] font-[440] leading-[1.4] tracking-[-0.04px] text-[var(--text-strong,#161616)] [overflow-wrap:anywhere]">
           <bdi>{label}</bdi>
         </span>
         {description ? (
-          <span className="text-[12px] font-[440] leading-[1.35] tracking-[0.05px] text-[#5c5c5c] [overflow-wrap:anywhere]">
+          <span className="text-[12px] font-[440] leading-[1.35] tracking-[0.05px] text-[var(--text-weak,#5c5c5c)] [overflow-wrap:anywhere]">
             <bdi>{description}</bdi>
           </span>
         ) : null}
@@ -179,10 +179,10 @@ export const OpenCodeQuestionProgress: React.FC<OpenCodeQuestionProgressProps> =
 };
 
 export const OPENCODE_QUESTION_GHOST_BTN =
-  "inline-flex items-center justify-center rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-[13px] font-[530] text-[#5c5c5c] transition-colors hover:bg-black/[0.04] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex items-center justify-center rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-[13px] font-[530] text-[var(--text-weak,#5c5c5c)] transition-colors hover:bg-black/[0.04] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] disabled:cursor-not-allowed disabled:opacity-45";
 
 export const OPENCODE_QUESTION_NEUTRAL_BTN =
-  "inline-flex items-center justify-center rounded-[6px] border-0 bg-white px-3 py-1.5 text-[13px] font-[530] text-[#161616] shadow-[0_0_0_0.5px_rgba(0,0,0,0.14),0_1px_1.5px_0_rgba(0,0,0,0.10)] transition-colors hover:bg-[#f2f2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] disabled:cursor-not-allowed disabled:bg-[#f2f2f2] disabled:text-[#808080] disabled:shadow-none";
+  "inline-flex items-center justify-center rounded-[6px] border-0 bg-[var(--surface-base,#ffffff)] px-3 py-1.5 text-[13px] font-[530] text-[var(--text-strong,#161616)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.14),0_1px_1.5px_0_rgba(0,0,0,0.10)] transition-colors hover:bg-[var(--surface-inset,#f2f2f2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] disabled:cursor-not-allowed disabled:bg-[var(--surface-inset,#f2f2f2)] disabled:text-[var(--text-muted,#808080)] disabled:shadow-none";
 
 export const OPENCODE_QUESTION_CONTRAST_BTN =
   "inline-flex items-center justify-center rounded-[6px] border-0 bg-[#242424] px-3 py-1.5 text-[13px] font-[530] text-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.14),0_1px_1.5px_0_rgba(0,0,0,0.10)] transition-colors hover:bg-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] disabled:cursor-not-allowed disabled:bg-[#f2f2f2] disabled:text-[#808080] disabled:shadow-none";
