@@ -18,10 +18,10 @@ export interface ConversationScrubberProps {
 }
 
 const DASH_TIER_CLASSES: Record<ScrubberDashTier, string> = {
-  hovered: "h-[2px] w-[22px] bg-[#171717]",
-  neighbor: "h-[2px] w-[14px] bg-[#8f8f8f]",
-  active: "h-[2px] w-[18px] bg-[#171717]",
-  idle: "h-[1.5px] w-[10px] bg-[#d4d4d4] group-hover/rail:bg-[#b5b5b5]",
+  hovered: "h-[2px] w-[22px] bg-[var(--text-strong,#161616)]",
+  neighbor: "h-[2px] w-[14px] bg-[var(--text-muted,#808080)]",
+  active: "h-[2px] w-[18px] bg-[var(--text-strong,#161616)]",
+  idle: "h-[1.5px] w-[10px] bg-[var(--border-weak,rgba(0,0,0,0.16))] group-hover/rail:bg-[var(--text-muted,#808080)]",
 };
 
 /**

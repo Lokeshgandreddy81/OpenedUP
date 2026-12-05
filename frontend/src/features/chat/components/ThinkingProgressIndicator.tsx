@@ -39,7 +39,7 @@ export function ThinkingProgressIndicator({
           type="button"
           onClick={() => setIsExpanded((open) => !open)}
           aria-expanded={isExpanded}
-          className="inline-flex min-w-0 items-center gap-2.5 rounded-full py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="inline-flex min-w-0 items-center gap-2.5 rounded-[6px] py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
         >
           {!collapseAfterResponse && (
             <span className="opencode-spinner shrink-0" aria-hidden="true">
@@ -185,12 +185,12 @@ export function ThinkingProgressIndicator({
                 <li
                   key={task.id}
                   aria-current={isCurrent ? "step" : undefined}
-                  className={`flex min-h-10 items-center gap-3 border-b border-neutral-100 px-2 py-2 transition-colors ${
+                  className={`flex min-h-9 items-center gap-3 border-b border-black/[0.05] px-2 py-1.5 transition-colors ${
                     isCurrent
-                      ? "border-l-2 border-l-neutral-950 text-neutral-950 font-medium"
+                      ? "border-l-2 border-l-[#161616] text-[#161616] font-[530]"
                       : isDone
-                        ? "text-neutral-500 font-normal"
-                        : "text-neutral-700 font-normal"
+                        ? "text-[#808080] font-[440]"
+                        : "text-[#5c5c5c] font-[440]"
                   }`}
                 >
                   {/* Status Indicator Icon */}
@@ -200,7 +200,10 @@ export function ThinkingProgressIndicator({
                         <Check size={11} strokeWidth={2.5} />
                       </span>
                     ) : isCurrent ? (
-                      <span className="h-2 w-2 rounded-full bg-blue-600" aria-label="In progress" />
+                      <span
+                        className="h-2 w-2 rounded-full bg-[#3b5cf6]"
+                        aria-label="In progress"
+                      />
                     ) : (
                       <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border-0 bg-[#f2f2f2] text-[9px] font-mono text-[#808080] tabular-nums">
                         {index + 1}
@@ -209,15 +212,15 @@ export function ThinkingProgressIndicator({
                   </div>
 
                   <span
-                    className={`min-w-0 flex-1 text-sm leading-5 tracking-tight ${
-                      isDone ? "line-through text-neutral-500 decoration-neutral-400" : ""
+                    className={`min-w-0 flex-1 text-[13px] leading-5 tracking-[-0.04px] ${
+                      isDone ? "line-through text-[#808080] decoration-[#c9c9c9]" : ""
                     }`}
                   >
                     {task.title}
                   </span>
 
                   {isCurrent && (
-                    <span className="shrink-0 rounded-full border-0 bg-[#f2f2f2] px-2 py-1 text-[11px] font-medium text-[#5c5c5c]">
+                    <span className="shrink-0 rounded-[5px] border-0 bg-[#fafafa] px-2 py-0.5 text-[11px] font-[440] text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
                       In progress
                     </span>
                   )}

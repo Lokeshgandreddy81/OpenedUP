@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import process from "node:process";
 
 export type BackgroundRunStatus = "running" | "completed" | "failed" | "cancelled" | "interrupted";
 
@@ -32,6 +33,17 @@ function hashSteerToken(token?: string): string | undefined {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (code === "EPERM") return true;
+    return false;
+  }
+}
+
 export function resolveBackgroundRunTimeoutMs(
   env: Record<string, string | undefined> = process.env
 ): number {
@@ -43,16 +55,31 @@ export function resolveBackgroundRunTimeoutMs(
 }
 
 export function resolveCheckpointDir(overrideDir?: string): string {
-  return (
-    overrideDir?.trim() ||
-    process.env["CHAT_RUN_CHECKPOINT_DIR"]?.trim() ||
-    path.join(os.tmpdir(), "openedup-chat-runs")
-  );
+  const explicit = overrideDir?.trim() || process.env["CHAT_RUN_CHECKPOINT_DIR"]?.trim();
+  if (explicit) return explicit;
+  const xdgStateHome = process.env["XDG_STATE_HOME"]?.trim();
+  if (xdgStateHome) {
+    return path.join(xdgStateHome, "sara", "chat-runs");
+  }
+  if (process.env["NODE_ENV"] === "production") {
+    return path.join(process.cwd(), ".sara-state", "chat-runs");
+  }
+  return path.join(os.tmpdir(), "openedup-chat-runs");
+}
+
+function resolveSafeCheckpointPaths(
+  runId: string,
+  dir?: string
+): { dir: string; filePath: string } | null {
+  if (!SAFE_RUN_ID_RE.test(runId)) return null;
+  const rootDir = path.resolve(resolveCheckpointDir(dir));
+  const filePath = path.resolve(rootDir, `${runId}.run.json`);
+  if (!filePath.startsWith(rootDir + path.sep)) return null;
+  return { dir: rootDir, filePath };
 }
 
 function checkpointFilePath(runId: string, dir?: string): string | null {
-  if (!SAFE_RUN_ID_RE.test(runId)) return null;
-  return path.join(resolveCheckpointDir(dir), `${runId}.run.json`);
+  return resolveSafeCheckpointPaths(runId, dir)?.filePath ?? null;
 }
 
 function readCheckpointRaw(filePath: string): BackgroundRunCheckpoint | null {
@@ -73,13 +100,18 @@ export function writeBackgroundRunCheckpoint(
   checkpoint: BackgroundRunCheckpoint,
   checkpointDir?: string
 ): void {
-  const filePath = checkpointFilePath(checkpoint.runId, checkpointDir);
-  if (!filePath) return;
+  const resolved = resolveSafeCheckpointPaths(checkpoint.runId, checkpointDir);
+  if (!resolved) return;
+  const tmpFileName = `${checkpoint.runId}.run.json.${process.pid}.${Date.now()}.tmp`;
+  const tmpPath = path.resolve(resolved.dir, tmpFileName);
+  if (!tmpPath.startsWith(resolved.dir + path.sep)) return;
   try {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(checkpoint, null, 2), "utf8");
-    fs.renameSync(tmpPath, filePath);
+    fs.mkdirSync(resolved.dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(tmpPath, JSON.stringify(checkpoint, null, 2), {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+    fs.renameSync(tmpPath, resolved.filePath);
   } catch {
     // Best-effort persistence: never crash an active run on read-only FS.
   }
@@ -130,6 +162,10 @@ export function recoverInterruptedBackgroundRuns(params?: {
     const cp = readCheckpointRaw(fullPath);
     if (!cp || cp.status !== "running") continue;
     if (cp.processPid === currentPid) continue;
+    // Only recover checkpoints owned by a process that is actually gone. A running
+    // checkpoint owned by a live process (e.g. another replica on a shared host) must
+    // not be marked interrupted by this process starting up.
+    if (isProcessAlive(cp.processPid)) continue;
     const updated: BackgroundRunCheckpoint = {
       ...cp,
       status: "interrupted",

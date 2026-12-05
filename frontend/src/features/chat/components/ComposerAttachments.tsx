@@ -224,7 +224,7 @@ export const ComposerAttachments: React.FC<ComposerAttachmentsProps> = ({
                 }}
                 aria-label={`Preview ${file.name}`}
                 title={canPreview ? `Click to preview: ${file.name}` : file.name}
-                className={`flex w-full min-w-0 !min-h-0 flex-col gap-0.5 border-0 bg-transparent p-0 text-left ${
+                className={`flex w-full min-w-0 max-lg:min-h-[44px] lg:!min-h-0 flex-col justify-center gap-0.5 border-0 bg-transparent p-0 text-left ${
                   canPreview ? "cursor-pointer" : "cursor-default"
                 }`}
               >
@@ -244,7 +244,7 @@ export const ComposerAttachments: React.FC<ComposerAttachmentsProps> = ({
                   }
                   onRemoveAttachment(file.id);
                 }}
-                className="absolute -top-1.5 -right-1.5 z-10 flex !h-[18px] !w-[18px] !min-h-0 !min-w-0 items-center justify-center rounded-full bg-neutral-500/85 p-0 text-white shadow-xs ring-2 ring-white transition-colors hover:bg-neutral-700 cursor-pointer border-0"
+                className="absolute -top-1.5 -right-1.5 z-10 flex max-lg:!h-11 max-lg:!w-11 max-lg:min-h-[44px] max-lg:min-w-[44px] lg:!h-[18px] lg:!w-[18px] lg:!min-h-0 lg:!min-w-0 items-center justify-center rounded-full bg-neutral-500/85 p-0 text-white shadow-xs ring-2 ring-white transition-colors hover:bg-neutral-700 cursor-pointer border-0"
                 aria-label={`Remove ${file.name}`}
                 title={`Remove ${file.name}`}
               >

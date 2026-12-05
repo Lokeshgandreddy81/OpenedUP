@@ -185,6 +185,30 @@ test("classifyToolAction maps read-only, write, bash, MCP/network, and project/c
   assert.equal(projectRead.sandboxScope, "read_only");
 });
 
+test("classifyToolAction treats run_workflow as code execution (sandbox_exec)", () => {
+  const classified = classifyToolAction("run_workflow", {
+    Description: "Audit the repository",
+    Script: "print('hi')",
+  });
+  assert.equal(classified.action, "sandbox_exec");
+  assert.equal(classified.actionKind, "sandbox_exec");
+  assert.equal(classified.sandboxScope, "workspace");
+  assert.equal(classified.resource, "Audit the repository");
+  assert.match(classified.summary, /Run Python workflow/);
+});
+
+test("classifyToolAction requires user approval for scheduled workflow creation (schedule)", () => {
+  const classified = classifyToolAction("schedule", {
+    Prompt: "Nightly audit",
+    CronExpression: "0 2 * * *",
+  });
+  assert.notEqual(classified.action, "orchestration_control");
+  assert.equal(classified.action, "workspace_write");
+  assert.equal(classified.actionKind, "workspace_write");
+  assert.equal(classified.sandboxScope, "workspace");
+  assert.match(classified.summary, /Schedule workflow/);
+});
+
 test("createRunPermissionCoordinator handles allow, deny, ask suspension, session remember, and owner checks", async () => {
   const emitted: ChatPermissionRequest[] = [];
   const coordinator = createRunPermissionCoordinator({

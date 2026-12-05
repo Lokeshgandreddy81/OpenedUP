@@ -16,12 +16,12 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({ sources, onClose }) 
       role="region"
       aria-label="Turn sources"
       data-testid="turn-sources-panel"
-      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-neutral-200 bg-white text-neutral-900 shadow-2xl"
+      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-black/[0.08] bg-[#fafafa] text-[#161616] shadow-[0_12px_40px_-12px_rgba(0,0,0,0.12)]"
     >
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-neutral-100 px-5 py-3.5">
+      <header className="flex shrink-0 items-center justify-between gap-3 px-5 py-3.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="font-serif text-lg font-medium text-neutral-950">Sources</h2>
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-700 tabular-nums">
+          <h2 className="text-[14px] font-medium tracking-[-0.01em] text-[#161616]">Sources</h2>
+          <span className="rounded-[5px] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] tabular-nums">
             {sources.length}
           </span>
         </div>
@@ -29,16 +29,16 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({ sources, onClose }) 
           type="button"
           onClick={onClose}
           aria-label="Close sources panel"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 border-0 bg-transparent"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border-0 bg-transparent text-[#808080] transition-colors hover:bg-black/[0.05] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] cursor-pointer"
         >
-          <X size={16} />
+          <X size={15} />
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 space-y-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 space-y-4">
         {webSources.length > 0 && (
           <section aria-label="Web sources" className="space-y-1.5">
-            <h3 className="px-1 text-[11px] font-medium uppercase tracking-wider text-neutral-500">
+            <h3 className="px-1 text-[11px] font-medium text-[#808080]">
               Web ({webSources.length})
             </h3>
             <ul className="space-y-1.5">
@@ -48,21 +48,21 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({ sources, onClose }) 
                     href={src.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="group flex items-start gap-2.5 rounded-2xl border border-neutral-200 bg-white px-3.5 py-2.5 text-xs transition-colors hover:bg-neutral-50"
+                    className="group flex items-start gap-2.5 rounded-[8px] bg-white px-3 py-2.5 text-[13px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#f2f2f2]"
                   >
                     <Globe
                       size={14}
-                      className="mt-0.5 shrink-0 text-neutral-400 group-hover:text-neutral-700"
+                      className="mt-0.5 shrink-0 text-[#808080] group-hover:text-[#161616]"
                     />
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="truncate font-medium text-neutral-900">{src.title}</p>
-                      <p className="truncate text-[11px] text-neutral-500">
+                      <p className="truncate font-medium text-[#161616]">{src.title}</p>
+                      <p className="truncate text-[12px] text-[#5c5c5c]">
                         {src.snippet || src.url}
                       </p>
                     </div>
                     <ArrowUpRight
                       size={13}
-                      className="mt-0.5 shrink-0 text-neutral-400 group-hover:text-neutral-800"
+                      className="mt-0.5 shrink-0 text-[#808080] group-hover:text-[#161616]"
                     />
                   </a>
                 </li>
@@ -73,20 +73,20 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({ sources, onClose }) 
 
         {contextSources.length > 0 && (
           <section aria-label="Context sources" className="space-y-1.5">
-            <h3 className="px-1 text-[11px] font-medium uppercase tracking-wider text-neutral-500">
+            <h3 className="px-1 text-[11px] font-medium text-[#808080]">
               Attached context ({contextSources.length})
             </h3>
             <ul className="space-y-1.5">
               {contextSources.map((src, idx) => (
                 <li
                   key={`${src.title}-${idx}`}
-                  className="flex items-start gap-2.5 rounded-2xl border border-neutral-200 bg-neutral-50/70 px-3.5 py-2.5 text-xs"
+                  className="flex items-start gap-2.5 rounded-[8px] bg-white px-3 py-2.5 text-[13px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08)]"
                 >
-                  <FileText size={14} className="mt-0.5 shrink-0 text-neutral-500" />
+                  <FileText size={14} className="mt-0.5 shrink-0 text-[#808080]" />
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <p className="truncate font-medium text-neutral-900">{src.title}</p>
+                    <p className="truncate font-medium text-[#161616]">{src.title}</p>
                     {src.snippet && (
-                      <p className="line-clamp-2 text-[11px] text-neutral-500">{src.snippet}</p>
+                      <p className="line-clamp-2 text-[12px] text-[#5c5c5c]">{src.snippet}</p>
                     )}
                   </div>
                 </li>

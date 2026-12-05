@@ -33,7 +33,13 @@ export default defineConfig({
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
   webServer: {
-    command: "VITE_E2E_MOCK_AUTH=true npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
+    command: "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
+    env: {
+      ...process.env,
+      VITE_E2E_MOCK_AUTH: "true",
+      VITE_SUPABASE_URL: "https://mobile-test.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "mobile-test-anon-key",
+    },
     url: "http://127.0.0.1:4173/",
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,

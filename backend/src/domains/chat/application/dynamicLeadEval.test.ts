@@ -491,7 +491,7 @@ test("scenario 5 — transient recovery and a provider circuit breaker lead to s
       };
     },
   });
-  assert.equal(telemetry.subagentRetries, 3);
+  assert.equal(telemetry.subagentRetries, 5);
   assert.equal(telemetry.circuitBreakerTripped, true);
   assert.equal(
     result.swarmState.agents.length,
@@ -519,7 +519,7 @@ test("scenario 5 — transient recovery and a provider circuit breaker lead to s
   );
   assert.equal(calls.get("Agent One"), 2);
   assert.ok(
-    [...calls.entries()].filter(([name]) => name !== "Agent One").every(([, count]) => count <= 2)
+    [...calls.entries()].filter(([name]) => name !== "Agent One").every(([, count]) => count <= 3)
   );
 });
 

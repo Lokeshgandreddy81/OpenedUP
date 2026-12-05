@@ -48,15 +48,17 @@ export async function uploadBlobForProcessing(
     },
     expectedUserId
   );
-  const data = (await response.json().catch(() => ({}))) as {
-    bucket?: string;
-    path?: string;
-    token?: string;
-    error?: string;
-  };
-  if (!response.ok || !data.bucket || !data.path || !data.token) {
-    throw new Error(data.error || `Could not prepare ${fileName} for upload.`);
+  const raw: unknown = await response.json().catch(() => null);
+  const record =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  const bucket = typeof record?.bucket === "string" ? record.bucket : "";
+  const objectKey = typeof record?.path === "string" ? record.path : "";
+  const token = typeof record?.token === "string" ? record.token : "";
+  const errorMsg = typeof record?.error === "string" ? record.error : "";
+  if (!response.ok || !bucket || !objectKey || !token) {
+    throw new Error(errorMsg || `Could not prepare ${fileName} for upload.`);
   }
+  const data = { bucket, path: objectKey, token };
 
   if (signal?.aborted) throw new DOMException("Upload cancelled", "AbortError");
   if (signal) {

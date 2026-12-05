@@ -2,7 +2,12 @@
 useDefault = true
 
 [allowlist]
-description = "Firebase public client configuration identifiers"
+description = "Legacy Firebase public client API key and public retired-key SHA-256 fingerprint"
 paths = [
   '''frontend/firebase-applet-config\.json''',
+]
+regexTarget = "match"
+regexes = [
+  '''AIza[0-9A-Za-z_-]{35}''',
+  '''9d7104e48ba641f587fb04ab5e6bba92c3283da59de9a87996e5b6f0f7d57682''',
 ]

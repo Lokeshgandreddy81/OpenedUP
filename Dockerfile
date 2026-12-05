@@ -37,12 +37,12 @@ WORKDIR /app/backend
 ENV NODE_ENV=production
 ENV PORT=80
 ENV OPENEDUP_CONTAINER_RUNTIME=1
-ENV BYOK_ENCRYPTION_KEY=dJqdnSa4/hGW31mu6JBNwrDTB6zWt3X86hNpt4K8FWs=
 ENV CHAT_DB_PATH=/var/lib/openedup/chat.sqlite
 ENV TRUST_PROXY=1
-ENV SUPABASE_URL=https://dyacrtaynuucwxtzzivk.supabase.co
-ENV SUPABASE_PUBLISHABLE_KEY=sb_publishable_Pu95s04DqvEEL2nXbqaE2A_4t91j7JH
-ENV SUPABASE_ANON_KEY=sb_publishable_Pu95s04DqvEEL2nXbqaE2A_4t91j7JH
+# Secrets MUST be injected at runtime (Vercel Project Settings / container env).
+# Never bake BYOK_ENCRYPTION_KEY, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY or
+# SUPABASE_ANON_KEY into the image: image layers and git history are not secret.
+# See .env.example and DEPLOY.md for the required production variables.
 ENV PATH="/opt/pdf-venv/bin:${PATH}"
 ENV PYTHONPATH="/app"
 ENV CHAPTER_ENGINE_V2_ENABLED=true

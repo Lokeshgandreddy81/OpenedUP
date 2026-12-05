@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import test from "node:test";
 import {
   clearInMemoryReplaysForTest,
@@ -389,6 +390,38 @@ test("chaos: decoupled background run checkpoints persist progress and recover s
     assert.equal(recovered[0]?.recoverable, true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("chaos: decoupled background run recovery skips running checkpoints owned by live processes", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sara-bg-run-"));
+  const child = spawn("sleep", ["30"], { stdio: "ignore" });
+  const livePid = child.pid ?? 0;
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, "bg-run-live-03.run.json"),
+      JSON.stringify({
+        runId: "bg-run-live-03",
+        ownerId: "user-1",
+        conversationId: "conv-1",
+        model: "claude-sonnet-4-6",
+        status: "running",
+        phase: "deliberating",
+        lastEventSeq: 3,
+        processPid: livePid,
+        startedAt: Date.now() - 10_000,
+        updatedAt: Date.now() - 5_000,
+      }),
+      "utf8"
+    );
+    const recoveredLive = recoverInterruptedBackgroundRuns({
+      checkpointDir: tmpDir,
+      currentPid: process.pid,
+    });
+    assert.equal(recoveredLive.length, 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    if (child.pid) child.kill("SIGKILL");
   }
 });
 

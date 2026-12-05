@@ -141,20 +141,19 @@ export const ComposerAutocompleteMenu: React.FC<ComposerAutocompleteMenuProps> =
     <div
       data-testid="composer-autocomplete-menu"
       data-query={query}
-      className={`absolute left-0 right-0 z-50 max-w-md rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-1.5 text-[12px] select-none max-md:left-0 max-md:right-0 max-md:max-w-none ${
+      className={`absolute left-0 right-0 z-50 max-w-md overflow-hidden rounded-[10px] border-0 bg-white text-[12px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] select-none max-md:left-0 max-md:right-0 max-md:max-w-none ${
         placement === "up" ? "bottom-full mb-2" : "top-full mt-2"
       }`}
     >
-      <div className="px-2.5 pt-1 pb-1.5 text-[11px] font-medium text-neutral-400 border-b border-neutral-100 mb-1 flex items-center justify-between">
+      <div className="px-3 pt-2 pb-1.5 text-[11px] font-medium text-[#808080] border-b border-black/[0.06] flex items-center justify-between">
         <span>{kind === "slash" ? "Commands" : "Add context"}</span>
-        <span className="hidden sm:inline">↑↓ navigate · ↵ select · esc</span>
       </div>
 
       <div
         role="listbox"
         id={id}
         aria-label={kind === "slash" ? "Slash commands" : "Context mentions"}
-        className="max-h-[min(260px,42dvh)] overflow-y-auto cool-scrollbar space-y-0.5"
+        className="max-h-[min(260px,42dvh)] overflow-y-auto cool-scrollbar space-y-0.5 p-1.5"
       >
         {itemCount === 0 ? (
           <div className="px-2.5 py-2 text-[12px] text-neutral-500">
@@ -185,14 +184,14 @@ export const ComposerAutocompleteMenu: React.FC<ComposerAutocompleteMenuProps> =
                     onSelectCommand(command);
                   }
                 }}
-                className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2.5 transition-colors border-0 focus-visible:outline-none ${
+                className={`w-full text-left px-2.5 py-2 rounded-[8px] flex items-center justify-between gap-2.5 transition-colors border-0 focus-visible:outline-none ${
                   isDisabled
                     ? isActive
-                      ? "bg-neutral-50 text-neutral-400 cursor-not-allowed"
-                      : "text-neutral-400 cursor-not-allowed"
+                      ? "bg-[#fafafa] text-[#808080] cursor-not-allowed"
+                      : "text-[#808080] cursor-not-allowed"
                     : isActive
-                      ? "bg-neutral-100 text-neutral-900 cursor-pointer"
-                      : "text-neutral-700 hover:bg-neutral-50 cursor-pointer"
+                      ? "bg-[#f2f2f2] text-[#161616] cursor-pointer"
+                      : "text-[#5c5c5c] hover:bg-[#fafafa] cursor-pointer"
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -243,10 +242,8 @@ export const ComposerAutocompleteMenu: React.FC<ComposerAutocompleteMenuProps> =
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseEnter={() => onHoverIndex(index)}
                 onClick={() => onSelectMention(item)}
-                className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2.5 transition-colors border-0 cursor-pointer focus-visible:outline-none ${
-                  isActive
-                    ? "bg-neutral-100 text-neutral-900"
-                    : "text-neutral-700 hover:bg-neutral-50"
+                className={`w-full text-left px-2.5 py-2 rounded-[8px] flex items-center justify-between gap-2.5 transition-colors border-0 cursor-pointer focus-visible:outline-none ${
+                  isActive ? "bg-[#f2f2f2] text-[#161616]" : "text-[#5c5c5c] hover:bg-[#fafafa]"
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -261,10 +258,10 @@ export const ComposerAutocompleteMenu: React.FC<ComposerAutocompleteMenuProps> =
                   </div>
                 </div>
                 <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                  className={`shrink-0 rounded-[5px] px-2 py-0.5 text-[10px] font-medium ${
                     isActive
-                      ? "bg-white text-neutral-600 ring-1 ring-neutral-200/80"
-                      : "bg-neutral-100 text-neutral-500"
+                      ? "bg-white text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)]"
+                      : "bg-[#fafafa] text-[#808080]"
                   }`}
                 >
                   {MENTION_CATEGORY_LABELS[item.category]}
@@ -273,6 +270,9 @@ export const ComposerAutocompleteMenu: React.FC<ComposerAutocompleteMenuProps> =
             );
           })
         )}
+      </div>
+      <div className="hidden sm:flex items-center justify-between border-t border-black/[0.06] bg-[#fafafa] px-3 py-1.5 text-[11px] text-[#808080]">
+        <span>↑↓ Navigate · ↵ Select · Esc Close</span>
       </div>
     </div>
   );

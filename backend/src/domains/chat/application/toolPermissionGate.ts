@@ -128,8 +128,6 @@ const ORCHESTRATION_CONTROL_TOOLS = new Set([
   "swarm",
   "swarm_board_post",
   "ask_question",
-  "run_workflow",
-  "schedule",
   "manage_schedules",
   "Subagent",
   "post_note",
@@ -502,6 +500,32 @@ export function classifyToolAction(
         toolName === "web_search"
           ? `Perform read-only web search for "${normalizeSingleLine(resource, 120)}".`
           : `Inspect read-only resource "${normalizeSingleLine(resource, 120)}" via ${toolName}.`,
+    };
+  }
+
+  if (toolName === "run_workflow") {
+    // Arbitrary Python execution is code execution, not mere orchestration.
+    const resource = firstString(input, ["Description", "ScriptPath"]) ?? "python workflow";
+    return {
+      action: "sandbox_exec",
+      resource,
+      actionKind: "sandbox_exec",
+      sandboxScope: "workspace",
+      summary: `Run Python workflow: ${normalizeSingleLine(resource, 160)}`,
+    };
+  }
+
+  if (toolName === "schedule") {
+    // Creating persistent recurring schedules is a state-mutating action and
+    // must require explicit user approval rather than auto-allow.
+    const resource =
+      firstString(input, ["CronExpression", "DurationSeconds", "Prompt"]) ?? "schedule";
+    return {
+      action: "workspace_write",
+      resource,
+      actionKind: "workspace_write",
+      sandboxScope: "workspace",
+      summary: "Schedule workflow: " + normalizeSingleLine(resource, 160),
     };
   }
 

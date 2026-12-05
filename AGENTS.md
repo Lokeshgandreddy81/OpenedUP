@@ -56,7 +56,8 @@ Full protocols, escalation rules, Sara update guidelines, and copy-ready templat
 
 5. **Commit & Push Authority (Atomic):**
    - Workers stage and commit only the files belonging to their verified atomic piece on their task branch (never staging the full dirty working tree and never pushing directly to `origin/main`).
-   - Remote pushes to `origin/main` are restricted to the Coordinator/release path (see [ORCHESTRATOR.md](ORCHESTRATOR.md) and the open release-policy note in [docs/multi-agent-workflow.md](docs/multi-agent-workflow.md)).
+   - Remote pushes to `origin/main` are restricted to the Coordinator/release path, which is now machine-enforced in `scripts/autonomous-sync.mjs`: only the Executive Orchestrator (`sara-executive-orchestrator`) may publish, with an explicit `--publish` flag, a provisioned `SARA_RELEASE_TOKEN` (≥32 chars, release-job-only), and inside the daily 20:00–20:15 IST window. The engine fails closed without every factor.
+   - See [ORCHESTRATOR.md](ORCHESTRATOR.md) and [docs/multi-agent-workflow.md](docs/multi-agent-workflow.md) for the single authoritative release policy.
 
 6. **Updates to Sara (Stakeholder):**
    - Only the Coordinator sends updates to Sara (at kickoff, meaningful progress, blockers/plan changes, verification, and completion).

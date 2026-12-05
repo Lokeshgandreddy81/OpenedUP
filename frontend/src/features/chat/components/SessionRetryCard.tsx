@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Square } from "lucide-react";
 import type { TurnRetryState } from "../state/turnPhase";
+import { OPENCODE_QUESTION_NEUTRAL_BTN } from "./intelligent-ui/OpenCodeQuestionCard";
 
 interface SessionRetryCardProps {
   retry: TurnRetryState;
@@ -33,24 +34,25 @@ export const SessionRetryCard: React.FC<SessionRetryCardProps> = ({ retry, onCan
     <div
       role="status"
       aria-live="polite"
-      className="mt-2 flex items-start justify-between gap-3 rounded-2xl border border-neutral-200 bg-neutral-50/90 px-3.5 py-2.5 text-xs text-neutral-900"
+      className="mt-2 flex items-start justify-between gap-3 rounded-[10px] bg-white px-3.5 py-2.5 text-[13px] text-[#161616] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_-1px_rgba(0,0,0,0.08)]"
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        <AlertTriangle size={15} className="mt-0.5 shrink-0 text-neutral-700" strokeWidth={2} />
+        <AlertTriangle size={14} className="mt-0.5 shrink-0 text-[#5c5c5c]" strokeWidth={1.8} />
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="truncate font-medium text-neutral-900" title={retry.message}>
+          <p
+            className="truncate text-[13px] font-[530] tracking-[-0.04px] text-[#161616]"
+            title={retry.message}
+          >
             {truncatedMessage}
           </p>
-          <p className="animate-pulse text-[11px] font-medium text-neutral-500 tabular-nums">
-            {countdownLabel}
-          </p>
+          <p className="text-[12px] font-[440] text-[#808080] tabular-nums">{countdownLabel}</p>
         </div>
       </div>
       {onCancel && (
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+          className={`${OPENCODE_QUESTION_NEUTRAL_BTN} shrink-0 gap-1.5 px-2.5 py-1 text-[12px]`}
           aria-label="Cancel retry"
         >
           <Square size={10} className="fill-current" />

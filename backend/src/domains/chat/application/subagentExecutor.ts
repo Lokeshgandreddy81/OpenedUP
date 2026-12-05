@@ -2562,6 +2562,8 @@ export function createSubagentToolCoordinator(
     },
   });
 
+  const workflowToolDoomLoopGuard = createDoomLoopGuard();
+
   const workflowReadToolkit = createBuiltinSubagentToolkit({
     authorizedToolNames: ["list_files", "read_file", "search_files", "web_search"],
     conversationId: params.conversationId,
@@ -2633,10 +2635,15 @@ export function createSubagentToolCoordinator(
           isError: true,
         };
       }
-      return params.executeSandboxTool(toolName, toolInput, {
-        workspaceDir: parentWorkspaceDir,
-        conversationId: params.conversationId,
-      });
+      // Route workflow-invoked tools through the shared doom-loop + permission
+      // guard so `call_tool` is subject to the same authorization as tools invoked
+      // through the normal tool loop.
+      return executeGuardedChildTool(workflowToolDoomLoopGuard, toolName, toolInput, signal, () =>
+        params.executeSandboxTool(toolName, toolInput, {
+          workspaceDir: parentWorkspaceDir,
+          conversationId: params.conversationId,
+        })
+      );
     },
   });
 

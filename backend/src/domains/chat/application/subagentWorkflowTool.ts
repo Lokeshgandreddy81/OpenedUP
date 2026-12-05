@@ -6,6 +6,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { ChatProgressEvent } from "@charan-interiors/contracts";
 import { classifyProviderFailure } from "../providers/providerErrors.js";
+import { buildWorkflowChildEnv } from "./workflowChildEnv.js";
 
 export const RUN_WORKFLOW_TOOL_DEFINITION = {
   name: "run_workflow",
@@ -771,17 +772,15 @@ export function createWorkflowToolExecutor(
     const bridgeUrl = `http://127.0.0.1:${addr.port}`;
     const child = spawn(pythonBinary, [runnerPath], {
       cwd,
-      env: {
-        ...process.env,
-        PYTHONPATH: process.env["PYTHONPATH"]
-          ? `${tempDir}${path.delimiter}${process.env["PYTHONPATH"]}`
-          : tempDir,
-        SARA_WORKFLOW_BRIDGE_URL: bridgeUrl,
-        SARA_WORKFLOW_BRIDGE_TOKEN: token,
-        SARA_WORKFLOW_ARGS: JSON.stringify(rawArgs ?? {}),
-        SARA_WORKFLOW_SCRIPT_PATH: scriptPath,
-        SARA_WORKFLOW_RESULT_PATH: resultPath,
-      },
+      env: buildWorkflowChildEnv({
+        baseEnv: process.env,
+        tempDir,
+        bridgeUrl,
+        bridgeToken: token,
+        rawArgs: (rawArgs ?? {}) as Record<string, unknown>,
+        scriptPath,
+        resultPath,
+      }),
       stdio: ["ignore", "pipe", "pipe"],
     });
     activeRuns.set(workflowId, { child, controller: runController });

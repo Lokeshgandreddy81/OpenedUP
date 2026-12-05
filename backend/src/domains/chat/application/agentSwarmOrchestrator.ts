@@ -1609,7 +1609,8 @@ async function runAgentSwarmOrchestrationInternal(
       })
       .filter(Boolean)
       .join("\n\n");
-    const auditPrompt = `Audit only these explicit verification triggers: ${verification.triggerReasons.join(", ")}. You are an adversarial auditor, not a peer reviewer. Do not praise, summarize, or rewrite. Check the specialist findings only for direct contradictions, unsupported leaps, or material coverage gaps relevant to the triggers. Return verdict "clean" with an empty issues array when the tension is superficial. Limit issues to four. Each issue must contain kind (contradiction | unsupported_claim | coverage_gap), one-sentence summary, affectedSlots (zero-based specialist indices), and concrete guidanceForSara.\n\n${findings}`;
+    const findingsText = findings.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const auditPrompt = `Audit only these explicit verification triggers: ${verification.triggerReasons.join(", ")}. You are an adversarial auditor, not a peer reviewer. Do not praise, summarize, or rewrite. Check the specialist findings only for direct contradictions, unsupported leaps, or material coverage gaps relevant to the triggers. Return verdict "clean" with an empty issues array when the tension is superficial. Limit issues to four. Each issue must contain kind (contradiction | unsupported_claim | coverage_gap), one-sentence summary, affectedSlots (zero-based specialist indices), and concrete guidanceForSara.\n\n${findingsText}`;
     try {
       const auditResponse = await runWithPhaseLease(
         generateTieredChat(
