@@ -67,9 +67,19 @@ export function resolveCheckpointDir(overrideDir?: string): string {
   return path.join(os.tmpdir(), "openedup-chat-runs");
 }
 
-function checkpointFilePath(runId: string, dir?: string): string | null {
+function resolveSafeCheckpointPaths(
+  runId: string,
+  dir?: string
+): { dir: string; filePath: string } | null {
   if (!SAFE_RUN_ID_RE.test(runId)) return null;
-  return path.join(resolveCheckpointDir(dir), `${runId}.run.json`);
+  const rootDir = path.resolve(resolveCheckpointDir(dir));
+  const filePath = path.resolve(rootDir, `${runId}.run.json`);
+  if (!filePath.startsWith(rootDir + path.sep)) return null;
+  return { dir: rootDir, filePath };
+}
+
+function checkpointFilePath(runId: string, dir?: string): string | null {
+  return resolveSafeCheckpointPaths(runId, dir)?.filePath ?? null;
 }
 
 function readCheckpointRaw(filePath: string): BackgroundRunCheckpoint | null {
@@ -90,16 +100,18 @@ export function writeBackgroundRunCheckpoint(
   checkpoint: BackgroundRunCheckpoint,
   checkpointDir?: string
 ): void {
-  const filePath = checkpointFilePath(checkpoint.runId, checkpointDir);
-  if (!filePath) return;
+  const resolved = resolveSafeCheckpointPaths(checkpoint.runId, checkpointDir);
+  if (!resolved) return;
+  const tmpFileName = `${checkpoint.runId}.run.json.${process.pid}.${Date.now()}.tmp`;
+  const tmpPath = path.resolve(resolved.dir, tmpFileName);
+  if (!tmpPath.startsWith(resolved.dir + path.sep)) return;
   try {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
-    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    fs.mkdirSync(resolved.dir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(tmpPath, JSON.stringify(checkpoint, null, 2), {
       encoding: "utf8",
       mode: 0o600,
     });
-    fs.renameSync(tmpPath, filePath);
+    fs.renameSync(tmpPath, resolved.filePath);
   } catch {
     // Best-effort persistence: never crash an active run on read-only FS.
   }
