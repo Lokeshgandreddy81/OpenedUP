@@ -142,6 +142,7 @@ export function AgentInspectorDrawer({
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [isMobileModal, setIsMobileModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [childPrompt, setChildPrompt] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const result = agent.specialistResult;
@@ -325,14 +326,22 @@ export function AgentInspectorDrawer({
   const cancelAgent = async () => {
     if (!onCancelAgent || !canCancel || isCancelling) return;
     setIsCancelling(true);
+    setCancelError(null);
     try {
-      await onCancelAgent(swarm.swarmId, agent.id);
+      const accepted = await onCancelAgent(swarm.swarmId, agent.id);
+      if (!accepted) {
+        setCancelError("Could not stop this subagent — it may have already finished.");
+      }
     } catch {
-      // A stale or unavailable cancellation should not disturb the active chat.
+      setCancelError("Could not stop this subagent right now.");
     } finally {
       setIsCancelling(false);
     }
   };
+
+  useEffect(() => {
+    setCancelError(null);
+  }, [agent.id, agent.status]);
 
   const titleId = embedded ? `agent-inspector-title-${agent.id}` : "agent-inspector-title";
 
@@ -849,7 +858,12 @@ export function AgentInspectorDrawer({
                   className="chat-composer-input w-full resize-none bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] text-[#8c8c8c] outline-none disabled:cursor-not-allowed disabled:opacity-100 min-h-11"
                 />
                 {canCancel && onCancelAgent ? (
-                  <div className="chat-composer-actions mt-auto flex min-h-11 sm:h-11 shrink-0 items-center justify-end select-none px-0.5 sm:px-2 pb-1 sm:pb-0">
+                  <div className="chat-composer-actions mt-auto flex min-h-11 sm:h-11 shrink-0 items-center justify-end gap-2 select-none px-0.5 sm:px-2 pb-1 sm:pb-0">
+                    {cancelError ? (
+                      <span role="alert" className="mr-auto ps-3 text-[11.5px] text-rose-700">
+                        {cancelError}
+                      </span>
+                    ) : null}
                     <button
                       type="button"
                       disabled={isCancelling}

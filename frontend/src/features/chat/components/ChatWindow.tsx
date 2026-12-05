@@ -1981,7 +1981,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [activeConversationId, inspectedAgentId, isTemporaryChat, user?.uid]);
+  }, [activeConversationId, isTemporaryChat, user?.uid]);
 
   const dispatchLegacyAgentFollowUp = useCallback(
     (agent: ChatSubagentNode, prompt: string) => {

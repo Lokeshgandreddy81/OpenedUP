@@ -55,11 +55,16 @@ export function resolveBackgroundRunTimeoutMs(
 }
 
 export function resolveCheckpointDir(overrideDir?: string): string {
-  return (
-    overrideDir?.trim() ||
-    process.env["CHAT_RUN_CHECKPOINT_DIR"]?.trim() ||
-    path.join(os.tmpdir(), "openedup-chat-runs")
-  );
+  const explicit = overrideDir?.trim() || process.env["CHAT_RUN_CHECKPOINT_DIR"]?.trim();
+  if (explicit) return explicit;
+  const xdgStateHome = process.env["XDG_STATE_HOME"]?.trim();
+  if (xdgStateHome) {
+    return path.join(xdgStateHome, "sara", "chat-runs");
+  }
+  if (process.env["NODE_ENV"] === "production") {
+    return path.join(process.cwd(), ".sara-state", "chat-runs");
+  }
+  return path.join(os.tmpdir(), "openedup-chat-runs");
 }
 
 function checkpointFilePath(runId: string, dir?: string): string | null {
@@ -88,9 +93,12 @@ export function writeBackgroundRunCheckpoint(
   const filePath = checkpointFilePath(checkpoint.runId, checkpointDir);
   if (!filePath) return;
   try {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
     const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(checkpoint, null, 2), "utf8");
+    fs.writeFileSync(tmpPath, JSON.stringify(checkpoint, null, 2), {
+      encoding: "utf8",
+      mode: 0o600,
+    });
     fs.renameSync(tmpPath, filePath);
   } catch {
     // Best-effort persistence: never crash an active run on read-only FS.

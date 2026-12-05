@@ -173,31 +173,60 @@ export function AgentWorkspaceLayoutMenu({
 }: AgentWorkspaceLayoutMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    const firstItem = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]');
+    firstItem?.focus();
     const handlePointerDown = (event: PointerEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        setIsOpen(false);
-      }
-    };
     document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown, true);
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [isOpen]);
 
+  const handleContainerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!isOpen) return;
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      setIsOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? []
+    );
+    if (items.length === 0) return;
+    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(currentIndex + 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(currentIndex - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  };
+
   return (
-    <div ref={containerRef} className="relative hidden xl:flex items-center gap-0.5">
+    <div
+      ref={containerRef}
+      onKeyDown={handleContainerKeyDown}
+      className="relative hidden xl:flex items-center gap-0.5"
+    >
       <button
+        ref={triggerRef}
         type="button"
         data-testid="agent-layout-menu-trigger"
         aria-haspopup="menu"
@@ -236,6 +265,7 @@ export function AgentWorkspaceLayoutMenu({
 
       {isOpen && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label="Arrange agent views"
           className="absolute right-0 top-full z-50 mt-1.5 w-40 rounded-lg bg-white p-1 text-neutral-800 shadow-lg ring-1 ring-black/10 animate-in fade-in zoom-in-95 duration-100"

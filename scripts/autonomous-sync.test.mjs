@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import process from "node:process";
@@ -12,6 +13,7 @@ import {
   istMinuteOfDay,
   resolveLockFilePath,
   runProcess,
+  stageScopedFiles,
 } from "./autonomous-sync.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -145,4 +147,33 @@ test("lock staleness uses the timeout and dead-owner rules", () => {
   );
   assert.equal(isLockStale({ pid: process.pid + 999_999 }, Date.now()), true);
   assert.equal(isLockStale(null), true);
+});
+
+test("stageScopedFiles resets unrelated staged files before staging owned paths", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "autonomous-sync-stage-"));
+  try {
+    runProcess(["git", "init"], tmpDir);
+    runProcess(["git", "config", "user.email", "test@example.com"], tmpDir);
+    runProcess(["git", "config", "user.name", "Test"], tmpDir);
+
+    fs.mkdirSync(path.join(tmpDir, ".agents"), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, ".agents/team-bus.json"), "{}\n");
+    fs.writeFileSync(path.join(tmpDir, "owned.txt"), "initial\n");
+    fs.writeFileSync(path.join(tmpDir, "unrelated.txt"), "initial\n");
+    runProcess(["git", "add", "."], tmpDir);
+    runProcess(["git", "commit", "-m", "init"], tmpDir);
+
+    fs.writeFileSync(path.join(tmpDir, "unrelated.txt"), "dirty\n");
+    runProcess(["git", "add", "unrelated.txt"], tmpDir);
+    fs.writeFileSync(path.join(tmpDir, "owned.txt"), "updated\n");
+
+    stageScopedFiles(["owned.txt"], tmpDir);
+    const staged = runProcess(["git", "diff", "--cached", "--name-only"], tmpDir)
+      .split("\n")
+      .filter(Boolean)
+      .sort();
+    assert.deepEqual(staged, ["owned.txt"]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

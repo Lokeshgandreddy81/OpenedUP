@@ -34,9 +34,6 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Verify Formatting
-        run: npm run format:check
-
       - name: Static Typecheck
         run: npm run typecheck
 
@@ -73,6 +70,9 @@ jobs:
 
       - name: Check Backend Domain Import Boundaries
         run: npm run check:backend-domain-boundaries
+
+      - name: Verify Formatting
+        run: npm run format:check
 
       - name: Linting
         run: npm run lint

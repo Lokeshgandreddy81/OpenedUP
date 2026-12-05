@@ -2,7 +2,11 @@
 useDefault = true
 
 [allowlist]
-description = "Firebase public client configuration identifiers"
+description = "Legacy Firebase public client API key only"
 paths = [
   '''frontend/firebase-applet-config\.json''',
+]
+regexTarget = "match"
+regexes = [
+  '''AIza[0-9A-Za-z_-]{35}''',
 ]

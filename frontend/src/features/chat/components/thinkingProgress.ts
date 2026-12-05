@@ -624,19 +624,24 @@ export function applyChatProgressEvent(
     if (!current || current.mode !== "swarm" || current.swarm.swarmId !== raw.swarmId) {
       return current;
     }
+    const rawAgent = raw.agent as Record<string, unknown> | undefined;
+    const rawId = typeof rawAgent?.id === "string" ? rawAgent.id.trim() : "";
+    if (!rawId) return current;
+    const existing = current.swarm.agents.find((a) => a.id === rawId);
+    const candidate = existing ? { ...existing, ...rawAgent, id: rawId } : rawAgent;
     const normalized = normalizeChatSwarmState({
       ...current.swarm,
-      agents: [raw.agent],
+      agents: [candidate],
     });
     const updated = normalized?.agents[0];
     if (!updated?.id) return current;
-    const exists = current.swarm.agents.some((a) => a.id === updated.id);
+    const exists = Boolean(existing);
     if (!exists && current.swarm.agents.length >= 8) return current;
     const agents = exists
       ? current.swarm.agents.map((a) => {
           if (a.id !== updated.id) return a;
           const merged = { ...a, ...updated };
-          if (updated.status === "running" && updated.summary === undefined) {
+          if (updated.status === "running" && rawAgent?.summary === undefined) {
             delete merged.summary;
           }
           return merged;

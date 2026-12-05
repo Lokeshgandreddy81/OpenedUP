@@ -36,6 +36,7 @@ export function SubagentLifecycleDock({
 
   useEffect(() => {
     if (!isOpen || runningAgents.length === 0) return;
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, [isOpen, runningAgents.length]);
@@ -89,7 +90,16 @@ export function SubagentLifecycleDock({
         next.delete(agentId);
         return next;
       });
+      return;
     }
+    window.setTimeout(() => {
+      setStoppingAgentIds((current) => {
+        if (!current.has(agentId)) return current;
+        const next = new Set(current);
+        next.delete(agentId);
+        return next;
+      });
+    }, 10_000);
   };
 
   return (

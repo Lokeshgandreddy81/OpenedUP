@@ -141,14 +141,14 @@ function run(cmd, options = {}) {
  * Interpolated values (commit messages, file paths) can therefore never trigger
  * shell metacharacter expansion such as `$(...)` or backticks.
  */
-function runProcess(argv) {
+function runProcess(argv, cwd = ROOT_DIR) {
   const defaultNodeOptions = "--max-old-space-size=4096";
   const existingNodeOptions = process.env.NODE_OPTIONS || "";
   const mergedNodeOptions = existingNodeOptions.includes("--max-old-space-size")
     ? existingNodeOptions
     : `${existingNodeOptions} ${defaultNodeOptions}`.trim();
   const result = spawnSync(argv[0], argv.slice(1), {
-    cwd: ROOT_DIR,
+    cwd,
     encoding: "utf8",
     stdio: ["pipe", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024,
@@ -163,6 +163,17 @@ function runProcess(argv) {
     throw new Error(`Command failed: ${argv.join(" ")}\n${stderr.trim()}`);
   }
   return stdout;
+}
+
+/**
+ * Resets any previously staged unrelated files before staging only the caller's
+ * declared files + `.agents/team-bus.json`, preventing scope-creep commits.
+ */
+function stageScopedFiles(files, cwd = ROOT_DIR) {
+  const uniqueFiles = Array.from(new Set([...files, ".agents/team-bus.json"]));
+  runProcess(["git", "reset", "--quiet"], cwd);
+  runProcess(["git", "add", "-A", "--", ...uniqueFiles], cwd);
+  return uniqueFiles;
 }
 
 function assertReleaseBranch(branch) {
@@ -435,9 +446,8 @@ async function main() {
 
     // Stage scoped files (including deletions of tracked files)
     if (filesToStage.length > 0) {
-      const allFiles = Array.from(new Set([...filesToStage, ".agents/team-bus.json"]));
-      console.log(`[autonomous-sync] Staging scoped files for ${agentId}:`, allFiles.join(" "));
-      runProcess(["git", "add", "-A", "--", ...allFiles]);
+      const allFiles = stageScopedFiles(filesToStage);
+      console.log(`[autonomous-sync] Staged scoped files for ${agentId}:`, allFiles.join(" "));
     }
 
     // Check if there are staged changes to commit
@@ -452,7 +462,7 @@ async function main() {
       // Record the exact un-amended commit hash in a dedicated telemetry commit so
       // lastCommit stays accurate and the working tree remains clean.
       updateTeamBus(agentId, "SUCCESS", { lastCommit: commitHash });
-      run('git add -- ".agents/team-bus.json"');
+      runProcess(["git", "add", "--", ".agents/team-bus.json"]);
       runProcess([
         "git",
         "commit",
@@ -520,6 +530,7 @@ export {
   refreshLockTimestamp,
   resolveLockFilePath,
   runProcess,
+  stageScopedFiles,
 };
 
 const invokedDirectly =
