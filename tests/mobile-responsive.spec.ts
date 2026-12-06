@@ -396,12 +396,25 @@ test.describe("Sara mobile responsive route audit", () => {
   }) => {
     fixtureMode = "empty";
     const laneCount = 3;
+    const viewportGroups = [
+      [
+        { width: 320, height: portraitHeight, label: "portrait" as const },
+        { width: 375, height: portraitHeight, label: "portrait" as const },
+        { width: 414, height: portraitHeight, label: "portrait" as const },
+        { width: 667, height: 375, label: "landscape" as const },
+      ],
+      [
+        { width: 768, height: portraitHeight, label: "portrait" as const },
+        { width: 1024, height: portraitHeight, label: "portrait" as const },
+        { width: 1440, height: portraitHeight, label: "portrait" as const },
+      ],
+    ];
     const lanes = Array.from({ length: laneCount }, async (_, laneIndex) => {
       const page = await browser.newPage();
       await installFixtures(page);
       for (const route of matrix.filter((_, index) => index % laneCount === laneIndex)) {
-        for (const width of widths) {
-          await page.setViewportSize({ width, height: portraitHeight });
+        for (const group of viewportGroups) {
+          await page.setViewportSize({ width: group[0].width, height: group[0].height });
           await page.goto(route.path, { waitUntil: "domcontentloaded" });
           if (route.path === "/image-arena")
             await page.waitForURL(/\/benchmarks(?:$|\?)/, { timeout: 15_000 });
@@ -419,29 +432,14 @@ test.describe("Sara mobile responsive route audit", () => {
               { timeout: 15_000 }
             );
           }
-          await page.waitForTimeout(180);
-          await inspect(page, route.name, width, "portrait");
+          for (const vp of group) {
+            if (vp !== group[0]) {
+              await page.setViewportSize({ width: vp.width, height: vp.height });
+            }
+            await page.waitForTimeout(150);
+            await inspect(page, route.name, vp.width, vp.label);
+          }
         }
-        await page.setViewportSize({ width: 667, height: 375 });
-        await page.goto(route.path, { waitUntil: "domcontentloaded" });
-        if (route.path === "/image-arena")
-          await page.waitForURL(/\/benchmarks(?:$|\?)/, { timeout: 15_000 });
-        await page.waitForFunction(
-          () => (document.querySelector("#root")?.textContent || "").trim().length > 0,
-          null,
-          { timeout: 15_000 }
-        );
-        if (route.path === "/benchmarks" || route.path === "/image-arena") {
-          await page.waitForFunction(
-            () =>
-              !document.querySelector('[aria-label="Loading benchmarks"]') &&
-              !document.body.innerText.toLowerCase().includes("loading benchmarks"),
-            null,
-            { timeout: 15_000 }
-          );
-        }
-        await page.waitForTimeout(180);
-        await inspect(page, route.name, 667, "landscape");
       }
       await page.close();
     });
