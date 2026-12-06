@@ -470,10 +470,7 @@ test.describe("Sara mobile responsive route audit", () => {
       await page.goto("/unmatched-mobile-route", { waitUntil: "domcontentloaded" });
       await expect(page).toHaveURL(/\/chat$/);
       await page.waitForFunction(
-        () =>
-          (document.querySelector("#root")?.textContent || "").includes(
-            "Ask a question or drop in a file"
-          ),
+        () => Boolean(document.querySelector('textarea[aria-label="Message"]')),
         null,
         { timeout: 15_000 }
       );
@@ -593,7 +590,7 @@ test.describe("Sara mobile responsive route audit", () => {
       await page.setViewportSize({ width, height: portraitHeight });
       await page.goto("/chat", { waitUntil: "domcontentloaded" });
       await page.waitForFunction(
-        () => (document.body?.innerText || "").includes("Ask a question or drop in a file"),
+        () => Boolean(document.querySelector('textarea[aria-label="Message"]')),
         null,
         { timeout: 15_000 }
       );
@@ -623,10 +620,7 @@ test.describe("Sara mobile responsive route audit", () => {
     await page.setViewportSize({ width: 768, height: portraitHeight });
     await page.goto("/chat", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(
-      () =>
-        (document.querySelector("#root")?.textContent || "").includes(
-          "Ask a question or drop in a file"
-        ),
+      () => Boolean(document.querySelector('textarea[aria-label="Message"]')),
       null,
       { timeout: 15_000 }
     );
@@ -682,7 +676,7 @@ test.describe("Sara mobile responsive route audit", () => {
         await page.getByRole("button", { name: "Open sidebar" }).click();
       }
       await accountMenu.click();
-      const signOut = page.getByText(/sign out|log out/i).first();
+      const signOut = page.getByRole("menuitem", { name: /sign out|log out/i }).first();
       await expect(signOut).toBeVisible();
       await signOut.click();
       await expect(page).toHaveURL(/\/sign-in/);

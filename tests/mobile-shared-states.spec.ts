@@ -126,7 +126,7 @@ test.describe("shared mobile loading, intro, and error states", () => {
       const intro = page.getByRole("dialog", { name: "Projects - Structure for Deep Work" });
       await expect(intro).toBeVisible();
       await inspectState(page, viewport.width, `projects-intro-${viewport.name}`);
-      await intro.getByRole("button", { name: "Close" }).click();
+      await intro.getByRole("button", { name: "Close", exact: true }).click();
       await expect(intro).toHaveCount(0);
       await page.evaluate(() =>
         localStorage.removeItem("sara_projects_intro_v7_e2e-sara-mobile-user")
@@ -148,34 +148,36 @@ test.describe("shared mobile loading, intro, and error states", () => {
       const routeFinished = new Promise<void>((resolve) => {
         releaseRoute = resolve;
       });
-      await page.route(
-        (url) => new URL(url).pathname.includes("/features/projects/pages/ProjectsPage/"),
-        async (route) => {
-          await waitingForRelease;
-          await route.continue();
-          releaseRoute();
-        }
-      );
-      await page.goto("/projects", { waitUntil: "domcontentloaded" });
-      await expect(page.getByText("Loading projects…")).toBeVisible();
+      const chunkMatcher = (url: URL) =>
+        new URL(url).pathname.endsWith("/features/projects/pages/ProjectsPage/index.ts");
+      await page.route(chunkMatcher, async (route) => {
+        await waitingForRelease;
+        await route.continue();
+        releaseRoute();
+      });
+      await page.goto("/projects", { waitUntil: "commit" });
+      await expect(page.getByLabel("Loading projects")).toBeVisible();
       await inspectState(page, viewport.width, `projects-loading-${viewport.name}`);
       releaseImport();
       await routeFinished;
-      await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
-      await page.unrouteAll();
+      await expect(page.getByRole("heading", { name: "Projects" }).first()).toBeVisible();
+      await page.unroute(chunkMatcher);
     }
   });
 
   test("shared route error boundary is recoverable at every viewport", async ({ page }) => {
     await installPageFixtures(page);
+    await page.addInitScript(() => {
+      sessionStorage.setItem("chunk_load_retried", "true");
+    });
     await page.route(
-      (url) => new URL(url).pathname.includes("/features/projects/pages/ProjectsPage/"),
+      (url) => new URL(url).pathname.endsWith("/features/projects/pages/ProjectsPage/index.ts"),
       (route) => route.abort("failed")
     );
     await page.setViewportSize({ width: 320, height: 900 });
     await page.goto("/projects", { waitUntil: "domcontentloaded" });
     const error = page.getByRole("alert");
-    await expect(error).toContainText("Projects couldn’t load");
+    await expect(error).toContainText(/Projects couldn['’]t load/);
     for (const viewport of viewports) {
       await page.setViewportSize(viewport);
       await expect(error).toBeVisible();
