@@ -205,7 +205,7 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
                     role="img"
                     aria-label={`${item.name}: ${item.label}`}
                   >
-                    <span className="mb-2 max-w-full text-center font-mono text-[11px] font-medium leading-tight tabular-nums text-neutral-600 max-sm:whitespace-normal max-sm:break-words sm:truncate">
+                    <span className="mb-2 max-w-full text-center font-mono text-[11px] font-medium leading-tight tabular-nums text-neutral-600 max-lg:whitespace-normal max-lg:break-words lg:truncate">
                       {item.label}
                     </span>
                     <div

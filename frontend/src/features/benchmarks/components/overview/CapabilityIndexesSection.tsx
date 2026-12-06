@@ -226,7 +226,7 @@ export const CapabilityIndexesSection: React.FC = () => {
                         key={model.id}
                         className="relative flex h-full flex-col items-center justify-end"
                       >
-                        <span className="mb-2 max-w-full text-center font-mono text-[10.5px] font-medium leading-tight text-neutral-600 max-sm:whitespace-normal max-sm:break-words sm:truncate">
+                        <span className="mb-2 max-w-full text-center font-mono text-[10.5px] font-medium leading-tight text-neutral-600 max-lg:whitespace-normal max-lg:break-words lg:truncate">
                           {model.value}
                         </span>
                         <div
