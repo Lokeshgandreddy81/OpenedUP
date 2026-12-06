@@ -385,7 +385,7 @@ async function inspect(
 }
 
 test.describe("Sara mobile responsive route audit", () => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   test.skip(
     ({ browserName }) => browserName !== "chromium",
     "Viewport matrix runs in Chromium; visual pipeline suite covers Chromium and WebKit."
@@ -395,10 +395,11 @@ test.describe("Sara mobile responsive route audit", () => {
     browser,
   }) => {
     fixtureMode = "empty";
-    const lanes = Array.from({ length: 6 }, async (_, laneIndex) => {
+    const laneCount = 3;
+    const lanes = Array.from({ length: laneCount }, async (_, laneIndex) => {
       const page = await browser.newPage();
       await installFixtures(page);
-      for (const route of matrix.filter((_, index) => index % 6 === laneIndex)) {
+      for (const route of matrix.filter((_, index) => index % laneCount === laneIndex)) {
         for (const width of widths) {
           await page.setViewportSize({ width, height: portraitHeight });
           await page.goto(route.path, { waitUntil: "domcontentloaded" });
@@ -477,8 +478,11 @@ test.describe("Sara mobile responsive route audit", () => {
       await inspect(page, "catch-all", width, viewport);
     }
     const report = path.join(auditScreenshotsDirectory, "mobile-audit-findings.json");
+    await mkdir(path.dirname(report), { recursive: true });
     const { readFile, writeFile } = await import("node:fs/promises");
-    const previous = JSON.parse(await readFile(report, "utf8")) as Array<Record<string, unknown>>;
+    const previous = JSON.parse(await readFile(report, "utf8").catch(() => "[]")) as Array<
+      Record<string, unknown>
+    >;
     const combined = [
       ...previous.filter((item) => item.route !== "catch-all"),
       ...findings.filter((item) => item.route === "catch-all"),
