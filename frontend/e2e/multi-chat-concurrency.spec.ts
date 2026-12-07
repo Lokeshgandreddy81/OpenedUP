@@ -241,16 +241,27 @@ test("message rail previews and targets every user message and assistant reply",
   }
 
   await page.setViewportSize({ width: 375, height: 812 });
+  const closeSidebar = page
+    .getByRole("button", { name: /Close sidebar|Collapse sidebar/i })
+    .first();
+  if (await closeSidebar.isVisible().catch(() => false)) {
+    await closeSidebar.click();
+  }
   await expect(railItems).toHaveCount(prompts.length);
   const mobileRailBounds = await rail.boundingBox();
+  const mobileDashBounds = await railItems
+    .first()
+    .getByTestId("message-navigation-dash")
+    .boundingBox();
   const mobileMainBounds = await page.locator(".chat-preview-main").boundingBox();
-  const mobileContentBounds = await page.getByTestId("chat-message-content").boundingBox();
+  const mobileFirstMessageBounds = await userMessageRoots.first().boundingBox();
   expect(mobileRailBounds).not.toBeNull();
+  expect(mobileDashBounds).not.toBeNull();
   expect(mobileMainBounds).not.toBeNull();
-  expect(mobileContentBounds).not.toBeNull();
+  expect(mobileFirstMessageBounds).not.toBeNull();
   expect(mobileRailBounds!.x).toBeGreaterThanOrEqual(mobileMainBounds!.x - 1);
-  expect(mobileRailBounds!.x + mobileRailBounds!.width).toBeLessThanOrEqual(
-    mobileContentBounds!.x + 4
+  expect(mobileDashBounds!.x + mobileDashBounds!.width).toBeLessThanOrEqual(
+    mobileFirstMessageBounds!.x + 4
   );
   await expect(railItems).toHaveCount(prompts.length);
 });

@@ -62,6 +62,36 @@ describe("Phase 1: Sandbox Hardening & Adversarial Testing", () => {
     }
   });
 
+  test("UnsafeLocalSandboxExecutor rejects unset NODE_ENV even with SANDBOX_MODE=unsafe-local", () => {
+    const prevMode = process.env["SANDBOX_MODE"];
+    const prevNodeEnv = process.env["NODE_ENV"];
+    try {
+      process.env["SANDBOX_MODE"] = "unsafe-local";
+      delete process.env["NODE_ENV"];
+      assert.throws(
+        () => new UnsafeLocalSandboxExecutor(),
+        /CRITICAL SECURITY ERROR: UnsafeLocalSandboxExecutor is prohibited/
+      );
+    } finally {
+      process.env["SANDBOX_MODE"] = prevMode;
+      if (prevNodeEnv === undefined) delete process.env["NODE_ENV"];
+      else process.env["NODE_ENV"] = prevNodeEnv;
+    }
+  });
+
+  test("UnsafeLocalSandboxExecutor allows an explicit development NODE_ENV for local hardening tests", async () => {
+    const prevMode = process.env["SANDBOX_MODE"];
+    const prevNodeEnv = process.env["NODE_ENV"];
+    try {
+      process.env["SANDBOX_MODE"] = "unsafe-local";
+      process.env["NODE_ENV"] = "development";
+      assert.equal(await new UnsafeLocalSandboxExecutor().isAvailable(), true);
+    } finally {
+      process.env["SANDBOX_MODE"] = prevMode;
+      process.env["NODE_ENV"] = prevNodeEnv;
+    }
+  });
+
   test("Adversarial: cat /etc/passwd is strictly blocked", async () => {
     const convId = "conv-adv-passwd";
     const sandbox = initSandbox(convId, [dummySkill]);

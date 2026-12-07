@@ -13,13 +13,13 @@ This document details the operational configuration, environment variables, Supa
 - **Per-Instance In-Memory Limits**:
   - Chat rate limiting (`CHAT_RATE_LIMIT_PER_MINUTE`) and stream concurrency caps (`CHAT_MAX_CONCURRENT_STREAMS_PER_USER`) operate in-memory on each running instance.
   - This design provides effective, low-latency DDoS and abuse protection on each instance without introducing external Redis bottlenecks or network hops during high-throughput chat streaming.
-- **Scheduled Tasks & Cleanup via Vercel Cron**:
+- **Scheduled Tasks & Cleanup (Northflank Canonical Worker vs. Vercel Cron Fallback)**:
   - Continuous background loops are disabled on Vercel (`process.env["VERCEL"] === "1"`).
-  - Background work is executed via authenticated Vercel Cron endpoints:
+  - **Canonical per-minute execution:** Northflank scheduled jobs run `node dist/scheduled-worker.js` (every minute) and `node dist/upload-cleanup-worker.js` (daily) from the repository-root `Dockerfile` against the same Postgres database (see [README.md](README.md)).
+  - **Optional Vercel Cron / HTTP fallback:** Authenticated endpoints (`CRON_SECRET` via `crypto.timingSafeEqual`) are also mounted on the API:
     - `GET /api/cron/scheduled-tasks`: Claims and executes up to `CRON_MAX_TASKS` due tasks (default 10) within a 25-second time budget.
     - `GET /api/cron/upload-cleanup`: Sweeps orphaned/expired file uploads (once per day).
-  - Both endpoints require authentication via `CRON_SECRET` using constant-time comparison (`crypto.timingSafeEqual`).
-  - **Hobby Plan Schedule Constraint**: Vercel accounts on the Hobby plan restrict cron jobs to running at most **once per day**; sub-daily schedules (like every minute or hourly) trigger a deployment error and require a Pro or Enterprise plan. To enable more frequent scheduled task execution on Hobby, use an external scheduler (see Section 6.2).
+  - `vercel.json` does not declare `crons` by default because Northflank handles sub-daily scheduling; Vercel Hobby plans restrict `crons` to once per day (UTC).
 
 ---
 

@@ -128,7 +128,7 @@ export const AssistantResponse = React.memo(function AssistantResponse({
   );
 });
 
-function MarkdownBlocks({
+const MarkdownBlocks = React.memo(function MarkdownBlocks({
   content,
   isStreaming,
   repairStatus = null,
@@ -689,7 +689,7 @@ function MarkdownBlocks({
       {allBlocks}
     </>
   );
-}
+});
 
 const STREAMING_DIAGRAM_LANGUAGES = new Set([
   "mermaid",

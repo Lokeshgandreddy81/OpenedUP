@@ -191,7 +191,7 @@ Use only fields with known, factual values; mark unknown items explicitly as `TB
 
 Do not assume answers to these open questions until confirmed by the repository owner:
 
-1. **Remote push & release path for `origin/main`:** Whether non-sentinel feature work merges via PRs with CI checks or feeds into the daily 8:00 PM IST push described in [ORCHESTRATOR.md](../ORCHESTRATOR.md). Until confirmed, workers commit locally on task branches and do not push to `origin/main`.
+1. **Remote push & release path for `origin/main`:** Resolved — the single enforced release path is the Executive Orchestrator daily publish (engine: explicit `--publish` + CEO id + provisioned `SARA_RELEASE_TOKEN` + 20:00–20:15 IST window, failing closed otherwise). Workers commit verified improvements locally on task branches and never push to `origin/main`; the daily release itself is executed by the scheduled CEO release workflow.
 2. **Scheduled sentinel fleet status:** Whether the 7-agent fleet in [ORCHESTRATOR.md](../ORCHESTRATOR.md) and `.agents/team-bus.json` is still actively scheduled externally or should be retired.
 3. **Sara's preferred update channel:** Which channel (e.g., GitHub PR/issue, Slack, email, or a dedicated status doc) Sara reads for direct updates.
 4. **Worktree and branch cleanup policy:** Who is authorized to prune stale worktrees and delete merged branches, and on what cadence.

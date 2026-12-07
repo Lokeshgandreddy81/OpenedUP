@@ -31,11 +31,14 @@ export function SubagentLifecycleDock({
   const [isOpen, setIsOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [stoppingAgentIds, setStoppingAgentIds] = useState<Set<string>>(() => new Set());
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isOpen || runningAgents.length === 0) return;
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, [isOpen, runningAgents.length]);
@@ -71,25 +74,40 @@ export function SubagentLifecycleDock({
     });
   }, [runningAgents]);
 
+  useEffect(() => {
+    if (!isOpen) setCancelError(null);
+  }, [isOpen]);
+
   if (runningAgents.length === 0) return null;
   const countLabel = `${runningAgents.length} subagent${runningAgents.length === 1 ? "" : "s"}`;
 
   const stopAgent = async (agentId: string) => {
     if (stoppingAgentIds.has(agentId)) return;
+    setCancelError(null);
     setStoppingAgentIds((current) => new Set(current).add(agentId));
     let accepted = false;
     try {
       accepted = await onCancelAgent(swarmId, agentId);
     } catch {
-      // A settled or unavailable run should not interrupt the lead or sibling agents.
+      setCancelError("Could not stop subagent right now.");
     }
     if (!accepted) {
+      setCancelError((prev) => prev ?? "Subagent could not be stopped.");
       setStoppingAgentIds((current) => {
         const next = new Set(current);
         next.delete(agentId);
         return next;
       });
+      return;
     }
+    window.setTimeout(() => {
+      setStoppingAgentIds((current) => {
+        if (!current.has(agentId)) return current;
+        const next = new Set(current);
+        next.delete(agentId);
+        return next;
+      });
+    }, 10_000);
   };
 
   return (
@@ -100,13 +118,44 @@ export function SubagentLifecycleDock({
       <div ref={rootRef} className="relative inline-flex max-w-full">
         {isOpen && (
           <div
+            ref={popoverRef}
             role="dialog"
             aria-label="Running subagents"
             id="subagent-lifecycle-popover"
             data-testid="subagent-lifecycle-popover"
             data-component="session-activity-panel"
-            className="absolute bottom-full left-0 z-30 mb-2 grid max-h-[min(270px,70vh)] w-max min-w-[240px] max-w-[min(360px,calc(100vw-56px))] grid-cols-[auto_auto_minmax(0,1fr)_auto] content-start gap-x-2 overflow-y-auto rounded-[10px] border-0 bg-white p-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.10),0_1px_3px_rgba(0,0,0,0.06)] animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
+            onKeyDown={(event) => {
+              const items = Array.from(
+                popoverRef.current?.querySelectorAll<HTMLButtonElement>(
+                  'button[data-slot="session-activity-select"]'
+                ) ?? []
+              );
+              if (items.length === 0) return;
+              const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                items[(idx + 1 + items.length) % items.length]?.focus();
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                items[(idx - 1 + items.length) % items.length]?.focus();
+              } else if (event.key === "Home") {
+                event.preventDefault();
+                items[0]?.focus();
+              } else if (event.key === "End") {
+                event.preventDefault();
+                items[items.length - 1]?.focus();
+              }
+            }}
+            className="absolute bottom-full left-0 z-30 mb-2 grid max-h-[min(270px,70vh)] w-max min-w-[240px] max-w-[min(360px,calc(100vw-56px))] grid-cols-[auto_auto_minmax(0,1fr)_auto] content-start gap-x-2 overflow-y-auto rounded-[10px] border-0 bg-white p-1.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10),0_1px_3px_rgba(0,0,0,0.06)] animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
           >
+            {cancelError && (
+              <p
+                role="alert"
+                className="col-span-4 mb-1 rounded-[6px] bg-[#fafafa] px-2 py-1 text-[11.5px] font-medium text-[#b42318] shadow-[inset_0_0_0_0.5px_rgba(180,35,24,0.2)]"
+              >
+                {cancelError}
+              </p>
+            )}
             <ul className="col-span-4 grid grid-cols-subgrid content-start gap-y-0.5">
               {runningAgents.map((agent) => {
                 const age = formatElapsed(agent.startedAt, now);
@@ -123,6 +172,7 @@ export function SubagentLifecycleDock({
                     <SubagentProgressIndicator testId="subagent-dock-spinner" />
                     <button
                       type="button"
+                      data-slot="session-activity-select"
                       className="col-span-2 grid min-w-0 grid-cols-subgrid items-center text-left text-[13px] leading-5 tracking-[-0.04px] text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                       aria-label={`Open ${agent.name} activity`}
                       onClick={() => {
@@ -188,7 +238,7 @@ export function SubagentLifecycleDock({
           onClick={() => setIsOpen((open) => !open)}
           data-component="session-activity-chip"
           data-composer-pill
-          className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-[8px] border-0 bg-[#f5f5f5] px-2.5 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#161616] shadow-none transition-colors hover:bg-[#ececec] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 [@media(hover:none)]:min-h-11"
+          className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-[8px] border-0 bg-[#fafafa] px-2.5 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#f2f2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] [@media(hover:none)]:min-h-11"
         >
           <span
             data-composer-pill-icon

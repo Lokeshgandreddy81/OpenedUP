@@ -28,7 +28,7 @@ const SectionNavigation: React.FC<SectionNavigationProps> = ({ onSelect, layout,
     aria-label="Documentation sections"
     className={
       layout === "horizontal"
-        ? "mb-7 -mx-5 flex snap-x gap-1 overflow-x-auto border-y border-neutral-200 bg-neutral-50/70 px-5 py-2 text-[13px] font-medium sm:-mx-8 sm:px-8 lg:hidden"
+        ? "mb-7 flex snap-x gap-1 overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-50/70 px-2 py-2 text-[13px] font-medium lg:hidden"
         : "hidden space-y-1 text-[13px] font-medium lg:block"
     }
   >

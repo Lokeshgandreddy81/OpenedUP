@@ -1,0 +1,49 @@
+name: Live Provider & Swarm Evals
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly UTC run when ENABLE_LIVE_EVALS repository variable is set to 'true'
+    - cron: "0 4 * * 0"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-evals:
+    name: Live BYOK & Swarm Evals
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_LIVE_EVALS == 'true'
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24.12.0
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Contracts
+        run: npm run --workspace=@charan-interiors/contracts build
+
+      - name: Run Live BYOK Matrix
+        if: env.GEMINI_API_KEY != '' || env.OPENAI_API_KEY != '' || env.ANTHROPIC_API_KEY != ''
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npm run --workspace=@charan-interiors/backend test:byok-live
+
+      - name: Run Live Swarm Eval
+        if: env.GEMINI_API_KEY != '' || env.OPENAI_API_KEY != '' || env.ANTHROPIC_API_KEY != ''
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npm run --workspace=@charan-interiors/backend eval:swarm:live

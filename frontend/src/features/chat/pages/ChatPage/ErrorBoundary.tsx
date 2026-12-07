@@ -39,21 +39,21 @@ export class ChatPageErrorBoundary extends Component<Props, State> {
           role="alert"
           className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center"
         >
-          <div className="w-14 h-14 rounded-2xl bg-neutral-100 text-neutral-900 flex items-center justify-center mb-4 border border-neutral-200/60">
-            <AlertCircle size={28} />
+          <div className="w-11 h-11 rounded-[10px] bg-[#fafafa] text-[#161616] flex items-center justify-center mb-4 shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)]">
+            <AlertCircle size={22} strokeWidth={1.8} />
           </div>
-          <h2 className="text-xl sm:text-2xl font-serif font-normal text-neutral-900 tracking-tight mb-2">
+          <h2 className="text-[16px] font-semibold text-[#161616] tracking-[-0.01em] mb-1.5">
             Failed to render Chat interface
           </h2>
-          <p className="text-xs sm:text-sm text-neutral-500 max-w-md mb-6 leading-relaxed">
+          <p className="text-[13px] text-[#5c5c5c] max-w-md mb-5 leading-relaxed">
             {this.state.error?.message || "An unexpected error occurred while loading chat."}
           </p>
           <button
             type="button"
             onClick={this.handleReset}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-neutral-900 text-white text-xs sm:text-sm font-medium hover:bg-neutral-800 transition-all active:scale-[0.98] cursor-pointer border-0 shadow-xs"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[6px] bg-[#242424] text-white text-[13px] font-[530] hover:bg-[#161616] transition-colors cursor-pointer border-0 shadow-[0_0_0_0.5px_rgba(0,0,0,0.14),0_1px_1.5px_0_rgba(0,0,0,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
           >
-            <RotateCcw size={16} />
+            <RotateCcw size={14} />
             Try again
           </button>
         </div>

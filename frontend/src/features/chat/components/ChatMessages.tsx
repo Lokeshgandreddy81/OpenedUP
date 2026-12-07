@@ -97,7 +97,7 @@ const CheckpointDivider: React.FC<{
         }
       />
       {expanded && checkpoint?.summary && (
-        <p className="mx-auto mt-1 max-w-2xl rounded-lg bg-neutral-50/80 px-3 py-2 text-[12px] leading-relaxed text-[#6f6f6f] whitespace-pre-wrap">
+        <p className="mx-auto mt-1 max-w-2xl rounded-[8px] bg-[#fafafa] px-3 py-2 text-[12px] leading-relaxed text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] whitespace-pre-wrap">
           {checkpoint.summary}
         </p>
       )}
@@ -113,10 +113,10 @@ function getMessageHighlightClass(
   isFindMatch: boolean
 ): string {
   if (isActiveHighlight) {
-    return `${activeRoundedClass} ring-2 ring-neutral-400/80 ring-offset-4 ring-offset-white`;
+    return `${activeRoundedClass} ring-2 ring-neutral-400/80 ring-offset-4 ring-offset-[var(--surface-base,#ffffff)]`;
   }
   if (isFindMatch) {
-    return "rounded-xl ring-1 ring-neutral-200 ring-offset-2 ring-offset-white";
+    return "rounded-xl ring-1 ring-neutral-200 ring-offset-2 ring-offset-[var(--surface-base,#ffffff)]";
   }
   return "";
 }
@@ -1722,7 +1722,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
       </div>
       {selectedResponse && (
         <div
-          className="fixed z-40 inline-flex items-center gap-1.5 rounded-full border-0 bg-white/95 p-1 shadow-[0_6px_20px_rgba(0,0,0,0.10),0_1px_3px_rgba(0,0,0,0.06)] backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"
+          className="fixed z-40 inline-flex items-center gap-1 rounded-[8px] border-0 bg-white/95 p-1 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.08)] backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"
           style={{ left: selectedResponse.left, top: selectedResponse.top }}
           role="toolbar"
           aria-label="Selected response actions"
@@ -1731,7 +1731,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => void handleCopySelection()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-950 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border-0 bg-transparent px-2.5 text-[12px] font-medium text-[#5c5c5c] transition-colors hover:bg-black/[0.04] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
           >
             {selectionCopied ? <Check size={13} /> : <Copy size={13} />}
             {selectionCopied ? "Copied" : selectionCopyFailed ? "Copy failed" : "Copy selection"}
@@ -1740,7 +1740,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={handleContinueFromSelection}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border-0 bg-[#f5f5f5] px-3 text-[12px] font-medium text-neutral-800 transition-colors hover:bg-[#eaeaea] hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border-0 bg-[#fafafa] px-2.5 text-[12px] font-medium text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] transition-colors hover:bg-[#f2f2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
           >
             Continue from this
           </button>
@@ -1750,7 +1750,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         <button
           type="button"
           onClick={jumpToLatest}
-          className={`chat-jump-to-latest group absolute bottom-4 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 ${isGeneratingLatest ? "is-generating" : ""}`}
+          className={`chat-jump-to-latest group absolute bottom-4 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] focus-visible:ring-offset-2 ${isGeneratingLatest ? "is-generating" : ""}`}
           aria-label={
             isGeneratingLatest
               ? "Generating response. Jump to latest message"
@@ -1761,20 +1761,18 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
           }
         >
           <ArrowDown
-            size={16}
-            strokeWidth={2.2}
-            className={`transition-transform duration-200 ease-out group-hover:translate-y-0.5 ${
-              isGeneratingLatest
-                ? "animate-bounce text-neutral-800"
-                : "text-neutral-600 group-hover:text-neutral-950"
+            size={15}
+            strokeWidth={2}
+            className={`transition-transform duration-150 ease-out group-hover:translate-y-0.5 ${
+              isGeneratingLatest ? "text-[#161616]" : "text-[#5c5c5c] group-hover:text-[#161616]"
             }`}
             aria-hidden="true"
           />
           {isGeneratingLatest && (
-            <span className="absolute -top-0.5 -right-0.5 flex size-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75" />
-              <span className="relative inline-flex size-2 rounded-full bg-blue-500" />
-            </span>
+            <span
+              aria-hidden="true"
+              className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[#3b5cf6]"
+            />
           )}
         </button>
       )}

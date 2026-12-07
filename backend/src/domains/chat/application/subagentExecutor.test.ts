@@ -975,6 +975,63 @@ set_result({"ok": True, "summary": agent("bg-task", role="BG Worker", type_name=
   }
 });
 
+test("run_workflow call_tool routes through the permission coordinator and doom-loop guard", async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "subagent-workflow-perm-"));
+  const parentWorkspaceDir = path.join(base, "workspace");
+  await fs.mkdir(parentWorkspaceDir, { recursive: true });
+  await fs.writeFile(path.join(parentWorkspaceDir, "notes.txt"), "module-a\n", "utf8");
+
+  const evaluated: Array<{ toolName: string; toolInput: Record<string, unknown> }> = [];
+  const permissionCoordinator = {
+    runId: "run-perm-test",
+    ownerId: "user-perm",
+    evaluateToolCall: async (toolName: string, toolInput: Record<string, unknown>) => {
+      evaluated.push({ toolName, toolInput });
+      if (toolName === "Read") {
+        return { decision: "deny" as const, reason: "read denied in workflow call_tool" };
+      }
+      return { decision: "allow" as const };
+    },
+    resolvePermissionDecision: () => "resolved" as const,
+    getSessionRules: () => [],
+    dispose: () => {},
+  };
+
+  const coordinator = createSubagentToolCoordinator({
+    upstreamModelId: "claude-sonnet-5-5",
+    providerId: "anthropic",
+    conversationId: "conv-workflow-perm",
+    apiKey: "sk-ant-test",
+    sandboxBaseDir: base,
+    parentWorkspaceDir,
+    baseSubagentTools: [{ name: "Read" }],
+    executeSandboxTool: async (name) => ({ content: `sandbox:${name}` }),
+    runToolLoop: async ({ messages }) => ({
+      finalText: `checked:${String(messages[0]?.content ?? "").trim()}`,
+    }),
+    permissionCoordinator,
+  });
+
+  try {
+    const res = await coordinator.executeTool("run_workflow", {
+      Description: "Call a tool",
+      WaitMsBeforeAsync: 5000,
+      Script: `
+import json
+result = call_tool("Read", file_path="notes.txt")
+set_result(result)
+`,
+    });
+    // The coordinator must have been consulted before the workflow tool ran.
+    assert.equal(evaluated.length, 1);
+    assert.equal(evaluated[0]?.toolName, "Read");
+    assert.equal((evaluated[0]?.toolInput as Record<string, unknown>)["file_path"], "notes.txt");
+  } finally {
+    await coordinator.dispose();
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
 test("UI projection bridge emits swarm_started/agent/message/phase and supports activeSwarmRegistry cancel", async () => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "subagent-ui-"));
   const parentWorkspaceDir = path.join(base, "workspace");

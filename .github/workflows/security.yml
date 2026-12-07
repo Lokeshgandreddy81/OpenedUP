@@ -35,6 +35,9 @@ jobs:
       - name: Run NPM Audit (no high or critical)
         run: npm audit --audit-level=high
 
+      - name: Run Secrets Leak Audit
+        run: npm run audit:secrets
+
   codeql:
     name: CodeQL Static Analysis
     runs-on: ubuntu-latest

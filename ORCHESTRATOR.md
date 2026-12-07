@@ -2,7 +2,7 @@
 
 > **Scope & Naming Note:** This charter governs the scheduled autonomous sentinel fleet for the **Sara** application ([www.tosara.in](https://www.tosara.in)). The `sara-executive-orchestrator` role is an automation persona, distinct from **Sara (Stakeholder)**. For ad hoc multi-agent feature work, handoffs, blockers, verification, and stakeholder updates to Sara, follow [AGENTS.md](AGENTS.md) and [docs/multi-agent-workflow.md](docs/multi-agent-workflow.md).
 >
-> **Release Policy (Scheduled Fleet):** Within the scheduled fleet, only `sara-executive-orchestrator` pushes to `origin/main` (daily at 8:00 PM IST). Individual sentinels commit verified improvements locally only. _(Status note: confirm externally whether the scheduled sentinel crons are currently active and whether `origin/main` uses direct pushes or PR merges.)_
+> **Release Policy (Scheduled Fleet):** Within the scheduled fleet, only `sara-executive-orchestrator` may push to `origin/main`, and only with an explicit `--publish` flag, a provisioned `SARA_RELEASE_TOKEN` (never committed), and inside the daily 20:00–20:15 IST release window. Individual sentinels commit verified improvements locally only. _(Status note: confirm externally whether the scheduled sentinel crons are currently active and whether `origin/main` uses direct pushes or PR merges.)_
 
 ---
 
@@ -59,12 +59,17 @@ To eliminate deployment thrashing, Vercel build queue congestion, and broken int
    - The engine validates the core quality gates (`npm run typecheck`, `npm test`, `npm run build`), creates a verified local commit, and records telemetry to `.agents/team-bus.json`.
    - **No push is made to GitHub.**
 
-2. **At 8:00 PM IST Daily:**
+2. **At 8:00 PM IST Daily (20:00–20:15 IST window):**
    - The **CEO Orchestrator** wakes up via cron (`CRON_TZ=Asia/Kolkata 0 20 * * *`).
    - Executes a full end-to-end audit of all local commits created during the day.
    - Runs final comprehensive regression checks (`npm run typecheck`, `npm test`, `npm run build`, and applicable CI checks from `.github/workflows/ci.yml` — 100% tests passing, zero TypeScript errors, clean production build).
    - Audits Vercel and Supabase MCP connectivity.
-   - Executes the **single daily push to `origin/main`**, deploying the complete day's verified upgrades cleanly to [www.tosara.in](https://www.tosara.in).
+   - Executes the **single daily push to `origin/main`** by invoking:
+     ```bash
+     SARA_RELEASE_TOKEN="<release-job secret>" node scripts/autonomous-sync.mjs \
+       "sara-executive-orchestrator" "<commit-message>" <files> --publish
+     ```
+     The engine fails closed unless the invocation carries `--publish`, the CEO id, a valid `SARA_RELEASE_TOKEN`, and the current time is inside the release window. It then deploys the complete day's verified upgrades cleanly to [www.tosara.in](https://www.tosara.in).
 
 ---
 

@@ -322,12 +322,12 @@ export class ChatRunStore {
     if (!message) return null;
     const queuedMessages = run.queuedMessages.filter((item) => item.id !== messageId);
     const trimmed = message.text.replace(/\s+/g, " ").trim();
-    const summary = `Steered turn: ${trimmed.slice(0, 90)}`;
+    const summary = `Steer requested: ${trimmed.slice(0, 90)}`;
     const steerActivity = {
       id: `steer-${message.id}`,
       kind: "thought" as const,
       summary,
-      status: "completed" as const,
+      status: "active" as const,
     };
     const nextProgress: LiveChatProgress = run.thinkingProgress
       ? {

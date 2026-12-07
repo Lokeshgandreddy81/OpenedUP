@@ -57,7 +57,7 @@ export const ExecutionTraceSummary: React.FC<ExecutionTraceSummaryProps> = ({
 
       {expanded && hasDetails && (
         <div
-          className="mt-1.5 border-l-2 border-black/[0.08] pl-3 py-0.5 text-[12px] text-neutral-500 space-y-1.5"
+          className="mt-1.5 space-y-1.5 rounded-[8px] bg-[#fafafa] px-3 py-2 text-[12px] text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
           aria-label="Execution trace details"
         >
           {reasoningText && (

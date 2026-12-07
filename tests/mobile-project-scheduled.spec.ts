@@ -369,7 +369,7 @@ test.describe("Projects and scheduled-task mobile states", () => {
       await expect(page.getByRole("heading", { name: longTaskTitle, exact: true })).toBeVisible();
       await inspectState(page, "scheduled-detail", viewport);
       await page.getByRole("button", { name: "Task options" }).click();
-      await page.getByRole("button", { name: "Edit Task" }).click();
+      await page.getByRole("button", { name: "Edit Task", exact: true }).click();
       const editDialog = page.getByRole("dialog").last();
       await expect(editDialog.getByRole("heading", { name: "Edit scheduled task" })).toBeVisible();
       await inspectState(page, "scheduled-edit-dialog", viewport);
@@ -383,7 +383,7 @@ test.describe("Projects and scheduled-task mobile states", () => {
       await editDialog.getByRole("button", { name: "Save", exact: true }).click();
       await updateResponse;
       await expect(page.getByRole("heading", { name: "Edit scheduled task" })).toHaveCount(0);
-      await expect(page.getByText(updatedTitle).first()).toBeVisible();
+      await expect(page.getByText(updatedTitle).locator("visible=true").first()).toBeVisible();
     }
   });
 });

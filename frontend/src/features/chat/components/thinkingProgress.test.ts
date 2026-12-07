@@ -678,3 +678,37 @@ test("swarm updates normalize scratchFiles and preserve up to 10 delegatedContex
     assert.deepEqual(progress.swarm.agents[0]?.scratchFiles, ["notes.md", "metrics.json"]);
   }
 });
+
+test("swarm_agent_update merges partial agent patches into existing agents", () => {
+  let progress = applyChatProgressEvent(null, {
+    type: "swarm_started",
+    swarmId: "swarm-partial",
+    phase: "spawning",
+    agents: [
+      {
+        id: "agent-1",
+        name: "Researcher",
+        role: "Analyst",
+        objective: "Check requirements",
+        status: "running",
+      },
+    ],
+  });
+  progress = applyChatProgressEvent(progress, {
+    type: "swarm_agent_update",
+    swarmId: "swarm-partial",
+    agent: {
+      id: "agent-1",
+      status: "completed",
+      summary: "Verified all constraints.",
+    } as unknown as Parameters<typeof applyChatProgressEvent>[1] extends { agent: infer A }
+      ? A
+      : never,
+  });
+  assert.equal(progress?.mode, "swarm");
+  if (progress?.mode === "swarm") {
+    assert.equal(progress.swarm.agents[0]?.status, "completed");
+    assert.equal(progress.swarm.agents[0]?.name, "Researcher");
+    assert.equal(progress.swarm.agents[0]?.summary, "Verified all constraints.");
+  }
+});

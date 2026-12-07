@@ -36,7 +36,7 @@ test("near-limit saved chats show a compact action without exposing the estimate
   assert.doesNotMatch(markup, /rounded-full/);
 });
 
-test("active compaction returns empty markup because inline status renders in ChatMessages", () => {
+test("active compaction shows inline compacting status and a cancel button", () => {
   const markup = renderToStaticMarkup(
     createElement(ContextCompactionControls, {
       ...props,
@@ -45,7 +45,8 @@ test("active compaction returns empty markup because inline status renders in Ch
       compacting: true,
     })
   );
-  assert.equal(markup, "");
+  assert.match(markup, /Compacting context…/);
+  assert.match(markup, /Cancel/);
 });
 
 test("transient compaction errors return empty markup without nearLimit because failures render inline in ChatMessages", () => {

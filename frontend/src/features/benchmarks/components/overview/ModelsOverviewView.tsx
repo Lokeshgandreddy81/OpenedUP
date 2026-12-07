@@ -661,7 +661,7 @@ export const BenchmarkBarCard: React.FC<{
                   aria-label={`${item.name}, ${item.value}${metricLabel === "Lower is better" ? " US dollars per task" : ""}`}
                 >
                   {/* Value text above bar */}
-                  <span className="max-w-full text-center text-[10.5px] font-mono font-medium leading-tight text-neutral-600 mb-2 select-none max-sm:whitespace-normal max-sm:break-words sm:text-[11px] sm:truncate">
+                  <span className="max-w-full text-center text-[10.5px] font-mono font-medium leading-tight text-neutral-600 mb-2 select-none max-lg:whitespace-normal max-lg:break-words lg:text-[11px] lg:truncate">
                     {item.label}
                   </span>
 

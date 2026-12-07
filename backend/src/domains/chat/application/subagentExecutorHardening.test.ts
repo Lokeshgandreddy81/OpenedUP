@@ -280,7 +280,12 @@ test("coordinator registers skillAgents, updates dynamic invoke_subagent definit
     assert.match(wake[0]!, /Skill agent audit done\./);
 
     assert.equal(observedMaxIterations, 8);
-    assert.deepEqual(observedToolNames, ["read_scratch", "list_scratch"]);
+    assert.deepEqual(observedToolNames, [
+      "read_scratch",
+      "list_scratch",
+      "publish_artifact",
+      "read_artifact",
+    ]);
     assert.equal(readWasDenied, true);
     assert.equal(deniedWriteError, true);
   } finally {
@@ -322,7 +327,12 @@ test("removed general tools are blocked across child and swarm workers", async (
     });
     assert.equal(invoke.isError, undefined);
     await coordinator.waitForPendingWakeup();
-    assert.deepEqual(observations[0]?.names, ["read_scratch", "list_scratch"]);
+    assert.deepEqual(observations[0]?.names, [
+      "read_scratch",
+      "list_scratch",
+      "publish_artifact",
+      "read_artifact",
+    ]);
     assert.deepEqual(observations[0]?.denied, [true, true, true]);
     assert.equal(sandboxCalls, 0);
 
@@ -483,7 +493,12 @@ test("send_message supports mid-turn steering without losing boundary notes and 
     assert.ok(wake2 && wake2.length === 1);
     const switchedTurn = observedTurns[1]!;
     assert.equal(switchedTurn.model, "claude-haiku-5-5");
-    assert.deepEqual(switchedTurn.toolNames, ["read_scratch", "list_scratch"]);
+    assert.deepEqual(switchedTurn.toolNames, [
+      "read_scratch",
+      "list_scratch",
+      "publish_artifact",
+      "read_artifact",
+    ]);
     assert.match(switchedTurn.systemInstruction, /You are a code patcher\./);
     assert.equal(coordinator.getRecord(conv1)?.typeName, "patcher");
     assert.equal(coordinator.getRecord(conv1)?.modelTier, "flash_lite");

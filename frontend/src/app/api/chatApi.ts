@@ -612,6 +612,7 @@ export async function consumeChatStream(
       streamError = [String(data.error || "Chat stream failed."), ...details]
         .filter(Boolean)
         .join("\n");
+      terminalEventReceived = true;
     }
   };
 

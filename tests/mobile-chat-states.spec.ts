@@ -151,10 +151,8 @@ test.describe("chat menus and touch states", () => {
       const addContext = page.getByRole("button", { name: "Add context" });
       await addContext.click();
       await expect(addContext).toHaveAttribute("aria-expanded", "true");
-      await expect(page.getByRole("button", { name: "Connectors" })).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Projects", exact: true }).last()
-      ).toBeVisible();
+      await expect(page.getByRole("button", { name: /Images and files/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Commands/i })).toBeVisible();
       await expectSurfaceInsideViewport(page, viewport.width);
       await page.screenshot({
         path: path.join(screenshots, `chat-add-context-${viewport.name}.png`),
@@ -168,9 +166,7 @@ test.describe("chat menus and touch states", () => {
       const modelSelector = page.getByRole("button", { name: /^Select model\./ });
       await modelSelector.click();
       await expect(modelSelector).toHaveAttribute("aria-expanded", "true");
-      await expect(
-        page.getByRole("main", { name: "Chat canvas" }).getByText("Free", { exact: true })
-      ).toBeVisible();
+      await expect(page.getByRole("button", { name: /More models/i })).toBeVisible();
       await expectSurfaceInsideViewport(page, viewport.width);
       await page.screenshot({
         path: path.join(screenshots, `chat-model-menu-${viewport.name}.png`),

@@ -289,7 +289,7 @@ export function AgentSwarmPanel({
             aria-expanded={isExpanded}
             aria-label={`${isExpanded ? "Hide" : "Show"} ${countLabel}`}
             onClick={() => setIsExpanded((previous) => !previous)}
-            className="mb-2 inline-flex h-8 min-w-0 items-center gap-2 rounded-[8px] border-0 bg-[#f2f2f2] px-2.5 text-[13px] font-[530] tracking-[-0.04px] text-[#161616] transition-colors hover:bg-[#eaeaea]"
+            className="mb-2 inline-flex h-8 min-w-0 items-center gap-2 rounded-[8px] border-0 bg-[#fafafa] px-2.5 text-[13px] font-[530] tracking-[-0.04px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#f2f2f2]"
           >
             {(hasRunningAgents || isDelegating) && <SubagentProgressIndicator />}
             <span
@@ -297,16 +297,14 @@ export function AgentSwarmPanel({
             >
               {completionLabel}
             </span>
-            {!hasRunningAgents && (
-              <span className="shrink-0 rounded-full border-0 bg-white px-2 py-0.5 text-[12px] font-[440] tabular-nums text-[#5c5c5c]">
-                {countLabel}
-              </span>
-            )}
+            <span className="shrink-0 rounded-[5px] border-0 bg-white px-2 py-0.5 text-[12px] font-[440] tabular-nums text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
+              {countLabel}
+            </span>
             {totalTokensLabel && (
               <span
                 data-testid="swarm-total-tokens"
                 title={`Total specialist tokens across ${totalCount} ${totalCount === 1 ? "subagent" : "subagents"}: ${totalSwarmTokens.toLocaleString()}${estimatedCostUsd > 0 ? ` · est. $${estimatedCostUsd.toFixed(4)}` : ""}`}
-                className="shrink-0 rounded-full border-0 bg-white px-2 py-0.5 text-[11px] font-[440] tabular-nums text-[#5c5c5c]"
+                className="shrink-0 rounded-[5px] border-0 bg-white px-2 py-0.5 text-[11px] font-[440] tabular-nums text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
               >
                 {costLabel ? `${totalTokensLabel} · ${costLabel}` : totalTokensLabel}
               </span>
@@ -322,9 +320,11 @@ export function AgentSwarmPanel({
               <ul className="space-y-1.5 pt-1.5" aria-label="Subagents">
                 {swarm.agents.map((agent) => {
                   const stateLabel = statusLabel(agent.status, agent.reviewStatus);
-                  const activeToolEvent = swarm.toolEvents.find(
+                  const runningToolEvents = swarm.toolEvents.filter(
                     (event) => event.agentId === agent.id && event.status === "running"
                   );
+                  const activeToolEvent = runningToolEvents[0];
+                  const extraRunningTools = runningToolEvents.length - 1;
                   const toolSummary = agent.toolSummary;
                   return (
                     <li key={agent.id} className="min-w-0">
@@ -361,7 +361,9 @@ export function AgentSwarmPanel({
                               data-slot="basic-tool-tool-subtitle"
                               className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#5c5c5c]"
                             >
-                              {activeToolEvent.summary}
+                              {extraRunningTools > 0
+                                ? `${activeToolEvent.summary} (+${extraRunningTools} more)`
+                                : activeToolEvent.summary}
                             </span>
                           ) : toolSummary ? (
                             <span

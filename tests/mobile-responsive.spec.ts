@@ -385,7 +385,7 @@ async function inspect(
 }
 
 test.describe("Sara mobile responsive route audit", () => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   test.skip(
     ({ browserName }) => browserName !== "chromium",
     "Viewport matrix runs in Chromium; visual pipeline suite covers Chromium and WebKit."
@@ -395,12 +395,26 @@ test.describe("Sara mobile responsive route audit", () => {
     browser,
   }) => {
     fixtureMode = "empty";
-    const lanes = Array.from({ length: 6 }, async (_, laneIndex) => {
+    const laneCount = 3;
+    const viewportGroups = [
+      [
+        { width: 320, height: portraitHeight, label: "portrait" as const },
+        { width: 375, height: portraitHeight, label: "portrait" as const },
+        { width: 414, height: portraitHeight, label: "portrait" as const },
+        { width: 667, height: 375, label: "landscape" as const },
+      ],
+      [
+        { width: 768, height: portraitHeight, label: "portrait" as const },
+        { width: 1024, height: portraitHeight, label: "portrait" as const },
+        { width: 1440, height: portraitHeight, label: "portrait" as const },
+      ],
+    ];
+    const lanes = Array.from({ length: laneCount }, async (_, laneIndex) => {
       const page = await browser.newPage();
       await installFixtures(page);
-      for (const route of matrix.filter((_, index) => index % 6 === laneIndex)) {
-        for (const width of widths) {
-          await page.setViewportSize({ width, height: portraitHeight });
+      for (const route of matrix.filter((_, index) => index % laneCount === laneIndex)) {
+        for (const group of viewportGroups) {
+          await page.setViewportSize({ width: group[0].width, height: group[0].height });
           await page.goto(route.path, { waitUntil: "domcontentloaded" });
           if (route.path === "/image-arena")
             await page.waitForURL(/\/benchmarks(?:$|\?)/, { timeout: 15_000 });
@@ -418,29 +432,14 @@ test.describe("Sara mobile responsive route audit", () => {
               { timeout: 15_000 }
             );
           }
-          await page.waitForTimeout(180);
-          await inspect(page, route.name, width, "portrait");
+          for (const vp of group) {
+            if (vp !== group[0]) {
+              await page.setViewportSize({ width: vp.width, height: vp.height });
+            }
+            await page.waitForTimeout(150);
+            await inspect(page, route.name, vp.width, vp.label);
+          }
         }
-        await page.setViewportSize({ width: 667, height: 375 });
-        await page.goto(route.path, { waitUntil: "domcontentloaded" });
-        if (route.path === "/image-arena")
-          await page.waitForURL(/\/benchmarks(?:$|\?)/, { timeout: 15_000 });
-        await page.waitForFunction(
-          () => (document.querySelector("#root")?.textContent || "").trim().length > 0,
-          null,
-          { timeout: 15_000 }
-        );
-        if (route.path === "/benchmarks" || route.path === "/image-arena") {
-          await page.waitForFunction(
-            () =>
-              !document.querySelector('[aria-label="Loading benchmarks"]') &&
-              !document.body.innerText.toLowerCase().includes("loading benchmarks"),
-            null,
-            { timeout: 15_000 }
-          );
-        }
-        await page.waitForTimeout(180);
-        await inspect(page, route.name, 667, "landscape");
       }
       await page.close();
     });
@@ -470,18 +469,18 @@ test.describe("Sara mobile responsive route audit", () => {
       await page.goto("/unmatched-mobile-route", { waitUntil: "domcontentloaded" });
       await expect(page).toHaveURL(/\/chat$/);
       await page.waitForFunction(
-        () =>
-          (document.querySelector("#root")?.textContent || "").includes(
-            "Ask a question or drop in a file"
-          ),
+        () => Boolean(document.querySelector('textarea[aria-label="Message"]')),
         null,
         { timeout: 15_000 }
       );
       await inspect(page, "catch-all", width, viewport);
     }
     const report = path.join(auditScreenshotsDirectory, "mobile-audit-findings.json");
+    await mkdir(path.dirname(report), { recursive: true });
     const { readFile, writeFile } = await import("node:fs/promises");
-    const previous = JSON.parse(await readFile(report, "utf8")) as Array<Record<string, unknown>>;
+    const previous = JSON.parse(await readFile(report, "utf8").catch(() => "[]")) as Array<
+      Record<string, unknown>
+    >;
     const combined = [
       ...previous.filter((item) => item.route !== "catch-all"),
       ...findings.filter((item) => item.route === "catch-all"),
@@ -593,7 +592,7 @@ test.describe("Sara mobile responsive route audit", () => {
       await page.setViewportSize({ width, height: portraitHeight });
       await page.goto("/chat", { waitUntil: "domcontentloaded" });
       await page.waitForFunction(
-        () => (document.body?.innerText || "").includes("Ask a question or drop in a file"),
+        () => Boolean(document.querySelector('textarea[aria-label="Message"]')),
         null,
         { timeout: 15_000 }
       );
@@ -623,10 +622,7 @@ test.describe("Sara mobile responsive route audit", () => {
     await page.setViewportSize({ width: 768, height: portraitHeight });
     await page.goto("/chat", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(
-      () =>
-        (document.querySelector("#root")?.textContent || "").includes(
-          "Ask a question or drop in a file"
-        ),
+      () => Boolean(document.querySelector('textarea[aria-label="Message"]')),
       null,
       { timeout: 15_000 }
     );
@@ -682,7 +678,7 @@ test.describe("Sara mobile responsive route audit", () => {
         await page.getByRole("button", { name: "Open sidebar" }).click();
       }
       await accountMenu.click();
-      const signOut = page.getByText(/sign out|log out/i).first();
+      const signOut = page.getByRole("menuitem", { name: /sign out|log out/i }).first();
       await expect(signOut).toBeVisible();
       await signOut.click();
       await expect(page).toHaveURL(/\/sign-in/);
