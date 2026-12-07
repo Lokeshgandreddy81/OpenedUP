@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { classifyProviderFailure } from "../providers/providerErrors.js";
 import type {
   ChatAgentMessage,
   ChatAgentToolEvent,
@@ -1316,29 +1317,58 @@ async function runAgentSwarmOrchestrationInternal(
               }
             };
             if (!deps.runAgentSession) telemetry.totalModelCalls += 1;
-            const call = deps.runAgentSession
-              ? deps.runAgentSession({
-                  agentId: agent.id,
-                  sessionId,
-                  runId: swarmId,
-                  slotIndex: agents.indexOf(agent),
-                  allowedCapabilities: agent.allowedCapabilities ?? [],
-                  evidenceLedger,
-                  params: specialistParams,
-                  signal: agentControllers.get(agent.id)?.controller.signal,
-                  remainingBudgetMs: specialistLease.remainingMs,
-                  budgetLimits: deriveSpecialistBudgetLimits(specialistLease.remainingMs()),
-                  onModelCall,
-                  ...(params.onDelta ? { onDelta: onAgentDelta } : {}),
-                  onToolEvent,
-                  onWrapUp: () => {
-                    telemetry.tools.forcedWrapUpSlots += 1;
-                  },
-                })
-              : params.onDelta
-                ? deps.generateChatStream(specialistParams, onAgentDelta)
-                : deps.generateChat(specialistParams);
-            const res = await runWithPhaseLease(Promise.resolve(call), specialistLease);
+            const invokeSpecialistCall = () => {
+              const call = deps.runAgentSession
+                ? deps.runAgentSession({
+                    agentId: agent.id,
+                    sessionId,
+                    runId: swarmId,
+                    slotIndex: agents.indexOf(agent),
+                    allowedCapabilities: agent.allowedCapabilities ?? [],
+                    evidenceLedger,
+                    params: specialistParams,
+                    signal: agentControllers.get(agent.id)?.controller.signal,
+                    remainingBudgetMs: specialistLease.remainingMs,
+                    budgetLimits: deriveSpecialistBudgetLimits(specialistLease.remainingMs()),
+                    onModelCall,
+                    ...(params.onDelta ? { onDelta: onAgentDelta } : {}),
+                    onToolEvent,
+                    onWrapUp: () => {
+                      telemetry.tools.forcedWrapUpSlots += 1;
+                    },
+                  })
+                : params.onDelta
+                  ? deps.generateChatStream(specialistParams, onAgentDelta)
+                  : deps.generateChat(specialistParams);
+              return runWithPhaseLease(Promise.resolve(call), specialistLease);
+            };
+            let res: Awaited<ReturnType<typeof invokeSpecialistCall>>;
+            try {
+              res = await invokeSpecialistCall();
+            } catch (firstErr) {
+              const failureCategory = classifyProviderFailure(firstErr);
+              const isTransient =
+                failureCategory === "rate_limit" ||
+                failureCategory === "provider_unavailable" ||
+                failureCategory === "network" ||
+                failureCategory === "malformed_stream";
+              const canRetry =
+                isTransient &&
+                !userCancelledAgents.has(agent.id) &&
+                !params.baseParams.signal?.aborted &&
+                !specialistLease.didPhaseTimeout() &&
+                specialistLease.remainingMs() >= 15_000;
+              if (!canRetry) throw firstErr;
+              await new Promise((resolve) => setTimeout(resolve, 400));
+              if (
+                userCancelledAgents.has(agent.id) ||
+                params.baseParams.signal?.aborted ||
+                specialistLease.didPhaseTimeout()
+              ) {
+                throw firstErr;
+              }
+              res = await invokeSpecialistCall();
+            }
             if (userCancelledAgents.has(agent.id)) {
               const cancellation = new Error("Subagent stopped by user.");
               cancellation.name = "AbortError";
@@ -1438,7 +1468,7 @@ async function runAgentSwarmOrchestrationInternal(
                   : phaseTimedOut
                     ? "timed_out"
                     : cancelled
-                      ? "timed_out"
+                      ? "cancelled"
                       : "failed";
             if (
               !specialistTelemetry.usageReported &&

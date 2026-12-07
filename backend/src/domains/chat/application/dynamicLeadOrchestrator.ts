@@ -251,12 +251,16 @@ function isRetryableSubagentFailure(error: unknown): boolean {
   if (!(error instanceof Error) || error.name === "AbortError") return false;
   const status = providerStatus(error);
   if (status === 400 || status === 401 || status === 403) return false;
+  const category = classifyProviderFailure(error);
   return (
     status === 429 ||
     status === 502 ||
     status === 503 ||
+    status === 504 ||
     status === 529 ||
-    classifyProviderFailure(error) === "network"
+    category === "network" ||
+    category === "malformed_stream" ||
+    category === "timeout"
   );
 }
 
@@ -1488,10 +1492,17 @@ export async function runDynamicLeadOrchestrator(
             result = await executeWithTransientRetry(specialistParams);
           } catch (primaryErr) {
             const category = classifyProviderFailure(primaryErr);
+            const isFailoverCategory =
+              category === "rate_limit" ||
+              category === "provider_unavailable" ||
+              category === "network" ||
+              category === "malformed_stream" ||
+              category === "timeout" ||
+              category === "invalid_request";
             const fallbackModel =
               !thread.controller.signal.aborted &&
               params.budgetClock.remainingPreSynthesisMs() >= 18_000 &&
-              (category === "rate_limit" || category === "provider_unavailable")
+              isFailoverCategory
                 ? resolveSameProviderFallbackModel({
                     currentModelId: specialistParams.modelId,
                     provider: params.adapter.providerId,
