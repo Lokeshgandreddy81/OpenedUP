@@ -1521,7 +1521,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         <div
                           id={`queued-message-menu-${queuedMessage.id}`}
                           role="menu"
-                          className="absolute bottom-full right-0 z-50 mb-1 min-w-28 rounded-xl border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-200 dark:bg-white"
+                          className="absolute bottom-full right-0 z-50 mb-1 min-w-28 rounded-[10px] border-0 bg-[var(--surface-base,#ffffff)] p-1 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)]"
                         >
                           <button
                             type="button"
@@ -1530,7 +1530,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               setOpenQueuedMenuId(null);
                               onEditQueued(queuedMessage.id);
                             }}
-                            className="w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-700 dark:hover:bg-neutral-100"
+                            className="w-full rounded-[6px] px-2.5 py-1.5 text-left text-[12px] text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                           >
                             Edit
                           </button>
@@ -1603,7 +1603,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 return (
                   <div
                     key={quote.id}
-                    className="inline-flex max-w-full flex-col gap-1 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs text-neutral-700"
+                    className="inline-flex max-w-full flex-col gap-1 rounded-[8px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.08))] bg-[var(--surface-raised,#fafafa)] px-2.5 py-1.5 text-xs text-[var(--text-weak,#5c5c5c)]"
                   >
                     <div className="flex items-center gap-2">
                       <span
@@ -1710,7 +1710,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
           {isFileDragActive && (
             <div
-              className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-neutral-900 bg-neutral-100/95 text-neutral-900 shadow-sm backdrop-blur-xs animate-in fade-in zoom-in-95 duration-150"
+              className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-[var(--text-strong,#161616)] bg-[var(--surface-raised,#fafafa)]/95 text-[var(--text-strong,#161616)] shadow-none animate-in fade-in zoom-in-95 duration-150"
               role="status"
             >
               <Paperclip size={22} className="text-neutral-900 animate-bounce" />
@@ -1834,13 +1834,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         style={{ maxHeight: `${plusMenuMaxHeight}px` }}
                         className={`chat-composer-context-menu absolute left-0 max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 max-md:w-auto ${
                           plusMenuDirection === "down" ? "top-full mt-2" : "bottom-full mb-2"
-                        } w-[184px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-xl bg-white border border-neutral-200/80 shadow-lg p-1 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-800`}
+                        } w-[196px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] overflow-y-auto rounded-[10px] bg-[var(--surface-base,#ffffff)] border-0 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] p-1 space-y-0.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-[var(--text-strong,#161616)]`}
                       >
                         <button
                           type="button"
                           aria-label="Close context menu"
                           onClick={() => setIsPlusMenuOpen(false)}
-                          className="chat-context-menu-close hidden max-md:flex min-h-11 w-full items-center justify-between border-b border-neutral-100 px-2.5 text-sm font-medium text-neutral-600"
+                          className="chat-context-menu-close hidden max-md:flex min-h-11 w-full items-center justify-between border-b border-[var(--border-weak,rgba(0,0,0,0.08))] px-2.5 text-sm font-medium text-[var(--text-weak,#5c5c5c)]"
                         >
                           <span>Add to chat</span>
                           <span aria-hidden="true">×</span>
@@ -1852,12 +1852,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             setIsPlusMenuOpen(false);
                             fileInputRef.current?.click();
                           }}
-                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between hover:bg-[var(--surface-raised,#fafafa)] transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                         >
-                          <span className="text-[12px] text-neutral-800 font-normal">
+                          <span className="text-[12px] text-[var(--text-strong,#161616)] font-normal">
                             Images and files
                           </span>
-                          <span className="text-[11px] font-mono text-neutral-400 shrink-0">
+                          <span className="text-[11px] font-mono text-[var(--text-muted,#808080)] shrink-0">
                             ⌘U
                           </span>
                         </button>
@@ -1878,10 +1878,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               syncCursorFromTextarea(el, true, nextValue);
                             });
                           }}
-                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between hover:bg-[var(--surface-raised,#fafafa)] transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                         >
-                          <span className="text-[12px] text-neutral-800 font-normal">Commands</span>
-                          <span className="text-[11px] font-mono text-neutral-400 shrink-0">/</span>
+                          <span className="text-[12px] text-[var(--text-strong,#161616)] font-normal">
+                            Commands
+                          </span>
+                          <span className="text-[11px] font-mono text-[var(--text-muted,#808080)] shrink-0">
+                            /
+                          </span>
                         </button>
 
                         <button
@@ -1900,10 +1904,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               syncCursorFromTextarea(el, true, nextValue);
                             });
                           }}
-                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between hover:bg-[var(--surface-raised,#fafafa)] transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                         >
-                          <span className="text-[12px] text-neutral-800 font-normal">Context</span>
-                          <span className="text-[11px] font-mono text-neutral-400 shrink-0">@</span>
+                          <span className="text-[12px] text-[var(--text-strong,#161616)] font-normal">
+                            Context
+                          </span>
+                          <span className="text-[11px] font-mono text-[var(--text-muted,#808080)] shrink-0">
+                            @
+                          </span>
                         </button>
 
                         <button
@@ -1913,16 +1921,16 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             setIsPlusMenuOpen(false);
                             toggleDictation();
                           }}
-                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between hover:bg-neutral-100/80 transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                          className="w-full max-lg:min-h-[44px] lg:!min-h-0 text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between hover:bg-[var(--surface-raised,#fafafa)] transition-colors cursor-pointer border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b5cf6]"
                         >
-                          <span className="text-[12px] text-neutral-800 font-normal">
+                          <span className="text-[12px] text-[var(--text-strong,#161616)] font-normal">
                             {isDictating ? "Stop dictation" : "Dictate"}
                           </span>
                         </button>
 
                         {showContextMeter && contextUsage && (
                           <>
-                            <div className="my-1 border-t border-neutral-100" />
+                            <div className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
                             <button
                               type="button"
                               disabled={!contextUsage.isCompacting && !contextUsage.canCompact}
@@ -1939,25 +1947,25 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                   contextUsage.onCompact();
                                 }
                               }}
-                              className="w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between hover:bg-neutral-50 transition-colors cursor-pointer border-0 group disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                              className="w-full text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between hover:bg-[var(--surface-raised,#fafafa)] transition-colors cursor-pointer border-0 group disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                             >
-                              <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex items-center gap-2 min-w-0">
                                 {contextUsage.isCompacting ? (
                                   <LoaderCircle
-                                    size={15}
-                                    className="animate-spin text-neutral-600 shrink-0"
+                                    size={14}
+                                    className="animate-spin text-[var(--text-weak,#5c5c5c)] shrink-0"
                                     aria-hidden="true"
                                   />
                                 ) : (
                                   <Minimize2
-                                    size={15}
+                                    size={14}
                                     strokeWidth={1.75}
-                                    className="text-neutral-600 group-hover:text-neutral-900 shrink-0"
+                                    className="text-[var(--text-weak,#5c5c5c)] group-hover:text-[var(--text-strong,#161616)] shrink-0"
                                     aria-hidden="true"
                                   />
                                 )}
                                 <div className="min-w-0">
-                                  <span className="block text-[12px] text-neutral-800 font-normal">
+                                  <span className="block text-[12px] text-[var(--text-strong,#161616)] font-normal">
                                     {contextUsage.isCompacting
                                       ? "Cancel compaction"
                                       : "Compact context"}
@@ -1965,7 +1973,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                   {!contextUsage.isCompacting &&
                                     !contextUsage.canCompact &&
                                     contextUsage.disabledReason && (
-                                      <span className="block truncate text-[10px] text-neutral-400">
+                                      <span className="block truncate text-[10px] text-[var(--text-muted,#808080)]">
                                         {contextUsage.disabledReason}
                                       </span>
                                     )}
@@ -2012,12 +2020,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         setIsSwarmMenuOpen(true);
                       }
                     }}
-                    className={`h-[28px] shrink-0 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] leading-[20px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                    className={`h-[28px] shrink-0 inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[13px] leading-[20px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                       swarmMode !== "auto"
-                        ? "bg-neutral-100 text-neutral-900 font-medium"
+                        ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
                         : isSwarmMenuOpen
-                          ? "bg-neutral-100 text-neutral-950 font-[440]"
-                          : "font-[440] text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-950"
+                          ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-[440]"
+                          : "font-[440] text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)]"
                     }`}
                   >
                     {renderSwarmModeIcon(
@@ -2037,7 +2045,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       role="menu"
                       aria-label="Routing mode"
                       onClick={(e) => e.stopPropagation()}
-                      className={`absolute left-0 w-64 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-1.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
+                      className={`absolute left-0 w-56 rounded-[10px] bg-[var(--surface-base,#ffffff)] border-0 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] p-1 space-y-0.5 z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
                         swarmMenuDirection === "up" ? "bottom-full mb-2" : "top-full mt-2"
                       }`}
                     >
@@ -2052,33 +2060,34 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                               onChangeSwarmMode?.(option.mode);
                               setIsSwarmMenuOpen(false);
                             }}
-                            className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2.5 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                            className={`w-full text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between gap-2.5 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                               isActive
-                                ? "bg-neutral-100 text-neutral-950 font-medium"
-                                : "text-neutral-700 hover:bg-neutral-50"
+                                ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
+                                : "text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)]"
                             }`}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0">
                               {option.mode === "auto" ? (
                                 <Lock
-                                  size={15}
-                                  strokeWidth={1.85}
-                                  className="shrink-0 text-neutral-900"
+                                  size={14}
+                                  strokeWidth={1.75}
+                                  className="shrink-0 text-[var(--text-strong,#161616)]"
                                   aria-hidden="true"
                                 />
                               ) : (
-                                <span className="w-[15px] shrink-0" aria-hidden="true" />
+                                <span className="w-[14px] shrink-0" aria-hidden="true" />
                               )}
                               <div className="min-w-0">
-                                <div className="truncate text-[12px] font-medium text-neutral-900">
+                                <div className="truncate text-[12px] leading-[18px]">
                                   {option.label}
                                 </div>
                               </div>
                             </div>
                             {isActive && (
                               <Check
-                                size={14}
-                                className="shrink-0 text-neutral-900 stroke-[2.25]"
+                                size={13.5}
+                                strokeWidth={2}
+                                className="shrink-0 text-[var(--text-strong,#161616)]"
                               />
                             )}
                           </button>
@@ -2182,9 +2191,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                           <div
                             onMouseEnter={() => setActiveSubmenu("effort")}
                             style={{ bottom: `${effortFlyoutBottomOffset}px` }}
-                            className="absolute left-full ml-2 w-72 rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-2 text-[12px] text-neutral-700 animate-in fade-in slide-in-from-left-1 duration-100 shrink-0"
+                            className="absolute left-full ml-2 w-72 rounded-[10px] bg-[var(--surface-base,#ffffff)] border-0 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] p-1.5 text-[12px] text-[var(--text-weak,#5c5c5c)] animate-in fade-in slide-in-from-left-1 duration-100 shrink-0"
                           >
-                            <div className="px-2.5 pt-1.5 pb-2 text-[11px] text-neutral-400 leading-relaxed font-normal border-b border-neutral-100 mb-1 select-none">
+                            <div className="px-2.5 pt-1.5 pb-2 text-[11px] text-[var(--text-muted,#808080)] leading-relaxed font-normal border-b border-[var(--border-weak,rgba(0,0,0,0.08))] mb-1 select-none">
                               Higher effort means more thorough responses, but takes longer and uses
                               your limits faster.
                             </div>
@@ -2200,20 +2209,20 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                       updateEffort(opt.level);
                                       setActiveSubmenu(null);
                                     }}
-                                    className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                    className={`w-full text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                                       isEffortActive
-                                        ? "bg-neutral-100 text-neutral-950 font-semibold"
-                                        : "text-neutral-700 hover:bg-neutral-50"
+                                        ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
+                                        : "text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)]"
                                     }`}
                                   >
                                     <div className="flex items-center gap-2">
                                       <span className="text-[12px]">{opt.level}</span>
                                       {opt.badge && (
                                         <span
-                                          className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
+                                          className={`text-[10px] px-1.5 py-0.5 rounded-[4px] font-medium ${
                                             opt.isWarning
-                                              ? "bg-neutral-200 text-neutral-800"
-                                              : "bg-neutral-100 text-neutral-600"
+                                              ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)]"
+                                              : "bg-[var(--surface-raised,#fafafa)] text-[var(--text-weak,#5c5c5c)]"
                                           }`}
                                         >
                                           {opt.isWarning ? `⚠️ ${opt.badge}` : opt.badge}
@@ -2221,7 +2230,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                       )}
                                     </div>
                                     {isEffortActive && (
-                                      <Check size={14} className="text-neutral-950 stroke-[2.5]" />
+                                      <Check
+                                        size={13.5}
+                                        strokeWidth={2}
+                                        className="text-[var(--text-strong,#161616)]"
+                                      />
                                     )}
                                   </button>
                                 );
@@ -2233,25 +2246,25 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         {/* Main Model Card */}
                         <div
                           style={{ maxHeight: `${dropdownMaxHeight}px` }}
-                          className="flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl bg-white border-0 shadow-2xl ring-1 ring-black/5 p-2.5 text-[13px] text-neutral-800 shrink-0 select-none"
+                          className="flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[10px] bg-[var(--surface-base,#ffffff)] border-0 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] p-1.5 text-[13px] text-[var(--text-strong,#161616)] shrink-0 select-none"
                         >
                           {/* Compact/Mobile Inline Effort Screen to prevent off-screen clipping */}
                           {!hasFlyoutRoom && activeSubmenu === "effort" ? (
                             <div className="min-h-0 flex-1 overflow-y-auto animate-in fade-in duration-100">
-                              <div className="flex items-center gap-2 px-2 pb-2 mb-1.5 border-b border-neutral-100">
+                              <div className="flex items-center gap-2 px-2 pb-2 mb-1.5 border-b border-[var(--border-weak,rgba(0,0,0,0.08))]">
                                 <button
                                   type="button"
                                   onClick={() => setActiveSubmenu(null)}
-                                  className="flex items-center gap-1 text-[12px] text-neutral-600 hover:text-neutral-950 font-medium px-2 py-1 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer border-0"
+                                  className="flex items-center gap-1 text-[12px] text-[var(--text-weak,#5c5c5c)] hover:text-[var(--text-strong,#161616)] font-medium px-2 py-1 rounded-[6px] hover:bg-[var(--surface-inset,#f2f2f2)] transition-colors cursor-pointer border-0"
                                 >
                                   <ChevronRight size={14} className="rotate-180" />
                                   <span>Back</span>
                                 </button>
-                                <span className="text-[13px] font-semibold text-neutral-900">
+                                <span className="text-[13px] font-medium text-[var(--text-strong,#161616)]">
                                   Reasoning Effort
                                 </span>
                               </div>
-                              <div className="px-2.5 pt-1 pb-2 text-[11px] text-neutral-400 leading-relaxed font-normal border-b border-neutral-100 mb-1 select-none">
+                              <div className="px-2.5 pt-1 pb-2 text-[11px] text-[var(--text-muted,#808080)] leading-relaxed font-normal border-b border-[var(--border-weak,rgba(0,0,0,0.08))] mb-1 select-none">
                                 Higher effort means more thorough responses, but takes longer and
                                 uses your limits faster.
                               </div>
@@ -2267,20 +2280,20 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                         updateEffort(opt.level);
                                         setActiveSubmenu(null);
                                       }}
-                                      className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                      className={`w-full text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                                         isEffortActive
-                                          ? "bg-neutral-100 text-neutral-950 font-semibold"
-                                          : "text-neutral-700 hover:bg-neutral-50"
+                                          ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
+                                          : "text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)]"
                                       }`}
                                     >
                                       <div className="flex items-center gap-2">
                                         <span className="text-[12px]">{opt.level}</span>
                                         {opt.badge && (
                                           <span
-                                            className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
+                                            className={`text-[10px] px-1.5 py-0.5 rounded-[4px] font-medium ${
                                               opt.isWarning
-                                                ? "bg-neutral-200 text-neutral-800"
-                                                : "bg-neutral-100 text-neutral-600"
+                                                ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)]"
+                                                : "bg-[var(--surface-raised,#fafafa)] text-[var(--text-weak,#5c5c5c)]"
                                             }`}
                                           >
                                             {opt.isWarning ? `⚠️ ${opt.badge}` : opt.badge}
@@ -2289,8 +2302,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                       </div>
                                       {isEffortActive && (
                                         <Check
-                                          size={14}
-                                          className="text-neutral-950 stroke-[2.5]"
+                                          size={13.5}
+                                          strokeWidth={2}
+                                          className="text-[var(--text-strong,#161616)]"
                                         />
                                       )}
                                     </button>
@@ -2309,7 +2323,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                       </span>
                                     </div>
                                     <div className="mb-2">
-                                      <div className="w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between bg-neutral-100 text-neutral-950 font-semibold border-0">
+                                      <div className="w-full text-left px-2.5 py-2 rounded-[6px] flex items-center justify-between bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium border-0">
                                         <span className="min-w-0">
                                           <span className="block truncate text-[13px] font-semibold text-neutral-950">
                                             {selectedInMore.name}
@@ -2360,10 +2374,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                           showModelHoverCard(model, event.currentTarget)
                                         }
                                         onBlur={scheduleModelHoverCardClose}
-                                        className={`w-full text-left px-3.5 py-3 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                        className={`w-full text-left px-2.5 py-2 rounded-[6px] flex items-center justify-between transition-colors cursor-pointer border-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                                           isSelected
-                                            ? "bg-neutral-100 text-neutral-950 font-semibold"
-                                            : "text-neutral-800 hover:bg-neutral-50"
+                                            ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
+                                            : "text-[var(--text-strong,#161616)] hover:bg-[var(--surface-raised,#fafafa)]"
                                         }`}
                                       >
                                         <div className="flex min-w-0 items-center gap-2 pr-2">
@@ -2440,10 +2454,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                                       ? `${model.name}, not listed for this Google key`
                                                       : model.name
                                                   }
-                                                  className={`w-full text-left px-3.5 py-2.5 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                                  className={`w-full text-left px-2.5 py-2 rounded-[6px] flex items-center justify-between transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                                                     isSelected
-                                                      ? "bg-neutral-100 text-neutral-950 font-semibold"
-                                                      : "text-neutral-800 hover:bg-neutral-50"
+                                                      ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
+                                                      : "text-[var(--text-strong,#161616)] hover:bg-[var(--surface-raised,#fafafa)]"
                                                   } ${
                                                     googleModelNotListed
                                                       ? "cursor-not-allowed opacity-55 hover:bg-transparent"
@@ -2484,7 +2498,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                 )}
                               </div>
 
-                              <div className="my-2 shrink-0 border-t border-neutral-100" />
+                              <div className="my-1.5 shrink-0 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
 
                               {/* Effort Option */}
                               {supportsEffort && (
@@ -2497,17 +2511,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                   <button
                                     type="button"
                                     onClick={(event) => showEffortSubmenu(event.currentTarget)}
-                                    className={`w-full text-left px-3.5 py-3 rounded-xl flex items-center justify-between transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                    className={`w-full text-left px-2.5 py-2 rounded-[6px] flex items-center justify-between transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                                       activeSubmenu === "effort"
-                                        ? "bg-neutral-100 text-neutral-900"
-                                        : "text-neutral-700 hover:bg-neutral-50"
+                                        ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)]"
+                                        : "text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)]"
                                     }`}
                                   >
-                                    <span className="text-[12px] font-medium text-neutral-800">
+                                    <span className="text-[12px] font-medium text-[var(--text-strong,#161616)]">
                                       Effort
                                     </span>
-                                    <div className="flex items-center gap-1.5 text-neutral-400">
-                                      <span className="text-[11px] text-neutral-500 font-normal">
+                                    <div className="flex items-center gap-1.5 text-[var(--text-muted,#808080)]">
+                                      <span className="text-[11px] text-[var(--text-weak,#5c5c5c)] font-normal">
                                         {selectedEffort}
                                       </span>
                                       <ChevronRight size={13} />
@@ -2525,12 +2539,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                                   setActiveSubmenu(null);
                                   setIsModelCatalogOpen(true);
                                 }}
-                                className="w-full shrink-0 text-left px-3.5 py-3 rounded-xl flex items-center justify-between text-neutral-800 transition-colors cursor-pointer border-0 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                className="w-full shrink-0 text-left px-2.5 py-2 rounded-[6px] flex items-center justify-between text-[var(--text-strong,#161616)] transition-colors cursor-pointer border-0 hover:bg-[var(--surface-raised,#fafafa)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                               >
-                                <span className="text-[13px] font-semibold text-neutral-950">
+                                <span className="text-[12px] font-medium text-[var(--text-strong,#161616)]">
                                   More models
                                 </span>
-                                <ChevronRight size={16} className="text-neutral-500" />
+                                <ChevronRight
+                                  size={14}
+                                  className="text-[var(--text-muted,#808080)]"
+                                />
                               </button>
                             </>
                           )}
@@ -2557,10 +2574,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       ? "Ask before consequential edits (click to auto-approve)"
                       : "Auto-approving edits for this session (click to ask first)"
                   }
-                  className={`hidden sm:inline-flex h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
+                  className={`hidden sm:inline-flex h-[28px] shrink-0 items-center gap-1 rounded-[6px] px-2 py-1 text-[11.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] cursor-pointer ${
                     sandboxPolicy === "auto"
-                      ? "bg-neutral-100 text-neutral-900 font-medium"
-                      : "font-[440] text-neutral-600 hover:bg-neutral-100/80 hover:text-neutral-950"
+                      ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
+                      : "font-[440] text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)]"
                   }`}
                 >
                   <span>{sandboxPolicy === "auto" ? "Auto edits" : "Ask edits"}</span>
@@ -2648,11 +2665,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       role="dialog"
                       aria-label="Context window usage"
                       onClick={(e) => e.stopPropagation()}
-                      className={`absolute right-0 w-[264px] rounded-xl bg-white border-0 shadow-xl ring-1 ring-black/[0.06] overflow-hidden z-50 text-[12px] text-neutral-700 select-none animate-in fade-in zoom-in-95 duration-100 max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
+                      className={`absolute right-0 w-[264px] rounded-[10px] bg-[var(--surface-base,#ffffff)] border-0 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] overflow-hidden z-50 text-[12px] text-[var(--text-weak,#5c5c5c)] select-none animate-in fade-in zoom-in-95 duration-100 max-md:fixed max-md:left-2 max-md:right-2 max-md:top-auto max-md:w-auto max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-md:mb-0 ${
                         contextMenuDirection === "up" ? "bottom-full mb-2" : "top-full mt-2"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 border-b border-neutral-100 bg-neutral-50/50 px-3 py-2.5">
+                      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-weak,rgba(0,0,0,0.08))] bg-[var(--surface-raised,#fafafa)] px-3 py-2.5">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <span className="text-[13px] font-[530] tracking-[-0.04px] text-neutral-900">
                             Context

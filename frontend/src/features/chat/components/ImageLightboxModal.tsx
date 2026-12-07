@@ -79,7 +79,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
             onClick={() => setIsZoomed((prev) => !prev)}
             title={isZoomed ? "Zoom out" : "Zoom in"}
             aria-label={isZoomed ? "Zoom out" : "Zoom in"}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-neutral-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer border-0"
+            className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-white/10 text-neutral-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer border-0"
           >
             {isZoomed ? (
               <ZoomOut size={16} strokeWidth={1.75} />
@@ -92,7 +92,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
             download={fileName || "image-preview"}
             title="Download image"
             aria-label="Download image"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-neutral-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer border-0"
+            className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-white/10 text-neutral-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer border-0"
           >
             <Download size={16} strokeWidth={1.75} />
           </a>
@@ -102,7 +102,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
             onClick={onClose}
             title="Close (Esc)"
             aria-label="Close image preview"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-neutral-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer border-0"
+            className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-white/10 text-neutral-200 hover:bg-white/20 hover:text-white transition-colors cursor-pointer border-0"
           >
             <X size={18} strokeWidth={1.75} />
           </button>
@@ -121,7 +121,7 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
             e.stopPropagation();
             setIsZoomed((prev) => !prev);
           }}
-          className={`rounded-xl shadow-2xl transition-all duration-200 object-contain cursor-zoom-in ${
+          className={`rounded-[10px] shadow-2xl transition-all duration-200 object-contain cursor-zoom-in ${
             isZoomed
               ? "max-h-none max-w-none cursor-zoom-out scale-125 my-auto"
               : "max-h-[82dvh] max-w-[92vw]"

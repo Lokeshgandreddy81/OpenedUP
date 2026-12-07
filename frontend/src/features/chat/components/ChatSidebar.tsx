@@ -399,24 +399,24 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
             aria-label="Account menu"
             onMouseEnter={keepAccountMenuOpen}
             onMouseLeave={closeAccountMenuSoon}
-            className={`absolute z-[130] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-xl border border-black/[0.08] bg-white p-1.5 text-[13px] text-neutral-700 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.12)] animate-in fade-in zoom-in-95 duration-100 ${
+            className={`absolute z-[130] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-[10px] border-0 bg-[var(--surface-base,#ffffff)] p-1 text-[12px] text-[var(--text-weak,#5c5c5c)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] animate-in fade-in zoom-in-95 duration-100 ${
               placement === "rail"
                 ? "bottom-1.5 left-[calc(100%+0.625rem)] w-[236px]"
                 : "bottom-full left-0 mb-2 w-full"
             }`}
           >
             <div className="flex items-center gap-2.5 px-2.5 py-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e7e7e7] text-[12px] font-medium text-[#262626] ring-1 ring-black/[0.06]">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--surface-inset,#f2f2f2)] text-[12px] font-medium text-[var(--text-strong,#161616)] ring-1 ring-black/[0.06]">
                 {accountInitial}
               </span>
               <div className="min-w-0 flex-1 leading-tight">
-                <p className="truncate text-[13px] font-semibold text-neutral-900">
+                <p className="truncate text-[13px] font-semibold text-[var(--text-strong,#161616)]">
                   {accountLabel}
                 </p>
-                <p className="mt-0.5 text-[11px] text-neutral-500">Free</p>
+                <p className="mt-0.5 text-[11px] text-[var(--text-muted,#808080)]">Free</p>
               </div>
             </div>
-            <div className="my-1 border-t border-neutral-100" />
+            <div className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
             <button
               type="button"
               role="menuitem"
@@ -424,12 +424,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                 setAccountMenuOpen(false);
                 onSelectView?.("archived");
               }}
-              className="flex h-8 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left font-medium text-neutral-700 transition-colors hover:bg-neutral-100/80 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              className="flex h-8 w-full items-center gap-2.5 rounded-[6px] border-0 bg-transparent px-2.5 text-left font-medium text-[var(--text-weak,#5c5c5c)] transition-colors hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
             >
-              <Archive size={15} strokeWidth={1.7} className="shrink-0 text-neutral-500" />
+              <Archive
+                size={14}
+                strokeWidth={1.75}
+                className="shrink-0 text-[var(--text-muted,#808080)]"
+              />
               <span className="flex-1">Archive</span>
               {archivedCount > 0 && (
-                <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] tabular-nums text-neutral-500">
+                <span className="rounded-full bg-[var(--surface-inset,#f2f2f2)] px-2 py-0.5 text-[11px] tabular-nums text-[var(--text-weak,#5c5c5c)]">
                   {archivedCount}
                 </span>
               )}
@@ -441,18 +445,18 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                 setAccountMenuOpen(false);
                 onSelectView?.("feedback");
               }}
-              className="flex h-8 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left font-medium text-neutral-700 transition-colors hover:bg-neutral-100/80 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              className="flex h-8 w-full items-center gap-2.5 rounded-[6px] border-0 bg-transparent px-2.5 text-left font-medium text-[var(--text-weak,#5c5c5c)] transition-colors hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
             >
               <MessageSquareQuote
-                size={15}
-                strokeWidth={1.7}
-                className="shrink-0 text-neutral-500"
+                size={14}
+                strokeWidth={1.75}
+                className="shrink-0 text-[var(--text-muted,#808080)]"
               />
               <span className="flex-1">Feedback</span>
             </button>
             {user && (
               <>
-                <div className="my-1 border-t border-neutral-100" />
+                <div className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
                 <button
                   type="button"
                   role="menuitem"
@@ -460,7 +464,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     setAccountMenuOpen(false);
                     void signOut();
                   }}
-                  className="flex h-8 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 text-left font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                  className="flex h-8 w-full items-center gap-2.5 rounded-[6px] border-0 bg-transparent px-2.5 text-left font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                 >
                   <LogOut size={15} strokeWidth={1.7} className="shrink-0 text-red-500" />
                   <span className="flex-1">Log out</span>
@@ -938,7 +942,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                   top: `${menuPosition.top}px`,
                   left: `${menuPosition.left}px`,
                 }}
-                className="w-44 rounded-xl border border-black/[0.08] bg-white py-1 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.12)] z-50 text-[12.5px] animate-in fade-in zoom-in-95 duration-100 select-none text-neutral-700"
+                className="w-44 rounded-[10px] border-0 bg-[var(--surface-base,#ffffff)] p-1 space-y-0.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] z-50 text-[12px] animate-in fade-in zoom-in-95 duration-100 select-none text-[var(--text-weak,#5c5c5c)]"
               >
                 <button
                   type="button"
@@ -948,9 +952,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     setMenuOpenId(null);
                     setMenuPosition(null);
                   }}
-                  className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
+                  className="w-full h-8 text-left px-2.5 rounded-[6px] flex items-center gap-2.5 hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] transition-colors cursor-pointer border-0"
                 >
-                  <Pencil size={13.5} strokeWidth={1.7} className="text-neutral-500 shrink-0" />
+                  <Pencil
+                    size={13.5}
+                    strokeWidth={1.7}
+                    className="text-[var(--text-muted,#808080)] shrink-0"
+                  />
                   <span>Rename</span>
                 </button>
 
@@ -961,13 +969,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     setMenuOpenId(null);
                     setMenuPosition(null);
                   }}
-                  className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
+                  className="w-full h-8 text-left px-2.5 rounded-[6px] flex items-center gap-2.5 hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] transition-colors cursor-pointer border-0"
                 >
-                  <Pin size={13.5} strokeWidth={1.7} className="text-neutral-500 shrink-0" />
+                  <Pin
+                    size={13.5}
+                    strokeWidth={1.7}
+                    className="text-[var(--text-muted,#808080)] shrink-0"
+                  />
                   <span>{menuConv.isPinned ? "Unpin" : "Pin"}</span>
                 </button>
 
-                <div className="my-1 border-t border-neutral-100" />
+                <div className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
 
                 {onExportConversation && (
                   <>
@@ -978,12 +990,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                         setMenuOpenId(null);
                         setMenuPosition(null);
                       }}
-                      className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
+                      className="w-full h-8 text-left px-2.5 rounded-[6px] flex items-center gap-2.5 hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] transition-colors cursor-pointer border-0"
                     >
                       <Download
                         size={13.5}
                         strokeWidth={1.7}
-                        className="text-neutral-500 shrink-0"
+                        className="text-[var(--text-muted,#808080)] shrink-0"
                       />
                       <span>Export Markdown</span>
                     </button>
@@ -995,17 +1007,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                         setMenuOpenId(null);
                         setMenuPosition(null);
                       }}
-                      className="w-full h-8 text-left px-2.5 flex items-center gap-2.5 hover:bg-neutral-100/80 hover:text-neutral-950 transition-colors cursor-pointer border-0"
+                      className="w-full h-8 text-left px-2.5 rounded-[6px] flex items-center gap-2.5 hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] transition-colors cursor-pointer border-0"
                     >
                       <Download
                         size={13.5}
                         strokeWidth={1.7}
-                        className="text-neutral-500 shrink-0"
+                        className="text-[var(--text-muted,#808080)] shrink-0"
                       />
                       <span>Export JSON</span>
                     </button>
 
-                    <div className="my-1 border-t border-neutral-100" />
+                    <div className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
                   </>
                 )}
 

@@ -111,7 +111,7 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
         role="dialog"
         aria-modal="true"
         aria-labelledby="custom-instructions-title"
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] animate-in zoom-in-95 duration-150"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[12px] bg-[var(--surface-base,#ffffff)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_16px_40px_rgba(0,0,0,0.14)] animate-in zoom-in-95 duration-150"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex items-start justify-between gap-4 px-6 pt-6">
@@ -134,7 +134,7 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
             type="button"
             onClick={onClose}
             aria-label="Close custom instructions"
-            className="rounded-xl p-2 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="rounded-[6px] p-2 text-[var(--text-muted,#808080)] transition-colors hover:bg-[var(--surface-inset,#f2f2f2)] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
           >
             <X size={18} />
           </button>
@@ -144,7 +144,7 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
           {error && (
             <div
               role="alert"
-              className="mb-3 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] leading-5 text-rose-800"
+              className="mb-3 flex items-start gap-2 rounded-[8px] border-[0.5px] border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] leading-5 text-rose-800"
             >
               <AlertCircle size={14} className="mt-0.5 shrink-0" />
               <span>{error}</span>
@@ -170,7 +170,7 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
             placeholder={
               "Examples:\n• Prefer concise answers, then offer a deeper explanation.\n• Use diagrams for system design questions.\n• Call me by my first name, Lokesh."
             }
-            className="w-full resize-y rounded-2xl border border-neutral-200 bg-neutral-50/60 px-4 py-3 text-[13px] leading-6 text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white disabled:opacity-60"
+            className="w-full resize-y rounded-[8px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.12))] bg-[var(--surface-raised,#fafafa)] px-4 py-3 text-[13px] leading-6 text-[var(--text-strong,#161616)] outline-none transition-colors placeholder:text-[var(--text-muted,#808080)] focus:border-black/25 focus:bg-[var(--surface-base,#ffffff)] disabled:opacity-60"
           />
           <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-neutral-400">
             <span>Saved to your account, not this conversation.</span>
@@ -180,8 +180,8 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
           </div>
         </div>
 
-        <footer className="flex items-center justify-between gap-3 border-t border-neutral-100 px-6 py-4">
-          <span className="text-[11px] text-neutral-400">
+        <footer className="flex items-center justify-between gap-3 border-t border-[var(--border-weak,rgba(0,0,0,0.08))] px-6 py-4">
+          <span className="text-[11px] text-[var(--text-muted,#808080)]">
             {isLoading
               ? "Loading your preferences…"
               : justSaved
@@ -194,7 +194,7 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full border-0 bg-transparent px-3.5 py-2 text-[12px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              className="rounded-[6px] border-0 bg-transparent px-3.5 py-2 text-[12px] font-medium text-[var(--text-weak,#5c5c5c)] transition-colors hover:bg-[var(--surface-inset,#f2f2f2)] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
             >
               Cancel
             </button>
@@ -202,7 +202,7 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
               type="button"
               onClick={() => void handleSave()}
               disabled={!hasChanges || isSaving || isLoading}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border-0 bg-neutral-900 px-4 py-2 text-[12px] font-medium text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-[6px] border-0 bg-[var(--text-strong,#161616)] px-4 py-2 text-[12px] font-medium text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2"
             >
               {isSaving ? (
                 <LoaderCircle size={13} className="animate-spin" aria-hidden="true" />
