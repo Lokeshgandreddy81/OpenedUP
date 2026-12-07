@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ChatPermissionActionKind, ChatPermissionRequest } from "@charan-interiors/contracts";
+import { safeSecretEquals } from "./activeRunSteering.js";
 
 export type PermissionEffect = "allow" | "deny" | "ask";
 
@@ -187,6 +188,9 @@ export const AUTO_PERMISSION_RULES: readonly PermissionRule[] = [
   { action: "workspace_write", resource: "*", effect: "allow" },
   { action: "sandbox_exec", resource: "*", effect: "allow" },
   { action: "external_call", resource: "*", effect: "allow" },
+  { action: "project_mutation", resource: "*", effect: "allow" },
+  { action: "chapter_mutation", resource: "*", effect: "allow" },
+  { action: "bulk_mutation", resource: "*", effect: "allow" },
 ];
 
 export const emptyPermissionPolicy: PermissionPolicy = { kind: "rules", rules: [] };
@@ -714,7 +718,9 @@ export function resolveRunPermission(params: ResolveRunPermissionParams): Resolv
   const entry = activePermissionRuns.get(params.runId);
   if (!entry) return "not_found";
   if (entry.ownerId !== params.ownerId) return "unauthorized";
-  if (entry.steerToken && entry.steerToken !== params.steerToken) return "unauthorized";
+  if (entry.steerToken && !safeSecretEquals(entry.steerToken, params.steerToken)) {
+    return "unauthorized";
+  }
   return entry.resolvePending(params.permissionId, params.approved, params.rememberScope ?? "once");
 }
 

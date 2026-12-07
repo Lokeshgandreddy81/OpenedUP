@@ -21,6 +21,8 @@ import {
   SANDBOX_TOOLS,
   executeSandboxTool,
 } from "./sandboxTools.js";
+import { recordBashCpuUsage, resetRateLimitsForTesting } from "./rateLimits.js";
+import type { SkillChatPort } from "./skillChatPort.js";
 
 const createdConvIds: string[] = [];
 
@@ -369,5 +371,33 @@ describe("Milestone M5b: Edit, Glob, and Read offset/limit", () => {
     );
     assert.equal(readSlice.isError, undefined);
     assert.equal(readSlice.content, "TWO\nthree");
+  });
+
+  test("executeSandboxTool forwards userId and conversationId to executeBash for quota tracking", async () => {
+    resetRateLimitsForTesting();
+    const { paths } = withSandbox(tmpRoot, "conv-bash-quota");
+    const dummyPort = {
+      getConversationSkills: async () => [],
+      listVisible: async () => [],
+      getUnpreloadedExplicitSkills: async () => [],
+      logUsage: async () => undefined,
+    } as unknown as SkillChatPort;
+
+    try {
+      recordBashCpuUsage("user-quota-test", 1_000_000);
+      const blocked = await executeSandboxTool(
+        "Bash",
+        { command: "echo hi" },
+        "conv-bash-quota",
+        paths,
+        dummyPort,
+        "user-quota-test",
+        null
+      );
+      assert.equal(blocked.isError, true);
+      assert.match(blocked.content, /Daily sandbox CPU quota exceeded/);
+    } finally {
+      resetRateLimitsForTesting();
+    }
   });
 });

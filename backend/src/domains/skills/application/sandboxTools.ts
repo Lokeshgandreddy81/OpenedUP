@@ -330,7 +330,10 @@ export async function executeSandboxTool(
     }
     case "Bash": {
       const cmd = extractStringArg(input, "command") ?? "";
-      return await executeBash(cmd, sandboxPaths);
+      return await executeBash(cmd, sandboxPaths, {
+        conversationId,
+        userId: userId ?? null,
+      });
     }
     case "SendUserFile": {
       const p = extractStringArg(input, "path") ?? "";
@@ -516,7 +519,11 @@ async function executeOnVercelSandbox(
     };
   }
   if (toolName === "Bash") {
-    return executeBash(String(input["command"] || ""), paths, { executor, conversationId });
+    return executeBash(String(input["command"] || ""), paths, {
+      executor,
+      conversationId,
+      userId: userId ?? null,
+    });
   }
   if (toolName === "SendUserFile") {
     if (!userId)

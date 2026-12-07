@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
+import { SAFE_RUN_ID_RE, safeSecretEquals } from "./activeRunSteering.js";
 
 export type BackgroundRunStatus = "running" | "completed" | "failed" | "cancelled" | "interrupted";
 
@@ -26,7 +27,6 @@ export interface BackgroundRunCheckpoint {
 const DEFAULT_BACKGROUND_RUN_TIMEOUT_MS = 600_000; // 10 minutes
 const MIN_BACKGROUND_RUN_TIMEOUT_MS = 30_000;
 const MAX_BACKGROUND_RUN_TIMEOUT_MS = 1_800_000; // 30 minutes
-const SAFE_RUN_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
 
 function hashSteerToken(token?: string): string | undefined {
   if (!token) return undefined;
@@ -131,7 +131,7 @@ export function getBackgroundRunCheckpoint(params: {
   if (checkpoint.ownerId !== params.ownerId) return { status: "unauthorized" };
   if (checkpoint.steerTokenHash) {
     const incomingHash = hashSteerToken(params.steerToken);
-    if (!incomingHash || incomingHash !== checkpoint.steerTokenHash) {
+    if (!safeSecretEquals(checkpoint.steerTokenHash, incomingHash)) {
       return { status: "unauthorized" };
     }
   }

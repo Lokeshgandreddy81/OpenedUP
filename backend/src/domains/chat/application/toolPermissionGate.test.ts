@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  AUTO_PERMISSION_RULES,
   buildLayeredPermissionPolicy,
   classifyToolAction,
   createPolicyFromRules,
@@ -524,4 +525,28 @@ test("doomLoopGuard canonicalizes arguments, blocks repetitive calls and consecu
   recoveryGuard.reset();
   assert.equal(recoveryGuard.checkBeforeExecute("Bash", { command: "npm build" }).blocked, false);
   assert.equal(recoveryGuard.getConsecutiveStreak().count, 0);
+});
+
+test("AUTO_PERMISSION_RULES allows project, chapter, and bulk mutations without onAskPermission", async () => {
+  const coordinator = createRunPermissionCoordinator({
+    runId: "auto-scoped-mutations-1",
+    ownerId: "user-1",
+    rules: AUTO_PERMISSION_RULES,
+  });
+
+  try {
+    for (const [toolName, input] of [
+      ["project_update", { projectId: "proj-1", title: "Renamed" }],
+      ["chapter_update", { chapterId: "chap-1", title: "Edited" }],
+      ["bulk_update", { target: "chapters", count: 3 }],
+    ] as const) {
+      const outcome = await coordinator.evaluateToolCall(
+        toolName,
+        input as unknown as Record<string, unknown>
+      );
+      assert.equal(outcome.decision, "allow", `Expected ${toolName} to be allowed in auto mode`);
+    }
+  } finally {
+    coordinator.dispose();
+  }
 });
