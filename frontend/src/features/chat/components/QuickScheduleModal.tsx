@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CalendarClock, Check, X } from "lucide-react";
 import { createScheduledTask, type TaskFrequency } from "../../scheduled";
+import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 
 interface QuickScheduleModalProps {
   isOpen: boolean;
@@ -26,6 +27,8 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocusTrap(isOpen, dialogRef, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -36,15 +39,6 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
     setSaved(false);
     setError("");
   }, [isOpen, initialPrompt]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -97,6 +91,7 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         className="w-full max-w-md rounded-[12px] border-0 bg-[var(--surface-base,#ffffff)] p-5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_16px_40px_rgba(0,0,0,0.14)] text-[var(--text-strong,#161616)]"
         onClick={(e) => e.stopPropagation()}
       >

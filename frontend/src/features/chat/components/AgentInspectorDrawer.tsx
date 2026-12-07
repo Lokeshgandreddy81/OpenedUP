@@ -358,8 +358,8 @@ export function AgentInspectorDrawer({
       data-agent-id={agent.id}
       className={
         embedded
-          ? "flex h-full min-h-0 min-w-0 flex-col bg-white text-neutral-800 dark:bg-white dark:text-neutral-800"
-          : "agent-preview-pane fixed inset-0 z-[70] flex min-h-0 flex-col border-l border-neutral-200 bg-white text-neutral-800 dark:border-neutral-200 dark:bg-white dark:text-neutral-800"
+          ? "flex h-full min-h-0 min-w-0 flex-col bg-[var(--surface-base,#ffffff)] text-[var(--text-strong,#161616)]"
+          : "agent-preview-pane fixed inset-0 z-[70] flex min-h-0 flex-col border-l border-[var(--border-weak,rgba(0,0,0,0.08))] bg-[var(--surface-base,#ffffff)] text-[var(--text-strong,#161616)]"
       }
     >
       {!embedded && onResizeStart && (
@@ -384,14 +384,28 @@ export function AgentInspectorDrawer({
           className="agent-preview-resizer absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400"
         />
       )}
-      <header className="shrink-0 border-b border-neutral-100 bg-white px-4 py-2.5 dark:border-neutral-100 dark:bg-white sm:px-5">
+      <header className="shrink-0 border-b border-[var(--border-weak,rgba(0,0,0,0.08))] bg-[var(--surface-base,#ffffff)] px-4 py-2.5 sm:px-5">
         <div
           data-component="subagent-bar"
           className="flex min-w-0 items-center justify-between gap-2"
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
+            {!embedded && (
+              <>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="shrink-0 rounded border-0 bg-transparent px-1 py-0.5 text-[12px] font-medium text-[var(--text-muted,#808080)] transition-colors hover:text-[var(--text-strong,#161616)] cursor-pointer"
+                >
+                  Session
+                </button>
+                <span className="text-[12px] text-[var(--text-muted,#808080)]" aria-hidden="true">
+                  /
+                </span>
+              </>
+            )}
             <span
-              className="flex h-4 w-4 shrink-0 items-center justify-center text-neutral-500"
+              className="flex h-4 w-4 shrink-0 items-center justify-center text-[var(--text-muted,#808080)]"
               aria-hidden="true"
             >
               {agent.status === "running" ? (
@@ -409,7 +423,7 @@ export function AgentInspectorDrawer({
             </span>
             <h2
               id={titleId}
-              className="truncate font-serif text-[16px] leading-5 text-neutral-950 dark:text-neutral-950"
+              className="truncate text-[13.5px] font-medium leading-5 text-[var(--text-strong,#161616)]"
             >
               {agent.name}
             </h2>

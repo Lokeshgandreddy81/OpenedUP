@@ -32,13 +32,14 @@ export const ChatPageContent: React.FC<ChatPageProps> = ({ chapters = [] }) => {
     : "chat";
   const initialCustomizeCategory =
     params.get("category") === "Providers" ? "Providers" : "Connectors";
+  const initialConversationId = params.get("conversation")?.trim() || undefined;
 
   const handleClose = () => {
     navigate("/welcome", { replace: true, state: { source: "chat-close" } });
   };
 
   const handleViewChange = (
-    _view:
+    view:
       | "chat"
       | "projects"
       | "artifacts"
@@ -51,7 +52,17 @@ export const ChatPageContent: React.FC<ChatPageProps> = ({ chapters = [] }) => {
       | "archived"
       | "feedback"
   ) => {
-    // Keep views inside ChatWindow
+    const nextParams = new URLSearchParams(location.search);
+    if (view === "chat") {
+      nextParams.delete("view");
+    } else {
+      nextParams.set("view", view);
+    }
+    const nextSearch = nextParams.toString();
+    const targetSearch = nextSearch ? `?${nextSearch}` : "";
+    if (targetSearch !== location.search) {
+      navigate({ pathname: location.pathname, search: targetSearch });
+    }
   };
 
   return (
@@ -63,6 +74,7 @@ export const ChatPageContent: React.FC<ChatPageProps> = ({ chapters = [] }) => {
         docTitle="Chat Assistant"
         initialView={initialView}
         initialCustomizeCategory={initialCustomizeCategory}
+        initialConversationId={initialConversationId}
         onViewChange={handleViewChange}
       />
     </div>

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AlertCircle, Check, LoaderCircle, X } from "lucide-react";
 import { MAX_CUSTOM_INSTRUCTIONS_LENGTH } from "@charan-interiors/contracts";
 import { fetchChatPreferences, saveChatPreferences } from "../services/chatPreferencesApi";
+import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 
 export interface CustomInstructionsModalProps {
   isOpen: boolean;
@@ -22,7 +23,9 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
   const [error, setError] = React.useState<string | null>(null);
   const [justSaved, setJustSaved] = React.useState(false);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
   const savedTimerRef = React.useRef<number | null>(null);
+  useModalFocusTrap(isOpen, dialogRef, onClose);
   const currentUserIdRef = React.useRef(userId);
   currentUserIdRef.current = userId;
 
@@ -108,8 +111,10 @@ export const CustomInstructionsModal: React.FC<CustomInstructionsModalProps> = (
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby="custom-instructions-title"
         className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[12px] bg-[var(--surface-base,#ffffff)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_16px_40px_rgba(0,0,0,0.14)] animate-in zoom-in-95 duration-150"
         onClick={(event) => event.stopPropagation()}
