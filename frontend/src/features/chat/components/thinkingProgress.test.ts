@@ -4,6 +4,8 @@ import {
   applyChatProgressEvent,
   isComparisonWorkspaceStage,
   normalizeChatSwarmState,
+  resolveClarificationAssistantContent,
+  retainTaskProgressOnPause,
 } from "./thinkingProgress.js";
 
 test("comparison workspace progress stages keep the loading skeleton visible until fallback or ready", () => {
@@ -711,4 +713,51 @@ test("swarm_agent_update merges partial agent patches into existing agents", () 
     assert.equal(progress.swarm.agents[0]?.name, "Researcher");
     assert.equal(progress.swarm.agents[0]?.summary, "Verified all constraints.");
   }
+});
+
+test("retainTaskProgressOnPause preserves todowrite plans while resetting transient status", () => {
+  const planProgress = applyChatProgressEvent(null, {
+    type: "plan",
+    tasks: [
+      { id: "step-1", label: "Outline teaching steps", status: "in_progress" },
+      { id: "step-2", label: "Draw architecture diagram", status: "pending" },
+    ],
+  });
+  assert.equal(retainTaskProgressOnPause(planProgress), planProgress);
+
+  const statusProgress = applyChatProgressEvent(null, {
+    type: "status",
+    summary: "Preparing your response",
+  });
+  assert.equal(retainTaskProgressOnPause(statusProgress), null);
+  assert.equal(retainTaskProgressOnPause(null), null);
+});
+
+test("resolveClarificationAssistantContent keeps streamed prose and formats tool-only clarifications", () => {
+  const clarification = {
+    title: "Depth preference",
+    questions: [
+      {
+        id: "q1",
+        prompt: "Which depth level do you prefer?",
+        options: [
+          { id: "o1", label: "Intuitive Visual Overview" },
+          { id: "o2", label: "Systems Deep Dive" },
+        ],
+      },
+    ],
+  };
+
+  assert.equal(
+    resolveClarificationAssistantContent("Let me confirm one detail first.", clarification),
+    "Let me confirm one detail first."
+  );
+  assert.equal(
+    resolveClarificationAssistantContent("Task completed.", clarification),
+    "**Depth preference**\n\n- Which depth level do you prefer?"
+  );
+  assert.equal(
+    resolveClarificationAssistantContent("", clarification),
+    "**Depth preference**\n\n- Which depth level do you prefer?"
+  );
 });

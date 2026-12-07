@@ -256,7 +256,9 @@ export class ChatRunStore {
   enqueueMessage(runKey: string, message: Omit<QueuedChatMessage, "queuedAt">): QueueMessageResult {
     const resolvedRunKey = this.resolveKey(runKey);
     const run = this.runs.get(resolvedRunKey);
-    if (!run || run.status !== "streaming" || run.streamSettled) return "no_active_run";
+    if (!run || (run.status !== "streaming" && run.status !== "completed") || run.streamSettled) {
+      return "no_active_run";
+    }
     if (run.queuedMessages.length >= MAX_QUEUED_FOLLOW_UPS) return "full";
     this.runs.set(resolvedRunKey, {
       ...run,
@@ -377,6 +379,16 @@ export class ChatRunStore {
     const run = this.runs.get(resolvedRunKey);
     if (!run || run.imageUploadProgress === null) return false;
     this.runs.set(resolvedRunKey, { ...run, imageUploadProgress: null });
+    this.publish();
+    return true;
+  }
+
+  /** Clears any active clarification card even after the turn's stream has completed. */
+  clearClarificationRequest(runKey: string): boolean {
+    const resolvedRunKey = this.resolveKey(runKey);
+    const run = this.runs.get(resolvedRunKey);
+    if (!run || run.clarificationRequest === null) return false;
+    this.runs.set(resolvedRunKey, { ...run, clarificationRequest: null });
     this.publish();
     return true;
   }

@@ -362,3 +362,47 @@ test("chatRunStore preserves active streaming and completion across subscriber u
     chatRunStore.setIdentity(null);
   }
 });
+
+test("clearClarificationRequest dismisses panel after stream completion and supports pre-settlement answer queueing", () => {
+  const store = new ChatRunStore();
+  start(store, "conversation-clarify");
+  const request = {
+    title: "Teaching depth",
+    questions: [
+      {
+        id: "q1",
+        prompt: "Which depth level do you prefer?",
+        options: [
+          { id: "o1", label: "Visual" },
+          { id: "o2", label: "Systems" },
+        ],
+      },
+    ],
+  };
+  assert.equal(
+    store.updateRun("conversation-clarify", (run) => ({
+      ...run,
+      clarificationRequest: request,
+    })),
+    true
+  );
+  assert.equal(store.completeRun("conversation-clarify", "conversation-clarify"), true);
+  assert.equal(store.getRun("conversation-clarify")?.status, "completed");
+
+  assert.equal(store.clearClarificationRequest("conversation-clarify"), true);
+  assert.equal(store.getRun("conversation-clarify")?.clarificationRequest, null);
+  assert.equal(store.clearClarificationRequest("conversation-clarify"), false);
+
+  assert.equal(
+    store.enqueueMessage(
+      "conversation-clarify",
+      queued("clarify-answer", "Here are my answers to your clarifying questions:")
+    ),
+    "queued"
+  );
+  assert.equal(store.settleRun("conversation-clarify"), true);
+  assert.equal(
+    store.takeNextCompletedMessage("conversation-clarify")?.text,
+    "Here are my answers to your clarifying questions:"
+  );
+});

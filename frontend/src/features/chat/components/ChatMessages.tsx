@@ -744,7 +744,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
                       data-navigation-highlight={isNavigationHighlight ? "true" : undefined}
                       data-find-match={isFindMatch ? "true" : undefined}
                       data-find-active={isActiveFind ? "true" : undefined}
-                      className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${prevIsUser ? "-mt-3" : ""} ${canVirtualize ? "[content-visibility:auto] [contain-intrinsic-size:auto_96px]" : ""} ${highlightClass}`}
+                      className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${prevIsUser ? "-mt-1.5" : ""} ${canVirtualize ? "[content-visibility:auto] [contain-intrinsic-size:auto_96px]" : ""} ${highlightClass}`}
                     >
                       <div className="relative flex flex-col items-end max-w-[min(82%,64ch)] w-full">
                         {isEditing ? (
@@ -897,7 +897,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
                               </div>
                             </CollapsibleMessageContent>
                             {/* Action buttons down below the input text: edit & copy */}
-                            <div className="mt-1.5 flex h-6 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:absolute sm:right-0 sm:top-full sm:mt-0 sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
+                            <div
+                              data-slot="user-message-actions"
+                              className="mt-1 flex h-6 items-center justify-end gap-1 select-none text-[var(--text-muted,#808080)] opacity-80 transition-opacity group-hover/user-msg:opacity-100 group-focus-within/user-msg:opacity-100"
+                            >
                               <button
                                 type="button"
                                 onClick={() => {

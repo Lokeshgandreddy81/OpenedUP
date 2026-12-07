@@ -868,6 +868,34 @@ export function getInitialChatProgress(): LiveChatProgress {
   return { mode: "status", summary: "Preparing your response" };
 }
 
+/**
+ * Preserves an active todowrite task plan across clarification or permission pauses
+ * so the plan remains visible while awaiting user input.
+ */
+export function retainTaskProgressOnPause(
+  progress: LiveChatProgress | null
+): LiveChatProgress | null {
+  return progress?.mode === "tasks" ? progress : null;
+}
+
+/**
+ * Ensures a clarification turn retains a readable assistant message in history even
+ * when ask_question was called with no surrounding prose or returned the tool-loop sentinel.
+ */
+export function resolveClarificationAssistantContent(
+  streamedContent: string,
+  clarification: ChatClarificationRequest | null
+): string {
+  if (!clarification) return streamedContent;
+  const trimmed = streamedContent.trim();
+  if (trimmed && trimmed !== "Task completed.") {
+    return streamedContent;
+  }
+  const heading = clarification.title?.trim() || "Clarifying questions";
+  const bullets = clarification.questions.map((question) => `- ${question.prompt}`).join("\n");
+  return bullets ? `**${heading}**\n\n${bullets}` : heading;
+}
+
 export function isComparisonWorkspaceStage(progress: LiveChatProgress | null): boolean {
   if (progress?.mode !== "status") return false;
   return /^(building comparison workspace|checking comparison format|repairing comparison format)$/i.test(
