@@ -38,6 +38,7 @@ interface ReplayEntry {
   finishedAt: number | null;
   subscribers: Set<(event: BufferedSseEvent | null) => void>;
   onAttachCallbacks: Set<() => void>;
+  logDir?: string;
   logPath?: string;
 }
 
@@ -82,17 +83,27 @@ function removeReplayFile(filePath: string | undefined): void {
   }
 }
 
-function replayFilePath(runId: string, persistDir?: string): string | null {
+function resolveSafeReplayPaths(
+  runId: string,
+  persistDir?: string
+): { dir: string; filePath: string } | null {
   if (!SAFE_RUN_ID_RE.test(runId)) return null;
   const dir = resolvePersistDir(persistDir);
   if (!dir) return null;
-  return path.join(dir, `${runId}.jsonl`);
+  const rootDir = path.resolve(dir);
+  const filePath = path.resolve(rootDir, `${runId}.jsonl`);
+  if (!filePath.startsWith(rootDir + path.sep)) return null;
+  return { dir: rootDir, filePath };
 }
 
-function appendJsonlLine(filePath: string | undefined, line: unknown): void {
-  if (!filePath) return;
+function appendJsonlLine(
+  fileDir: string | undefined,
+  filePath: string | undefined,
+  line: unknown
+): void {
+  if (!fileDir || !filePath) return;
   try {
-    ensureSecureDir(path.dirname(filePath));
+    ensureSecureDir(fileDir);
     fs.appendFileSync(filePath, `${JSON.stringify(line)}\n`, {
       encoding: "utf8",
       mode: SECURE_FILE_MODE,
@@ -103,10 +114,10 @@ function appendJsonlLine(filePath: string | undefined, line: unknown): void {
 }
 
 function hydrateReplayFromDisk(runId: string, persistDir?: string): ReplayEntry | null {
-  const filePath = replayFilePath(runId, persistDir);
-  if (!filePath || !fs.existsSync(filePath)) return null;
+  const paths = resolveSafeReplayPaths(runId, persistDir);
+  if (!paths || !fs.existsSync(paths.filePath)) return null;
   try {
-    const raw = fs.readFileSync(filePath, "utf8");
+    const raw = fs.readFileSync(paths.filePath, "utf8");
     const lines = raw.split("\n").filter((line) => line.trim().length > 0);
     if (lines.length === 0) return null;
     const header = JSON.parse(lines[0]!) as {
@@ -135,7 +146,7 @@ function hydrateReplayFromDisk(runId: string, persistDir?: string): ReplayEntry 
       }
     }
     if (finished && finishedAt !== null && Date.now() - finishedAt >= COMPLETED_RUN_TTL_MS) {
-      removeReplayFile(filePath);
+      removeReplayFile(paths.filePath);
       return null;
     }
     return {
@@ -150,7 +161,8 @@ function hydrateReplayFromDisk(runId: string, persistDir?: string): ReplayEntry 
       finishedAt,
       subscribers: new Set(),
       onAttachCallbacks: new Set(),
-      logPath: filePath,
+      logDir: paths.dir,
+      logPath: paths.filePath,
     };
   } catch {
     return null;
@@ -215,7 +227,7 @@ export function createChatStreamReplay(params: {
 }): ChatStreamReplayHandle {
   pruneExpiredReplays(Date.now(), params.persistDir);
   const steerTokenHash = params.steerToken ? hashToken(params.steerToken) : undefined;
-  const logPath = replayFilePath(params.runId, params.persistDir) ?? undefined;
+  const paths = resolveSafeReplayPaths(params.runId, params.persistDir);
   const entry: ReplayEntry = {
     runId: params.runId,
     ownerId: params.ownerId,
@@ -226,14 +238,14 @@ export function createChatStreamReplay(params: {
     finishedAt: null,
     subscribers: new Set(),
     onAttachCallbacks: new Set(),
-    ...(logPath ? { logPath } : {}),
+    ...(paths ? { logDir: paths.dir, logPath: paths.filePath } : {}),
   };
   replayEntries.set(params.runId, entry);
-  if (logPath) {
+  if (paths) {
     try {
-      ensureSecureDir(path.dirname(logPath));
+      ensureSecureDir(paths.dir);
       fs.writeFileSync(
-        logPath,
+        paths.filePath,
         `${JSON.stringify({
           kind: "meta",
           runId: params.runId,
@@ -242,7 +254,7 @@ export function createChatStreamReplay(params: {
         })}\n`,
         { encoding: "utf8", mode: SECURE_FILE_MODE }
       );
-      fs.chmodSync(logPath, SECURE_FILE_MODE);
+      fs.chmodSync(paths.filePath, SECURE_FILE_MODE);
     } catch {
       // Best-effort durable log
     }
@@ -259,7 +271,7 @@ export function createChatStreamReplay(params: {
         else entry.events.shift();
       }
       entry.events.push(item);
-      appendJsonlLine(entry.logPath, { kind: "event", ...item });
+      appendJsonlLine(entry.logDir, entry.logPath, { kind: "event", ...item });
       for (const subscriber of entry.subscribers) {
         subscriber(item);
       }
@@ -269,7 +281,10 @@ export function createChatStreamReplay(params: {
       if (entry.finished) return;
       entry.finished = true;
       entry.finishedAt = Date.now();
-      appendJsonlLine(entry.logPath, { kind: "finish", finishedAt: entry.finishedAt });
+      appendJsonlLine(entry.logDir, entry.logPath, {
+        kind: "finish",
+        finishedAt: entry.finishedAt,
+      });
       for (const subscriber of entry.subscribers) {
         subscriber(null);
       }
