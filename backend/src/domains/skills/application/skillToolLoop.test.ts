@@ -226,3 +226,126 @@ test("runAnthropicToolLoop executes multiple tool_use blocks in parallel and pre
     ["Done A", "Done B"]
   );
 });
+
+test("runAnthropicToolLoop recovers empty post-tool turns and pauses cleanly on ask_question without Task completed", async () => {
+  let apiTurn = 0;
+  const mockFetch: typeof fetch = async () => {
+    apiTurn += 1;
+    if (apiTurn === 1) {
+      return new Response(
+        JSON.stringify({
+          stop_reason: "tool_use",
+          content: [
+            {
+              type: "tool_use",
+              id: "call_todo",
+              name: "todowrite",
+              input: {
+                todos: [
+                  { id: "s1", content: "Create plan", status: "completed" },
+                  { id: "s2", content: "Ask user preference", status: "in_progress" },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    if (apiTurn === 2) {
+      return new Response(JSON.stringify({ stop_reason: "end_turn", content: [] }), {
+        status: 200,
+      });
+    }
+    if (apiTurn === 3) {
+      return new Response(
+        JSON.stringify({
+          stop_reason: "tool_use",
+          content: [
+            {
+              type: "tool_use",
+              id: "call_ask",
+              name: "ask_question",
+              input: { questions: [{ question: "Depth?", options: ["Intuitive", "Deep"] }] },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response(JSON.stringify({ stop_reason: "end_turn", content: [] }), { status: 200 });
+  };
+
+  const result = await runAnthropicToolLoop({
+    apiKey: "sk-ant-test",
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-sonnet-4-5",
+    messages: [{ role: "user", content: "Plan and ask preference." }],
+    systemInstruction: "Use tools.",
+    conversationId: "conv-anthropic-recover",
+    tools: [],
+    repo: {
+      getUnpreloadedExplicitSkills: async () => [],
+      listVisible: async () => [],
+      logUsage: async () => undefined,
+    } as never,
+    fetchFn: mockFetch,
+    executeCustomTool: async (name) =>
+      name === "ask_question"
+        ? { content: JSON.stringify({ status: "clarification_requested" }) }
+        : { content: "Todos updated." },
+  });
+
+  assert.equal(apiTurn, 4);
+  assert.equal(result.finalText, "");
+  assert.equal(result.awaitingClarification, true);
+  assert.deepEqual(
+    result.toolTraces.map((trace) => trace.toolName),
+    ["todowrite", "ask_question"]
+  );
+});
+
+test("runAnthropicToolLoop returns honest incomplete message instead of Task completed when empty post-tool recovery exhausts", async () => {
+  let apiTurn = 0;
+  const mockFetch: typeof fetch = async () => {
+    apiTurn += 1;
+    if (apiTurn === 1) {
+      return new Response(
+        JSON.stringify({
+          stop_reason: "tool_use",
+          content: [
+            {
+              type: "tool_use",
+              id: "call_todo",
+              name: "todowrite",
+              input: { todos: [{ id: "s1", content: "Explain topic", status: "in_progress" }] },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response(JSON.stringify({ stop_reason: "end_turn", content: [] }), { status: 200 });
+  };
+
+  const result = await runAnthropicToolLoop({
+    apiKey: "sk-ant-test",
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-sonnet-4-5",
+    messages: [{ role: "user", content: "Plan and explain." }],
+    systemInstruction: "Use tools.",
+    conversationId: "conv-anthropic-incomplete",
+    tools: [],
+    repo: {
+      getUnpreloadedExplicitSkills: async () => [],
+      listVisible: async () => [],
+      logUsage: async () => undefined,
+    } as never,
+    fetchFn: mockFetch,
+    executeCustomTool: async () => ({ content: "Todos updated." }),
+  });
+
+  assert.equal(apiTurn, 4);
+  assert.notEqual(result.finalText, "Task completed.");
+  assert.match(result.finalText, /stopped before completing/i);
+});

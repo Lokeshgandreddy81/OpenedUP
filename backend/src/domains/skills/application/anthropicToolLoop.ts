@@ -11,7 +11,15 @@ import { readSkillFile } from "./skillStorage.js";
 import { parseSkillMd } from "./skillParser.js";
 
 export const MAX_TOOL_ITERATIONS = 20;
+const MAX_OUTPUT_CONTINUATIONS = 2;
+const MAX_EMPTY_POST_TOOL_RECOVERIES = 2;
 const MAX_ACTIVITY_UPDATES = 3;
+const AUTO_CONTINUE_PROMPT =
+  "Your previous response reached the output token limit. Continue directly from where you stopped without repeating earlier sections.";
+const EMPTY_MAX_TOKENS_CONTINUE_PROMPT =
+  "Your previous turn reached the output token limit before producing a visible response or tool call. Execute your next required tool call or deliver a concise complete response now.";
+const EMPTY_POST_TOOL_CONTINUE_PROMPT =
+  "You executed tools above without calling the next required tool or returning a response to the user. Continue now: run any remaining needed tools (including `ask_question` if clarification/approval is required before proceeding), update `todowrite` statuses as tasks finish, and deliver your response.";
 const ACTIVITY_BY_TOOL: Record<string, string> = {
   Skill: "Applying the selected skill",
   Read: "Reading project context",
@@ -71,6 +79,64 @@ export interface AnthropicToolLoopResult {
   iterations: number;
   toolTraces: ToolCallTrace[];
   stopReason: string;
+  awaitingClarification?: boolean;
+}
+
+function hasSettledToolCall(traces: readonly ToolCallTrace[], toolName: string): boolean {
+  return traces.some((trace) => !trace.isError && trace.toolName === toolName);
+}
+
+function hasOpenTodoItems(traces: readonly ToolCallTrace[]): boolean {
+  for (let i = traces.length - 1; i >= 0; i -= 1) {
+    const trace = traces[i];
+    if (!trace || trace.isError || trace.toolName !== "todowrite") continue;
+    const rawTodos = trace.input["todos"];
+    if (!Array.isArray(rawTodos)) return false;
+    return rawTodos.some((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+      const status = (item as Record<string, unknown>)["status"];
+      return status === "in_progress" || status === "pending";
+    });
+  }
+  return false;
+}
+
+function resolveAnthropicLoopCompletion(params: {
+  finalText: string;
+  toolTraces: readonly ToolCallTrace[];
+  lastStopReason: string;
+  reachedMaxIterations: boolean;
+}): { finalText: string; awaitingClarification: boolean } {
+  if (params.finalText.trim().length > 0) {
+    return { finalText: params.finalText, awaitingClarification: false };
+  }
+  if (hasSettledToolCall(params.toolTraces, "ask_question")) {
+    return { finalText: "", awaitingClarification: true };
+  }
+  if (params.toolTraces.length === 0) {
+    return { finalText: "", awaitingClarification: false };
+  }
+  if (params.reachedMaxIterations && params.lastStopReason === "tool_use") {
+    return {
+      finalText: hasOpenTodoItems(params.toolTraces)
+        ? "Stopped after reaching the step limit before finishing all planned steps or delivering a final response. Please retry or narrow the request."
+        : "Stopped after reaching the step limit before a final response was produced. Please retry or narrow the request.",
+      awaitingClarification: false,
+    };
+  }
+  if (params.lastStopReason === "max_tokens") {
+    return {
+      finalText:
+        "The model reached its output token limit before producing a visible response. Please retry or switch to another model.",
+      awaitingClarification: false,
+    };
+  }
+  return {
+    finalText: hasOpenTodoItems(params.toolTraces)
+      ? "The model recorded plan steps but stopped before completing the remaining steps or asking the next question. Please retry or switch to another model."
+      : "The model ran tools but stopped without producing a final response. Please retry or switch to another model.",
+    awaitingClarification: false,
+  };
 }
 
 /**
@@ -94,6 +160,10 @@ export async function runAnthropicToolLoop(
   let iteration = 0;
   let finalText = "";
   let lastStopReason = "end_turn";
+  let continuationsUsed = 0;
+  let emptyPostToolRecoveries = 0;
+  let pendingPostToolTurn = false;
+  const continuationParts: string[] = [];
 
   // Force-load explicitly selected skills once into context as synthetic tool_use/tool_result pair
   const unpreloadedExplicitSkills = await repo.getUnpreloadedExplicitSkills(
@@ -223,18 +293,62 @@ export async function runAnthropicToolLoop(
     const contentBlocks = data.content || [];
 
     // Extract any text from this turn
-    const textPieces = contentBlocks
+    const turnText = contentBlocks
       .filter((b) => b.type === "text" && typeof b.text === "string")
-      .map((b) => b.text!);
-
-    if (textPieces.length > 0) {
-      finalText = textPieces.join("\n");
-    }
+      .map((b) => b.text!)
+      .join("\n");
 
     // Check if the model called any tools
     const toolUseBlocks = contentBlocks.filter((b) => b.type === "tool_use");
 
     if (data.stop_reason !== "tool_use" || toolUseBlocks.length === 0) {
+      if (
+        lastStopReason === "max_tokens" &&
+        continuationsUsed < MAX_OUTPUT_CONTINUATIONS &&
+        !options.signal?.aborted
+      ) {
+        if (turnText) {
+          continuationParts.push(turnText);
+        }
+        finalText = continuationParts.join("");
+        continuationsUsed += 1;
+        if (turnText.trim()) {
+          conversationHistory.push({ role: "assistant", content: turnText });
+          conversationHistory.push({ role: "user", content: AUTO_CONTINUE_PROMPT });
+        } else {
+          conversationHistory.push({ role: "user", content: EMPTY_MAX_TOKENS_CONTINUE_PROMPT });
+        }
+        continue;
+      }
+
+      if (
+        lastStopReason !== "max_tokens" &&
+        !turnText.trim() &&
+        (pendingPostToolTurn || !finalText.trim()) &&
+        continuationParts.length === 0 &&
+        toolTraces.length > 0 &&
+        !hasSettledToolCall(toolTraces, "ask_question") &&
+        emptyPostToolRecoveries < MAX_EMPTY_POST_TOOL_RECOVERIES &&
+        !options.signal?.aborted
+      ) {
+        emptyPostToolRecoveries += 1;
+        const nudge = hasOpenTodoItems(toolTraces)
+          ? `${EMPTY_POST_TOOL_CONTINUE_PROMPT} Note: your todowrite list still has in-progress or pending items.`
+          : EMPTY_POST_TOOL_CONTINUE_PROMPT;
+        conversationHistory.push({ role: "user", content: nudge });
+        continue;
+      }
+
+      if (continuationParts.length > 0) {
+        if (turnText) continuationParts.push(turnText);
+        finalText = continuationParts.join("");
+      } else if (turnText) {
+        finalText = turnText;
+      }
+      if (turnText.trim()) {
+        pendingPostToolTurn = false;
+      }
+
       const wakeupNotifications = options.waitForPendingWakeup
         ? await options.waitForPendingWakeup(options.signal)
         : null;
@@ -249,10 +363,18 @@ export async function runAnthropicToolLoop(
           role: "user",
           content: wakeupNotifications.join("\n\n"),
         });
+        pendingPostToolTurn = true;
+        continuationParts.length = 0;
+        continuationsUsed = 0;
         continue;
       }
       // Completed turn
       break;
+    }
+
+    pendingPostToolTurn = true;
+    if (turnText) {
+      finalText = turnText;
     }
 
     // Append assistant's turn with tool_use blocks to conversation history
@@ -373,10 +495,18 @@ export async function runAnthropicToolLoop(
       : new DOMException("The operation was aborted.", "AbortError");
   }
 
+  const completion = resolveAnthropicLoopCompletion({
+    finalText,
+    toolTraces,
+    lastStopReason,
+    reachedMaxIterations: iteration >= maxIterations,
+  });
+
   return {
-    finalText: finalText || "Task completed.",
+    finalText: completion.finalText,
     iterations: iteration,
     toolTraces,
     stopReason: lastStopReason,
+    ...(completion.awaitingClarification ? { awaitingClarification: true } : {}),
   };
 }

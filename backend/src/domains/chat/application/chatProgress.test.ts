@@ -38,3 +38,49 @@ test("chatProgress emits validated permission event from <sara_permission> and s
   );
   assert.equal(stripped, "Hello\n");
 });
+
+test("chatProgress emits <sara_clarify> even when <sara_plan> and <sara_task> preceded it before answer prose", () => {
+  const events: ChatProgressEvent[] = [];
+  let streamed = "";
+  const handler = createChatProgressDeltaHandler(
+    (delta) => {
+      streamed += delta;
+    },
+    (event) => {
+      events.push(event);
+    }
+  );
+
+  handler.push(
+    '<sara_plan>{"tasks":[{"id":"step-1","title":"Collect preferences"},{"id":"step-2","title":"Explain architecture"}]}</sara_plan>\n' +
+      '<sara_task>{"id":"step-1","status":"in_progress"}</sara_task>\n' +
+      '<sara_clarify>{"title":"Choose depth","questions":[{"id":"q1","prompt":"Which depth?","options":[{"id":"o1","label":"Overview"},{"id":"o2","label":"Deep dive"}]}]}</sara_clarify>\n' +
+      "Trailing prose that should wait for user reply."
+  );
+  handler.finish();
+
+  assert.equal(streamed.trim(), "");
+  assert.equal(
+    events.some((event) => event.type === "plan"),
+    true
+  );
+  assert.equal(
+    events.some((event) => event.type === "task"),
+    true
+  );
+  const clarify = events.find((event) => event.type === "clarification");
+  assert.deepEqual(clarify, {
+    type: "clarification",
+    title: "Choose depth",
+    questions: [
+      {
+        id: "q1",
+        prompt: "Which depth?",
+        options: [
+          { id: "o1", label: "Overview" },
+          { id: "o2", label: "Deep dive" },
+        ],
+      },
+    ],
+  });
+});

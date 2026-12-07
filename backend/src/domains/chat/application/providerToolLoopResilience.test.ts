@@ -762,6 +762,8 @@ test("runProviderToolLoop recovers empty post-tool turns instead of emitting Tas
   });
 
   assert.equal(turnCalls, 4);
+  assert.equal(result.finalText, "");
+  assert.equal(result.awaitingClarification, true);
   assert.deepEqual(
     result.toolTraces.map((trace) => trace.toolName),
     ["todowrite", "ask_question"]
@@ -849,4 +851,78 @@ test("runProviderToolLoop recovers empty post-tool turn even when an earlier ite
 
   assert.equal(turnCalls, 3);
   assert.equal(result.finalText, "Complete architecture explanation.");
+});
+
+test("runProviderToolLoop never fabricates Task completed on incomplete empty post-tool or max-iteration exits", async () => {
+  // Case 1: Model runs todowrite then keeps returning empty text even after recovery nudges.
+  const emptyPostToolResult = await runProviderToolLoop({
+    adapter: {
+      providerId: "custom",
+      modelUsed: "thinkingmachines/inkling-2-mini",
+      async runToolTurn({ messages }) {
+        if (messages.length === 1) {
+          return makeTurnResult({
+            stopReason: "tool_use",
+            toolCalls: [
+              {
+                id: "call_todo_open",
+                name: "todowrite",
+                input: { todos: [{ id: "step-1", content: "Create plan", status: "in_progress" }] },
+              },
+            ],
+          });
+        }
+        return makeTurnResult({ text: "", stopReason: "end_turn" });
+      },
+    },
+    messages: [{ role: "user", content: "Plan and ask me." }],
+    systemInstruction: "Be accurate.",
+    conversationId: "conv-incomplete-empty",
+    tools: DUMMY_TOOLS,
+    executeCustomTool: async () => ({ content: "Todos updated." }),
+  });
+
+  assert.notEqual(emptyPostToolResult.finalText, "Task completed.");
+  assert.match(emptyPostToolResult.finalText, /stopped before completing/i);
+
+  // Case 2: Model hits maxIterations on a tool_use turn without producing final prose.
+  const maxIterResult = await runProviderToolLoop({
+    adapter: {
+      providerId: "openai",
+      modelUsed: "gpt-4o",
+      async runToolTurn() {
+        return makeTurnResult({
+          stopReason: "tool_use",
+          toolCalls: [{ id: "call_step", name: "todowrite", input: { todos: [] } }],
+        });
+      },
+    },
+    messages: [{ role: "user", content: "Loop." }],
+    systemInstruction: "Loop.",
+    conversationId: "conv-max-iter",
+    maxIterations: 2,
+    tools: DUMMY_TOOLS,
+    executeCustomTool: async () => ({ content: "ok" }),
+  });
+
+  assert.notEqual(maxIterResult.finalText, "Task completed.");
+  assert.match(maxIterResult.finalText, /step limit/i);
+
+  // Case 3: Zero tools executed and empty text returns "" (not "Task completed.").
+  const zeroToolEmptyResult = await runProviderToolLoop({
+    adapter: {
+      providerId: "openai",
+      modelUsed: "gpt-4o",
+      async runToolTurn() {
+        return makeTurnResult({ text: "", stopReason: "end_turn" });
+      },
+    },
+    messages: [{ role: "user", content: "Say hi." }],
+    systemInstruction: "Respond.",
+    conversationId: "conv-zero-empty",
+    tools: [],
+    executeCustomTool: async () => ({ content: "unused" }),
+  });
+
+  assert.equal(zeroToolEmptyResult.finalText, "");
 });
