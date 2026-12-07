@@ -5,7 +5,11 @@ import type {
   UpdateScheduledTaskRequest,
 } from "@charan-interiors/contracts";
 import { ScheduledTaskService } from "../application/scheduledTaskService.js";
-import { sanitizeApiKey, sanitizeBaseUrl } from "../../../platform/config/index.js";
+import {
+  InvalidBaseUrlError,
+  normalizeBaseUrl,
+  sanitizeApiKey,
+} from "../../../platform/config/index.js";
 import { redactSecretsString } from "../../../platform/observability/logger.js";
 import { CredentialDecryptionError } from "../../credentials/application/credentialVault.js";
 
@@ -17,7 +21,10 @@ function getUserId(req: Request): string {
 }
 
 function handleKnownRequestError(error: unknown, req: Request, res: Response, next: NextFunction) {
-  if (error instanceof Error && error.message.startsWith("UNKNOWN_MODEL:")) {
+  if (
+    error instanceof InvalidBaseUrlError ||
+    (error instanceof Error && error.message.startsWith("UNKNOWN_MODEL:"))
+  ) {
     res.status(400).json({ error: redactSecretsString(error.message), requestId: req.id });
     return;
   }
@@ -36,7 +43,8 @@ function extractHeaderCredential(req: Request): {
   const rawUrl = Array.isArray(req.headers["x-provider-base-url"])
     ? req.headers["x-provider-base-url"][0]
     : req.headers["x-provider-base-url"];
-  const headerBaseUrl = sanitizeBaseUrl(rawUrl);
+  const headerBaseUrl =
+    typeof rawUrl === "string" && rawUrl.trim().length > 0 ? normalizeBaseUrl(rawUrl) : undefined;
 
   return { headerApiKey, headerBaseUrl };
 }
@@ -107,9 +115,8 @@ export async function importScheduledTasks(
 }
 
 export async function queueScheduledTaskRun(req: Request, res: Response): Promise<void> {
-  const { headerApiKey, headerBaseUrl } = extractHeaderCredential(req);
-
   try {
+    const { headerApiKey, headerBaseUrl } = extractHeaderCredential(req);
     const run = await scheduledTasks.runNow(
       getUserId(req),
       req.params["id"]!,

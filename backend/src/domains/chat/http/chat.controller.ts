@@ -685,9 +685,6 @@ export async function handleChatStream(
       ...(sources.length > 0 ? { sources } : {}),
     });
     decoupledRun?.markTerminal("completed", { lastEventSeq: lastRecordedSeq });
-    if (!res.destroyed && !res.writableEnded) {
-      res.end();
-    }
   } catch (error: unknown) {
     if (abortController.signal.aborted) {
       decoupledRun?.markTerminal("cancelled", { lastEventSeq: lastRecordedSeq });
@@ -717,13 +714,13 @@ export async function handleChatStream(
       error: publicError,
       lastEventSeq: lastRecordedSeq,
     });
-    if (!res.destroyed && !res.writableEnded) {
-      res.end();
-    }
   } finally {
     replayStream?.finish();
     activeRun?.unregister();
     clearInterval(pingInterval);
+    if (!res.destroyed && !res.writableEnded) {
+      res.end();
+    }
   }
 }
 

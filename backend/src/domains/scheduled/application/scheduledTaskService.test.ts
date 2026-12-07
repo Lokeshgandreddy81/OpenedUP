@@ -450,4 +450,151 @@ test("ScheduledTaskService - Autonomous background execution with credential vau
       assert.match(appendedMessages[1]!.content, /This model took too long to respond/);
     }
   );
+
+  await t.test(
+    "6. Rejects insecure headerBaseUrl and settles runs when task is missing or setConversationId fails",
+    async () => {
+      let createCalled = false;
+      const settledMissing: Array<{ status: string; error?: string }> = [];
+      const settledThrow: Array<{ status: string; error?: string }> = [];
+
+      const baseInput = {
+        title: "Security Check",
+        prompt: "Check status",
+        icon: "⏱️",
+        frequency: "daily" as const,
+        time: "09:00",
+        timezone: "UTC",
+        isActive: true,
+        model: "gpt-6-astra",
+        effort: "Medium" as const,
+        notifications: "Failed runs only" as const,
+        startInNewChat: false,
+      };
+
+      const service = new ScheduledTaskService(
+        {
+          create: () => {
+            createCalled = true;
+            return {};
+          },
+          update: () => null,
+        } as unknown as TaskRepositoryDouble,
+        {} as unknown as ConversationRepositoryDouble,
+        (() => {
+          throw new Error("not expected");
+        }) as unknown as GeneratorDouble,
+        (() => null) as unknown as CredentialLoaderDouble
+      );
+
+      await assert.rejects(
+        () => service.create("user-url", baseInput, "http://insecure.example.com/v1"),
+        /Provider URL must use HTTPS/
+      );
+      await assert.rejects(
+        () => service.update("user-url", "task-1", baseInput, "https://user:pass@proxy.test/v1"),
+        /Provider URL must not contain credentials/
+      );
+      assert.equal(createCalled, false);
+
+      // Deleted task after claim still settles the run as failed instead of leaving it running
+      const missingTaskService = new ScheduledTaskService(
+        {
+          enqueueDueRuns: () => 0,
+          claimNextRun: () => ({
+            id: "run-missing-task",
+            taskId: "task-gone",
+            userId: "user-1",
+            trigger: "scheduled" as const,
+            status: "running" as const,
+            scheduledFor: Date.now(),
+            createdAt: Date.now(),
+            startedAt: Date.now(),
+            finishedAt: null,
+            output: null,
+            error: null,
+            modelUsed: null,
+            providerUsed: null,
+            conversationId: null,
+          }),
+          getForExecution: () => null,
+          finishRun: (params: { status: string; error?: string }) => {
+            settledMissing.push(params);
+          },
+        } as unknown as TaskRepositoryDouble,
+        {} as unknown as ConversationRepositoryDouble,
+        (() => {
+          throw new Error("not expected");
+        }) as unknown as GeneratorDouble,
+        (() => null) as unknown as CredentialLoaderDouble
+      );
+
+      assert.equal(await missingTaskService.executeNext(), true);
+      assert.equal(settledMissing.length, 1);
+      assert.equal(settledMissing[0]?.status, "failed");
+      assert.match(settledMissing[0]?.error || "", /no longer exists/i);
+
+      // Throwing setConversationId in failure path must not skip finishRun
+      const throwLinkService = new ScheduledTaskService(
+        {
+          enqueueDueRuns: () => 0,
+          claimNextRun: () => ({
+            id: "run-link-throw",
+            taskId: "task-link-throw",
+            userId: "user-1",
+            trigger: "scheduled" as const,
+            status: "running" as const,
+            scheduledFor: Date.now(),
+            createdAt: Date.now(),
+            startedAt: Date.now(),
+            finishedAt: null,
+            output: null,
+            error: null,
+            modelUsed: null,
+            providerUsed: null,
+            conversationId: null,
+          }),
+          getForExecution: () => ({
+            id: "task-link-throw",
+            userId: "user-1",
+            title: "Link Failure",
+            prompt: "Run check",
+            icon: "⏱️",
+            frequency: "daily",
+            time: "09:00",
+            timezone: "UTC",
+            isActive: true,
+            model: "gpt-6-astra",
+            effort: "Medium",
+            notifications: "Failed runs only",
+            startInNewChat: false,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            lastRunAt: null,
+            nextRunAt: null,
+            conversationId: null,
+          }),
+          setConversationId: () => {
+            throw new Error("SQLite write error");
+          },
+          finishRun: (params: { status: string; error?: string }) => {
+            settledThrow.push(params);
+          },
+        } as unknown as TaskRepositoryDouble,
+        {
+          get: () => null,
+          create: () => ({ id: "conv-link-throw" }),
+          appendMessage: () => {},
+        } as unknown as ConversationRepositoryDouble,
+        (() => {
+          throw new Error("upstream failed");
+        }) as unknown as GeneratorDouble,
+        (() => ({ apiKey: "sk-valid-key-123456" })) as unknown as CredentialLoaderDouble
+      );
+
+      assert.equal(await throwLinkService.executeNext(), true);
+      assert.equal(settledThrow.length, 1);
+      assert.equal(settledThrow[0]?.status, "failed");
+    }
+  );
 });

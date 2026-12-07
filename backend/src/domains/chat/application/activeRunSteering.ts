@@ -1,4 +1,5 @@
-const MAX_RUN_ID_LENGTH = 128;
+import { createHash, timingSafeEqual } from "node:crypto";
+
 const MAX_PENDING_STEERING_NOTES = 10;
 const MAX_STEERING_NOTE_CHARS = 2_000;
 
@@ -23,11 +24,20 @@ export type InjectSteeringResult =
 
 const activeRuns = new Map<string, ActiveRunEntry>();
 
+export const SAFE_RUN_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
+
+/** Constant-time secret/digest comparison via fixed-length SHA-256 digests. */
+export function safeSecretEquals(expected: string, actual: string | undefined): boolean {
+  if (!actual) return false;
+  const expectedDigest = createHash("sha256").update(expected, "utf8").digest();
+  const actualDigest = createHash("sha256").update(actual, "utf8").digest();
+  return timingSafeEqual(expectedDigest, actualDigest);
+}
+
 export function normalizeActiveRunId(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
-  if (trimmed.length < 8 || trimmed.length > MAX_RUN_ID_LENGTH) return null;
-  return /^[A-Za-z0-9_-]+$/.test(trimmed) ? trimmed : null;
+  return SAFE_RUN_ID_RE.test(trimmed) ? trimmed : null;
 }
 
 export function sanitizeSteeringNote(raw: unknown): string | null {
@@ -94,7 +104,7 @@ export function injectActiveRunSteering(params: {
   const entry = activeRuns.get(params.runId);
   if (!entry) return "not_found";
   if (entry.ownerId !== params.ownerId) return "unauthorized";
-  if (entry.steerToken && entry.steerToken !== params.steerToken) {
+  if (entry.steerToken && !safeSecretEquals(entry.steerToken, params.steerToken)) {
     return "unauthorized";
   }
   const cleanNote = sanitizeSteeringNote(params.note);
@@ -118,7 +128,7 @@ export function cancelActiveChatRun(params: {
   const entry = activeRuns.get(params.runId);
   if (!entry) return "not_found";
   if (entry.ownerId !== params.ownerId) return "unauthorized";
-  if (entry.steerToken && entry.steerToken !== params.steerToken) {
+  if (entry.steerToken && !safeSecretEquals(entry.steerToken, params.steerToken)) {
     return "unauthorized";
   }
   entry.onCancel?.();

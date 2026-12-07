@@ -20,7 +20,7 @@ import {
   getProviderCredential,
   saveProviderCredential,
 } from "../../credentials/application/credentialVault.js";
-import { isValidApiKey } from "../../../platform/config/index.js";
+import { isValidApiKey, normalizeBaseUrl } from "../../../platform/config/index.js";
 import { logEvent, redactSecretsString } from "../../../platform/observability/logger.js";
 import {
   ScheduledTaskRepository,
@@ -42,22 +42,34 @@ export class ScheduledTaskService {
     return await this.tasks.list(userId);
   }
 
-  async create(
+  private async resolveAndPersistCredential(
     userId: string,
-    input: ScheduledTaskInput,
-    headerBaseUrl?: string
-  ): Promise<ScheduledTaskRecord> {
-    this.assertModel(input.model);
-    const provider = getModelMeta(input.model).provider as ProviderId;
+    modelId: string,
+    rawApiKey?: string,
+    rawBaseUrl?: string
+  ): Promise<string | undefined> {
+    const provider = getModelMeta(modelId).provider as ProviderId;
+    const validatedBaseUrl =
+      rawBaseUrl && rawBaseUrl.trim().length > 0 ? normalizeBaseUrl(rawBaseUrl) : undefined;
     const existing = await this.loadCredential(userId, provider);
-    const apiKey = input.apiKey?.trim() || existing?.apiKey;
-    const baseUrl = headerBaseUrl?.trim() || existing?.baseUrl;
+    const apiKey = rawApiKey?.trim() || existing?.apiKey;
+    const baseUrl = validatedBaseUrl || existing?.baseUrl;
     if (apiKey) {
       await saveProviderCredential(userId, provider, {
         apiKey,
         ...(baseUrl ? { baseUrl } : {}),
       });
     }
+    return apiKey;
+  }
+
+  async create(
+    userId: string,
+    input: ScheduledTaskInput,
+    headerBaseUrl?: string
+  ): Promise<ScheduledTaskRecord> {
+    this.assertModel(input.model);
+    await this.resolveAndPersistCredential(userId, input.model, input.apiKey, headerBaseUrl);
     return await this.tasks.create(userId, input);
   }
 
@@ -68,16 +80,7 @@ export class ScheduledTaskService {
     headerBaseUrl?: string
   ): Promise<ScheduledTaskRecord | null> {
     this.assertModel(input.model);
-    const provider = getModelMeta(input.model).provider as ProviderId;
-    const existing = await this.loadCredential(userId, provider);
-    const apiKey = input.apiKey?.trim() || existing?.apiKey;
-    const baseUrl = headerBaseUrl?.trim() || existing?.baseUrl;
-    if (apiKey) {
-      await saveProviderCredential(userId, provider, {
-        apiKey,
-        ...(baseUrl ? { baseUrl } : {}),
-      });
-    }
+    await this.resolveAndPersistCredential(userId, input.model, input.apiKey, headerBaseUrl);
     return await this.tasks.update(userId, id, input);
   }
 
@@ -108,15 +111,12 @@ export class ScheduledTaskService {
     const task = await this.tasks.get(userId, taskId);
     if (!task) return null;
     const provider = getModelMeta(task.model).provider as ProviderId;
-    const saved = await this.loadCredential(userId, provider);
-    const apiKey = credential?.apiKey?.trim() || saved?.apiKey;
-    const baseUrl = credential?.baseUrl?.trim() || saved?.baseUrl;
-    if (apiKey) {
-      await saveProviderCredential(userId, provider, {
-        apiKey,
-        ...(baseUrl ? { baseUrl } : {}),
-      });
-    }
+    const apiKey = await this.resolveAndPersistCredential(
+      userId,
+      task.model,
+      credential?.apiKey,
+      credential?.baseUrl
+    );
     if (!apiKey || !isValidApiKey(apiKey)) {
       throw new Error(
         `MISSING_API_KEY:${provider}:Connect your ${PROVIDER_CATALOG[provider].name} key in Customize → Providers to run this task.`
@@ -165,7 +165,20 @@ export class ScheduledTaskService {
     maxDurationMs = CHAT_GENERATION_TIMEOUT_MS
   ): Promise<void> {
     const task = await this.tasks.getForExecution(run.taskId);
-    if (!task) return;
+    if (!task) {
+      try {
+        await this.tasks.finishRun({
+          runId: run.id,
+          taskId: run.taskId,
+          status: "failed",
+          finishedAt: Date.now(),
+          error: "Scheduled task no longer exists.",
+        });
+      } catch {
+        // Best-effort cleanup if task/run was already removed.
+      }
+      return;
+    }
     const timeoutSignal = AbortSignal.timeout(maxDurationMs);
 
     try {
@@ -193,9 +206,7 @@ export class ScheduledTaskService {
       );
       let conversationId: string | null = null;
       if (task.notifications === "Important updates") {
-        conversationId = await this.persistConversation(task, response.content, false);
-        if (conversationId && !task.startInNewChat)
-          await this.tasks.setConversationId(task.id, conversationId);
+        conversationId = await this.persistAndLinkConversation(task, response.content, false);
       }
       await this.tasks.finishRun({
         runId: run.id,
@@ -229,9 +240,7 @@ export class ScheduledTaskService {
 
       let conversationId: string | null = null;
       if (task.notifications === "Important updates" || task.notifications === "Failed runs only") {
-        conversationId = await this.persistConversation(task, safeMessage, true);
-        if (conversationId && !task.startInNewChat)
-          await this.tasks.setConversationId(task.id, conversationId);
+        conversationId = await this.persistAndLinkConversation(task, safeMessage, true);
       }
 
       await this.tasks.finishRun({
@@ -242,6 +251,26 @@ export class ScheduledTaskService {
         error: safeMessage.slice(0, 4_000),
         ...(conversationId ? { conversationId } : {}),
       });
+    }
+  }
+
+  private async persistAndLinkConversation(
+    task: NonNullable<Awaited<ReturnType<ScheduledTaskRepository["getForExecution"]>>>,
+    output: string,
+    isFailure = false
+  ): Promise<string | null> {
+    try {
+      const conversationId = await this.persistConversation(task, output, isFailure);
+      if (conversationId && !task.startInNewChat) {
+        await this.tasks.setConversationId(task.id, conversationId);
+      }
+      return conversationId;
+    } catch (error) {
+      logEvent("Scheduled task conversation link failed", {
+        taskId: task.id,
+        errorType: error instanceof Error ? error.name : "UnknownError",
+      });
+      return null;
     }
   }
 

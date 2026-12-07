@@ -10,7 +10,7 @@ import {
   type ProviderId,
   type ChatMessage,
 } from "@charan-interiors/contracts";
-import { isValidApiKey } from "../../../platform/config/index.js";
+import { isValidApiKey, normalizeBaseUrl } from "../../../platform/config/index.js";
 import { logEvent, redactSecretsString } from "../../../platform/observability/logger.js";
 
 export interface LlmGenerateParams {
@@ -1125,35 +1125,7 @@ function fetchProviderFromSdk(
   return fetchProvider(url, requestOptions, allowLocalHttpForTests);
 }
 
-export function normalizeBaseUrl(rawUrl: string, allowLocalHttpForTests = false): string {
-  const trimmed = (rawUrl || "").trim();
-  if (!trimmed) {
-    throw new Error("Provider base URL cannot be empty.");
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new Error("Provider base URL must be a valid URL.");
-  }
-  const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
-  const allowLoopbackHttp = localHttpTestOptInEnabled(allowLocalHttpForTests);
-  const isLoopback =
-    parsed.hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
-  if (
-    parsed.protocol !== "https:" &&
-    !(allowLoopbackHttp && parsed.protocol === "http:" && isLoopback)
-  ) {
-    throw new Error("Provider URL must use HTTPS.");
-  }
-  if (parsed.username || parsed.password) {
-    throw new Error("Provider URL must not contain credentials.");
-  }
-  if (!parsed.hostname || parsed.hostname.trim() === "") {
-    throw new Error("Provider URL must specify a valid hostname.");
-  }
-  return trimmed.replace(/\/+$/, "");
-}
+export { normalizeBaseUrl };
 
 /** Chat generation accepts only a key supplied for this user/request. */
 export function resolveProviderCredentials(

@@ -15,7 +15,8 @@ import {
   type ParsedSkillPackage,
 } from "../application/skillParser.js";
 import { validateSkillDraft } from "../application/skillValidator.js";
-import { initSandbox, cleanupSandbox, executeBash } from "../application/sandboxManager.js";
+import { initSandbox, cleanupSandbox } from "../application/sandboxManager.js";
+import { executeSandboxTool } from "../application/sandboxTools.js";
 import { handleSkillToolCall } from "../application/skillToolHandler.js";
 import {
   createSkillStoragePath,
@@ -911,9 +912,15 @@ export async function getAdminQueue(req: Request, res: Response): Promise<void> 
 
 export async function getSkillsAnalytics(req: Request, res: Response): Promise<void> {
   const repo = getSkillRepository();
-  const days = req.query["days"] ? parseInt(String(req.query["days"]), 10) : 30;
+  const identity = getRequestIdentity(req);
+  const rawDays = req.query["days"] ? parseInt(String(req.query["days"]), 10) : 30;
+  const days = Number.isFinite(rawDays) ? Math.min(365, Math.max(1, rawDays)) : 30;
+  const includeGlobal = identity.role === "admin" && req.query["scope"] !== "me";
 
-  const analytics = await repo.getAnalytics(Number.isFinite(days) ? days : 30);
+  const analytics = await repo.getAnalytics(
+    days,
+    includeGlobal ? undefined : { userId: identity.userId }
+  );
   res.json({ analytics });
 }
 
@@ -921,6 +928,41 @@ export function validateDraft(req: Request, res: Response): void {
   const draft = req.body;
   const result = validateSkillDraft(draft);
   res.json(result);
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, "'\\''")}'`;
+}
+
+export async function executeScratchSkillScript(params: {
+  skillName: string;
+  relativePath: string;
+  scratchConvId: string;
+  sandboxPaths: ReturnType<typeof initSandbox>;
+  repo: ReturnType<typeof getSkillRepository>;
+  userId: string;
+  orgId: string | null;
+  runTool?: typeof executeSandboxTool;
+}) {
+  const scriptExt = path.extname(params.relativePath);
+  const runner = scriptExt === ".py" ? "python3" : "sh";
+  const scriptMountPath = path.posix.join(
+    "/mnt/skills/user",
+    params.skillName,
+    params.relativePath
+  );
+  const command = `${runner} ${shellQuote(scriptMountPath)}`;
+  const toolRunner = params.runTool ?? executeSandboxTool;
+  const runRes = await toolRunner(
+    "Bash",
+    { command },
+    params.scratchConvId,
+    params.sandboxPaths,
+    params.repo,
+    params.userId,
+    params.orgId
+  );
+  return { command, runRes };
 }
 
 export async function testScratchSkill(req: Request, res: Response): Promise<void> {
@@ -952,25 +994,28 @@ export async function testScratchSkill(req: Request, res: Response): Promise<voi
   const parsed = parseSkillPackage(rawFiles);
   const scratchSkillId = crypto.randomUUID();
   const scratchSkillDir = createSkillStoragePath(scratchSkillId, 1);
-  await persistSkillFiles(scratchSkillDir, parsed.files);
   const scratchRepo = getSkillRepository();
-  const created = await scratchRepo.create({
-    id: scratchSkillId,
-    name: parsed.name,
-    description: parsed.description,
-    scope: "user",
-    ownerId: identity.userId,
-    storagePath: scratchSkillDir,
-    version: 1,
-    isActive: true,
-  });
-
-  await scratchRepo.setConversationSkills(scratchConvId, [created.id], identity.userId, {
-    explicitlySelected: true,
-  });
-  const sandboxPaths = initSandbox(scratchConvId, [created]);
+  let createdSkillId: string | null = null;
 
   try {
+    await persistSkillFiles(scratchSkillDir, parsed.files);
+    const created = await scratchRepo.create({
+      id: scratchSkillId,
+      name: parsed.name,
+      description: parsed.description,
+      scope: "user",
+      ownerId: identity.userId,
+      storagePath: scratchSkillDir,
+      version: 1,
+      isActive: true,
+    });
+    createdSkillId = created.id;
+
+    await scratchRepo.setConversationSkills(scratchConvId, [created.id], identity.userId, {
+      explicitlySelected: true,
+    });
+    const sandboxPaths = initSandbox(scratchConvId, [created]);
+
     const traces: Array<{
       toolName: string;
       input: Record<string, unknown>;
@@ -997,18 +1042,19 @@ export async function testScratchSkill(req: Request, res: Response): Promise<voi
     const scriptFile = parsed.files.find((f) => f.relativePath.startsWith("scripts/"));
     let bashOutput = "(No scripts executed)";
     if (scriptFile) {
-      const scriptExt = path.extname(scriptFile.relativePath);
-      const runner = scriptExt === ".py" ? "python3" : "sh";
-      const cmd = `${runner} /mnt/skills/user/${created.name}/${scriptFile.relativePath}`;
-      const runRes = await executeBash(cmd, sandboxPaths, {
-        timeoutMs: 15000,
-        conversationId: scratchConvId,
+      const { command, runRes } = await executeScratchSkillScript({
+        skillName: created.name,
+        relativePath: scriptFile.relativePath,
+        scratchConvId,
+        sandboxPaths,
+        repo: scratchRepo,
         userId: identity.userId,
+        orgId: identity.orgId,
       });
       bashOutput = runRes.content;
       traces.push({
         toolName: "Bash",
-        input: { command: cmd },
+        input: { command },
         output: runRes.content,
         isError: Boolean(runRes.isError),
       });
@@ -1023,6 +1069,11 @@ export async function testScratchSkill(req: Request, res: Response): Promise<voi
     });
   } finally {
     cleanupSandbox(scratchConvId);
-    await scratchRepo.delete(created.id);
+    if (createdSkillId) {
+      await scratchRepo.delete(createdSkillId);
+    }
+    if (!scratchSkillDir.startsWith("supabase://")) {
+      fs.rmSync(path.dirname(scratchSkillDir), { recursive: true, force: true });
+    }
   }
 }

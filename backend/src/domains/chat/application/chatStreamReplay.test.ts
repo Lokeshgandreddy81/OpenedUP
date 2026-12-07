@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import {
+  clearInMemoryReplaysForTest,
   createChatStreamReplay,
+  pruneExpiredReplays,
   subscribeChatStreamReplay,
   type BufferedSseEvent,
 } from "./chatStreamReplay.js";
@@ -112,4 +117,52 @@ test("replays completed runs cleanly and signals finished=true", () => {
   assert.equal(sub.finished, true);
   assert.equal(sub.replayed.length, 1);
   assert.equal(sub.replayed[0]?.event, "done");
+});
+
+test("enforces 0700/0600 permissions, prunes expired jsonl files, and shares runId validation", () => {
+  const persistDir = fs.mkdtempSync(path.join(os.tmpdir(), "replay-perms-test-"));
+  const subDir = path.join(persistDir, "nested");
+  try {
+    clearInMemoryReplaysForTest();
+    const runId = "replay-perms-123456";
+    const handle = createChatStreamReplay({
+      runId,
+      ownerId: "user-sec",
+      persistDir: subDir,
+    });
+    handle.record("token", { delta: "secret" });
+    handle.finish();
+
+    const filePath = path.join(subDir, `${runId}.jsonl`);
+    assert.equal(fs.existsSync(filePath), true);
+    if (process.platform !== "win32") {
+      assert.equal(fs.statSync(subDir).mode & 0o777, 0o700);
+      assert.equal(fs.statSync(filePath).mode & 0o777, 0o600);
+    }
+
+    // Unsafe or mismatched run IDs must never write files to disk.
+    for (const invalidId of ["short", "..", "run-1234.with-dot", "../escape-run"]) {
+      const bad = createChatStreamReplay({
+        runId: invalidId,
+        ownerId: "user-sec",
+        persistDir: subDir,
+      });
+      bad.record("token", { delta: "x" });
+      bad.finish();
+    }
+    assert.deepEqual(fs.readdirSync(subDir), [`${runId}.jsonl`]);
+
+    // Write an orphaned expired jsonl file whose mtime is beyond TTL.
+    const orphanPath = path.join(subDir, "orphan-expired-9999.jsonl");
+    fs.writeFileSync(orphanPath, '{"kind":"meta"}\n', { encoding: "utf8", mode: 0o600 });
+    const oldSec = (Date.now() - 200_000) / 1000;
+    fs.utimesSync(orphanPath, oldSec, oldSec);
+
+    pruneExpiredReplays(Date.now() + 200_000, subDir);
+    assert.equal(fs.existsSync(filePath), false);
+    assert.equal(fs.existsSync(orphanPath), false);
+  } finally {
+    clearInMemoryReplaysForTest();
+    fs.rmSync(persistDir, { recursive: true, force: true });
+  }
 });

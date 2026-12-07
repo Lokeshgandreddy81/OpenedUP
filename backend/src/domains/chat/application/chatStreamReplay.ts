@@ -1,6 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { SAFE_RUN_ID_RE } from "./activeRunSteering.js";
 
 export interface BufferedSseEvent {
   id: number;
@@ -42,9 +44,9 @@ interface ReplayEntry {
 const MAX_BUFFERED_EVENTS = 1_500;
 const MAX_TRACKED_RUNS = 200;
 const COMPLETED_RUN_TTL_MS = 120_000;
-const SAFE_RUN_ID_RE = /^[a-zA-Z0-9._-]{1,128}$/;
-
 const replayEntries = new Map<string, ReplayEntry>();
+const SECURE_DIR_MODE = 0o700;
+const SECURE_FILE_MODE = 0o600;
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
@@ -59,10 +61,25 @@ function safeTokenHashEquals(expectedHash: string, rawActual: string): boolean {
 }
 
 function resolvePersistDir(overrideDir?: string): string | null {
-  const raw =
-    overrideDir ?? process.env["CHAT_STREAM_REPLAY_DIR"] ?? "/tmp/openedup-stream-replays";
+  const uidSuffix = typeof process.getuid === "function" ? `-${process.getuid()}` : "";
+  const defaultDir = path.join(os.tmpdir(), `openedup-stream-replays${uidSuffix}`);
+  const raw = overrideDir ?? process.env["CHAT_STREAM_REPLAY_DIR"] ?? defaultDir;
   const trimmed = raw.trim();
   return trimmed ? trimmed : null;
+}
+
+function ensureSecureDir(dirPath: string): void {
+  fs.mkdirSync(dirPath, { recursive: true, mode: SECURE_DIR_MODE });
+  fs.chmodSync(dirPath, SECURE_DIR_MODE);
+}
+
+function removeReplayFile(filePath: string | undefined): void {
+  if (!filePath) return;
+  try {
+    fs.unlinkSync(filePath);
+  } catch {
+    // Ignore missing or already-removed replay files.
+  }
 }
 
 function replayFilePath(runId: string, persistDir?: string): string | null {
@@ -75,8 +92,11 @@ function replayFilePath(runId: string, persistDir?: string): string | null {
 function appendJsonlLine(filePath: string | undefined, line: unknown): void {
   if (!filePath) return;
   try {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    fs.appendFileSync(filePath, `${JSON.stringify(line)}\n`, "utf8");
+    ensureSecureDir(path.dirname(filePath));
+    fs.appendFileSync(filePath, `${JSON.stringify(line)}\n`, {
+      encoding: "utf8",
+      mode: SECURE_FILE_MODE,
+    });
   } catch {
     // Best-effort durable log: in-memory replay continues even if disk is unavailable.
   }
@@ -114,6 +134,10 @@ function hydrateReplayFromDisk(runId: string, persistDir?: string): ReplayEntry 
         finishedAt = typeof parsed.finishedAt === "number" ? parsed.finishedAt : Date.now();
       }
     }
+    if (finished && finishedAt !== null && Date.now() - finishedAt >= COMPLETED_RUN_TTL_MS) {
+      removeReplayFile(filePath);
+      return null;
+    }
     return {
       runId,
       ownerId: header.ownerId,
@@ -133,7 +157,7 @@ function hydrateReplayFromDisk(runId: string, persistDir?: string): ReplayEntry 
   }
 }
 
-function pruneExpiredReplays(now = Date.now()): void {
+export function pruneExpiredReplays(now = Date.now(), persistDir?: string): void {
   for (const [runId, entry] of replayEntries) {
     if (
       entry.finished &&
@@ -142,6 +166,25 @@ function pruneExpiredReplays(now = Date.now()): void {
       now - entry.finishedAt >= COMPLETED_RUN_TTL_MS
     ) {
       replayEntries.delete(runId);
+      removeReplayFile(entry.logPath);
+    }
+  }
+  const dir = resolvePersistDir(persistDir);
+  if (dir && fs.existsSync(dir)) {
+    try {
+      for (const fileName of fs.readdirSync(dir)) {
+        if (!fileName.endsWith(".jsonl")) continue;
+        const runId = fileName.slice(0, -".jsonl".length);
+        const active = replayEntries.get(runId);
+        if (active && (!active.finished || active.subscribers.size > 0)) continue;
+        const fullPath = path.join(dir, fileName);
+        const stat = fs.statSync(fullPath);
+        if (stat.isFile() && now - stat.mtimeMs >= COMPLETED_RUN_TTL_MS) {
+          removeReplayFile(fullPath);
+        }
+      }
+    } catch {
+      // Ignore sweep failures on unavailable/concurrently modified dirs.
     }
   }
   while (replayEntries.size > MAX_TRACKED_RUNS) {
@@ -170,7 +213,7 @@ export function createChatStreamReplay(params: {
   steerToken?: string | undefined;
   persistDir?: string | undefined;
 }): ChatStreamReplayHandle {
-  pruneExpiredReplays();
+  pruneExpiredReplays(Date.now(), params.persistDir);
   const steerTokenHash = params.steerToken ? hashToken(params.steerToken) : undefined;
   const logPath = replayFilePath(params.runId, params.persistDir) ?? undefined;
   const entry: ReplayEntry = {
@@ -188,7 +231,7 @@ export function createChatStreamReplay(params: {
   replayEntries.set(params.runId, entry);
   if (logPath) {
     try {
-      fs.mkdirSync(path.dirname(logPath), { recursive: true });
+      ensureSecureDir(path.dirname(logPath));
       fs.writeFileSync(
         logPath,
         `${JSON.stringify({
@@ -197,8 +240,9 @@ export function createChatStreamReplay(params: {
           ownerId: params.ownerId,
           ...(steerTokenHash ? { steerTokenHash } : {}),
         })}\n`,
-        "utf8"
+        { encoding: "utf8", mode: SECURE_FILE_MODE }
       );
+      fs.chmodSync(logPath, SECURE_FILE_MODE);
     } catch {
       // Best-effort durable log
     }
@@ -247,7 +291,7 @@ export function subscribeChatStreamReplay(params: {
   persistDir?: string | undefined;
   onEvent: (event: BufferedSseEvent | null) => void;
 }): StreamReplaySubscribeOutcome {
-  pruneExpiredReplays();
+  pruneExpiredReplays(Date.now(), params.persistDir);
   let entry = replayEntries.get(params.runId);
   if (!entry) {
     const hydrated = hydrateReplayFromDisk(params.runId, params.persistDir);
