@@ -42,6 +42,7 @@ interface UseConversationHydrationOptions {
   ) => ChatConversation;
   getSelectableChatModel: (model: string) => import("../components/chatTypes").AiModelId;
   setConversations: typeof chatConversationStore.setConversations;
+  activeConversationId?: string;
   setActiveConversationId: (id: string) => void;
   setSelectedModel: (model: import("../components/chatTypes").AiModelId) => void;
 }
@@ -68,6 +69,7 @@ export function useConversationHydration(
     mapStoredConversationToChatConversation,
     getSelectableChatModel,
     setConversations,
+    activeConversationId,
     setActiveConversationId,
     setSelectedModel,
   } = options;
@@ -79,10 +81,12 @@ export function useConversationHydration(
     conversationId: string;
     messageId: string;
   } | null>(null);
+  const hydratedConversationIdsRef = useRef<Set<string>>(new Set());
 
-  // Load conversation list + details on identity change
+  // Load conversation list + active conversation details on identity change
   useEffect(() => {
     setLoadedConversationsUserId(null);
+    hydratedConversationIdsRef.current.clear();
     if (!currentUserId) {
       setLoadedConversationsUserId(null);
       return;
@@ -104,33 +108,44 @@ export function useConversationHydration(
             updatedAt: number;
           }>;
         };
-        const settledDetails = await Promise.allSettled(
-          data.conversations.map(async (summary) => {
-            const detailResponse = await authenticatedChatFetch(
-              `/api/conversations/${encodeURIComponent(summary.id)}`,
-              {},
-              userId
-            );
-            if (!detailResponse.ok) {
-              return mapStoredConversationToChatConversation(summary, getSelectableChatModel);
+        const cached = chatConversationStore.getSnapshot();
+        const targetActiveId = data.conversations.some(
+          (conversation) => conversation.id === cached.activeConversationId
+        )
+          ? cached.activeConversationId
+          : data.conversations[0]?.id || "";
+
+        let activeDetail: ChatConversation | null = null;
+        if (targetActiveId && !isDraftConversationId(targetActiveId)) {
+          const summary = data.conversations.find((c) => c.id === targetActiveId);
+          if (summary) {
+            try {
+              const detailResponse = await authenticatedChatFetch(
+                `/api/conversations/${encodeURIComponent(targetActiveId)}`,
+                {},
+                userId
+              );
+              if (detailResponse.ok) {
+                const detail = (await detailResponse.json()) as {
+                  conversation: Partial<StoredConversationInput> &
+                    Pick<StoredConversationInput, "checkpoint" | "messages">;
+                };
+                activeDetail = mapStoredConversationToChatConversation(
+                  { ...summary, ...detail.conversation },
+                  getSelectableChatModel
+                );
+                hydratedConversationIdsRef.current.add(targetActiveId);
+              }
+            } catch {
+              /* fall back to summary below */
             }
-            const detail = (await detailResponse.json()) as {
-              conversation: Partial<StoredConversationInput> &
-                Pick<StoredConversationInput, "checkpoint" | "messages">;
-            };
-            return mapStoredConversationToChatConversation(
-              { ...summary, ...detail.conversation },
-              getSelectableChatModel
-            );
-          })
-        );
-        const loaded = settledDetails.map((result, index) =>
-          result.status === "fulfilled"
-            ? result.value
-            : mapStoredConversationToChatConversation(
-                data.conversations[index]!,
-                getSelectableChatModel
-              )
+          }
+        }
+
+        const loaded = data.conversations.map((summary) =>
+          activeDetail && summary.id === activeDetail.id
+            ? activeDetail
+            : mapStoredConversationToChatConversation(summary, getSelectableChatModel)
         );
         if (!cancelled) {
           const cached = chatConversationStore.getSnapshot();
@@ -190,6 +205,72 @@ export function useConversationHydration(
     setActiveConversationId,
     setConversations,
     setSelectedModel,
+  ]);
+
+  // Lazy-hydrate active conversation when user switches to an unhydrated conversation
+  useEffect(() => {
+    if (!currentUserId || !activeConversationId || isDraftConversationId(activeConversationId)) {
+      return;
+    }
+    if (hydratedConversationIdsRef.current.has(activeConversationId)) {
+      return;
+    }
+    const userId = currentUserId;
+    const convId = activeConversationId;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const detailResponse = await authenticatedChatFetch(
+          `/api/conversations/${encodeURIComponent(convId)}`,
+          {},
+          userId
+        );
+        if (!detailResponse.ok || cancelled) return;
+        const detail = (await detailResponse.json()) as {
+          conversation: Partial<StoredConversationInput> &
+            Pick<StoredConversationInput, "checkpoint" | "messages">;
+        };
+        hydratedConversationIdsRef.current.add(convId);
+        if (cancelled) return;
+        setConversations((prev) =>
+          prev.map((item) => {
+            if (item.id !== convId) return item;
+            const mapped = mapStoredConversationToChatConversation(
+              {
+                id: item.id,
+                title: item.title,
+                model: item.model || "",
+                isPinned: item.isPinned,
+                isArchived: item.isArchived,
+                ...detail.conversation,
+              },
+              getSelectableChatModel
+            );
+            const run = chatRunStore.getRun(convId);
+            return {
+              ...item,
+              ...mapped,
+              messages:
+                run && !run.streamSettled
+                  ? [...item.messages]
+                  : mergeHydratedMessages(mapped.messages, item.messages),
+            };
+          })
+        );
+      } catch {
+        /* ignore lazy-hydration network failure; existing messages remain intact */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeConversationId,
+    currentUserId,
+    getSelectableChatModel,
+    isDraftConversationId,
+    mapStoredConversationToChatConversation,
+    setConversations,
   ]);
 
   // Remote sidebar search

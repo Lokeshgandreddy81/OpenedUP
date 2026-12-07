@@ -9,6 +9,7 @@ import {
 } from "@charan-interiors/contracts";
 import type { DiscoveredProviderModel } from "../../customize/publicApi";
 import type { AiModelId, AiModelOption } from "./chatTypes";
+import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 
 function formatCatalogTokenLimit(tokens: number): string {
   if (tokens >= 1_000_000) {
@@ -173,6 +174,7 @@ export function ModelCatalogModal({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CatalogFilter>("all");
   const hasGoogleKey = hasKey("google");
+  useModalFocusTrap(true, modalRef, onClose);
 
   const sections = useMemo(
     () =>

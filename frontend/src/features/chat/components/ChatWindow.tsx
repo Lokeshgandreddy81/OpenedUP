@@ -19,6 +19,9 @@ import {
 } from "./AgentWorkspaceLayoutMenu";
 import { SessionReviewDrawer } from "./SessionReviewDrawer";
 import { SourcesPanel } from "./SourcesPanel";
+import { SessionQuickSwitcherModal } from "./SessionQuickSwitcherModal";
+import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
+import { ChatToastStack, type ChatToastItem } from "./ChatToastStack";
 import { formatContextMeterSummary } from "../state/contextCompaction";
 import {
   buildArtifactApprovalPrompt,
@@ -34,17 +37,25 @@ import { SessionPermissionDock } from "./SessionPermissionDock";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
 import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
 import {
+  Archive,
   Check,
   ChevronDown,
   Copy,
   Download,
   FileText,
+  GitFork,
+  Keyboard,
   Maximize2,
   Minimize2,
   PanelLeft,
   PanelRight,
+  Pencil,
+  Pin,
+  Redo2,
   RotateCcw,
   Search,
+  Share2,
+  Undo2,
   X,
   ZoomIn,
   ZoomOut,
@@ -355,6 +366,7 @@ export interface ChatWindowProps {
   chapters?: ComputedRow[];
   docTitle?: string;
   initialCustomizeCategory?: CustomizeCategory;
+  initialConversationId?: string;
   initialView?:
     | "chat"
     | "projects"
@@ -390,6 +402,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   chapters = [],
   docTitle = "Document",
   initialCustomizeCategory = "Connectors",
+  initialConversationId,
   initialView = "chat",
   onViewChange,
   onOpenScheduledTasks,
@@ -475,8 +488,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       isMountedRef.current = false;
     };
   }, []);
-  const chatDialogRef = useRef<HTMLDivElement | null>(null);
-  const focusReturnRef = useRef<HTMLElement | null>(null);
+  const chatRootRef = useRef<HTMLDivElement | null>(null);
   const attachmentPreviewUrlsRef = useRef(new Set<string>());
   const attachmentPreviewRequestsRef = useRef(new Map<string, Promise<string | undefined>>());
   const attachmentPreviewCacheRef = useRef(new Map<string, string>());
@@ -484,67 +496,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   useLayoutEffect(() => {
     if (!isOpen) return;
-    const activeElement = document.activeElement;
-    focusReturnRef.current = activeElement instanceof HTMLElement ? activeElement : null;
     const frame = window.requestAnimationFrame(() => {
-      const dialog = chatDialogRef.current;
-      const initialTarget =
-        dialog?.querySelector<HTMLElement>("[data-chat-initial-focus]") ??
-        dialog?.querySelector<HTMLElement>(
-          'textarea:not([disabled]), input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        );
-      (initialTarget ?? dialog)?.focus();
+      const root = chatRootRef.current;
+      const initialTarget = root?.querySelector<HTMLElement>("[data-chat-initial-focus]");
+      initialTarget?.focus();
     });
     return () => {
       window.cancelAnimationFrame(frame);
-      const returnTarget = focusReturnRef.current;
-      focusReturnRef.current = null;
-      if (returnTarget?.isConnected) returnTarget.focus();
     };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const containFocus = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      const dialog = chatDialogRef.current;
-      if (!dialog) return;
-      const focusable = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-      ).filter((element) => {
-        const style = window.getComputedStyle(element);
-        return (
-          element.getAttribute("aria-hidden") !== "true" &&
-          element.getClientRects().length > 0 &&
-          style.visibility !== "hidden" &&
-          style.display !== "none"
-        );
-      });
-      if (focusable.length === 0) {
-        event.preventDefault();
-        dialog.focus();
-        return;
-      }
-      const first = focusable[0]!;
-      const last = focusable[focusable.length - 1]!;
-      if (
-        event.shiftKey &&
-        (document.activeElement === first || !dialog.contains(document.activeElement))
-      ) {
-        event.preventDefault();
-        last.focus();
-      } else if (
-        !event.shiftKey &&
-        (document.activeElement === last || !dialog.contains(document.activeElement))
-      ) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", containFocus, true);
-    return () => document.removeEventListener("keydown", containFocus, true);
   }, [isOpen]);
 
   useEffect(
@@ -561,6 +520,56 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [forkActionError, setForkActionError] = useState("");
   const [isCompacting, setIsCompacting] = useState(false);
   const [checkpointStatus, setCheckpointStatus] = useState("");
+  const [isQuickSwitcherOpen, setIsQuickSwitcherOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isTitleMenuOpen, setIsTitleMenuOpen] = useState(false);
+  const titleMenuRef = useRef<HTMLDivElement | null>(null);
+  const [isRenamingTitle, setIsRenamingTitle] = useState(false);
+  const [renameTitleDraft, setRenameTitleDraft] = useState("");
+  const [sharedConversationIds, setSharedConversationIds] = useState<Record<string, boolean>>({});
+  const [forkLineageById, setForkLineageById] = useState<
+    Record<string, { parentId: string; parentTitle: string }>
+  >({});
+  const [revertStackBySession, setRevertStackBySession] = useState<
+    Record<
+      string,
+      {
+        undo: Array<{ messages: ChatMessage[]; prompt: string }>;
+        redo: Array<{ messages: ChatMessage[]; prompt: string }>;
+      }
+    >
+  >({});
+  const [toasts, setToasts] = useState<ChatToastItem[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushToast = useCallback((message: string, tone: ChatToastItem["tone"] = "info") => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, tone, message }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    if (!isTitleMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (titleMenuRef.current && !titleMenuRef.current.contains(e.target as Node)) {
+        setIsTitleMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsTitleMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleEsc);
+    };
+  }, [isTitleMenuOpen]);
   const autoCompactedConversationRef = useRef<{
     conversationId: string;
     messageCount: number;
@@ -914,6 +923,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     mapStoredConversationToChatConversation,
     getSelectableChatModel,
     setConversations,
+    activeConversationId,
     setActiveConversationId,
     setSelectedModel,
   });
@@ -921,6 +931,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     () => (conversationsReady ? conversations : []),
     [conversationsReady, conversations]
   );
+  const appliedInitialConversationRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!initialConversationId || !conversationsReady) return;
+    if (appliedInitialConversationRef.current === initialConversationId) return;
+    const match = conversations.find((c) => c.id === initialConversationId);
+    if (match) {
+      appliedInitialConversationRef.current = initialConversationId;
+      setIsTemporaryChat(false);
+      setActiveConversationId(match.id);
+      if (match.model) setSelectedModel(getSelectableChatModel(match.model));
+    }
+  }, [conversations, conversationsReady, initialConversationId, setActiveConversationId]);
   const conversationsWithRunStatus = useMemo(
     () =>
       visibleConversations.map((conversation) => {
@@ -1192,6 +1214,38 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     ]);
     setActiveConversationId(newId);
   }, [selectedModel]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleGlobalShortcuts = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === "k" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        setIsQuickSwitcherOpen((prev) => !prev);
+      } else if (key === "/" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        setIsShortcutsOpen((prev) => !prev);
+      } else if (key === "s" && e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        setIsSidebarOpen((prev) => !prev);
+      } else if (key === "n" && !e.shiftKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        const isEditable =
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement ||
+          target?.isContentEditable;
+        if (!isEditable) {
+          e.preventDefault();
+          setIsTemporaryChat(false);
+          handleNewChat();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleGlobalShortcuts);
+    return () => window.removeEventListener("keydown", handleGlobalShortcuts);
+  }, [handleNewChat, isOpen]);
 
   // Server-backed conversation actions only update local state after the server confirms them.
   const updateConversation = useCallback(
@@ -2291,10 +2345,20 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
         if (currentUserIdRef.current !== requestUserId) return;
         const nextFork = forked;
+        if (activeConversation && !isTemporaryChat) {
+          setForkLineageById((prev) => ({
+            ...prev,
+            [nextFork.id]: {
+              parentId: activeConversation.id,
+              parentTitle: activeConversation.title || "Parent session",
+            },
+          }));
+        }
         setConversations((prev) => [nextFork, ...prev.filter((item) => item.id !== nextFork.id)]);
         setIsTemporaryChat(false);
         setActiveConversationId(nextFork.id);
         setSelectedModel(getSelectableChatModel(nextFork.model));
+        pushToast("Branched into new session", "success");
       } catch (error: unknown) {
         if (currentUserIdRef.current === requestUserId) {
           setForkActionError(
@@ -2469,12 +2533,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   if (!isOpen) return null;
   return (
     <div
-      ref={chatDialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Chat"
+      ref={chatRootRef}
       data-chat-surface="opencode"
-      tabIndex={-1}
       className="fixed inset-0 z-50 bg-white md:bg-[#fafafa] flex font-sans select-none overflow-hidden text-[#161616] animate-in fade-in duration-150 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       {/* Left history and navigation drawer */}
@@ -2516,6 +2576,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         onArchiveConversation={handleArchiveConversation}
         onExportConversation={(id, format) => void handleExportConversation(id, format)}
         onOpenScheduledTasks={handleOpenScheduledTasks}
+        onOpenQuickSwitcher={() => setIsQuickSwitcherOpen(true)}
         activeRuns={activeRunItems}
         activeRunKey={currentRunKey}
         onSelectRun={handleSelectRun}
@@ -2606,14 +2667,164 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 </button>
               )}
               {currentMessages.length > 0 && (isTemporaryChat || activeConversation?.title) && (
-                <div className="flex items-center gap-1.5 min-w-0 group cursor-default">
-                  <p
-                    className="truncate text-[13px] font-[530] tracking-[-0.04px] text-[#161616] max-w-[240px] sm:max-w-[400px] md:max-w-[560px]"
-                    title={isTemporaryChat ? "Temporary chat" : activeConversation?.title || ""}
-                  >
-                    {isTemporaryChat ? "Temporary chat" : activeConversation?.title}
-                  </p>
-                  <ChevronDown size={13} className="text-[#808080] shrink-0" />
+                <div ref={titleMenuRef} className="relative flex items-center gap-2 min-w-0">
+                  {isRenamingTitle && activeConversation && !isTemporaryChat ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      value={renameTitleDraft}
+                      onChange={(e) => setRenameTitleDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          const trimmed = renameTitleDraft.trim();
+                          if (trimmed) {
+                            handleRenameConversation(activeConversation.id, trimmed);
+                            pushToast("Session renamed", "success");
+                          }
+                          setIsRenamingTitle(false);
+                        } else if (e.key === "Escape") {
+                          setIsRenamingTitle(false);
+                        }
+                      }}
+                      onBlur={() => {
+                        const trimmed = renameTitleDraft.trim();
+                        if (trimmed) {
+                          handleRenameConversation(activeConversation.id, trimmed);
+                        }
+                        setIsRenamingTitle(false);
+                      }}
+                      className="h-7 min-w-[160px] max-w-[320px] rounded-[6px] border border-[var(--border-weak,rgba(0,0,0,0.16))] bg-[var(--surface-base,#ffffff)] px-2 text-[13px] font-medium text-[var(--text-strong,#161616)] outline-none"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="chat-session-title-menu-trigger"
+                      aria-haspopup="menu"
+                      aria-expanded={isTitleMenuOpen}
+                      onClick={() => {
+                        if (!isTemporaryChat && activeConversation) {
+                          setIsTitleMenuOpen((prev) => !prev);
+                        }
+                      }}
+                      className="flex items-center gap-1.5 min-w-0 rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-left transition-colors hover:bg-[var(--surface-raised,#fafafa)] cursor-pointer"
+                    >
+                      <span
+                        className="truncate text-[13px] font-[530] tracking-[-0.04px] text-[#161616] max-w-[200px] sm:max-w-[340px] md:max-w-[460px]"
+                        title={isTemporaryChat ? "Temporary chat" : activeConversation?.title || ""}
+                      >
+                        {isTemporaryChat ? "Temporary chat" : activeConversation?.title}
+                      </span>
+                      {!isTemporaryChat && (
+                        <ChevronDown size={13} className="text-[#808080] shrink-0" />
+                      )}
+                    </button>
+                  )}
+
+                  {!isTemporaryChat &&
+                    activeConversation &&
+                    forkLineageById[activeConversation.id] && (
+                      <button
+                        type="button"
+                        data-testid="chat-fork-lineage-chip"
+                        onClick={() => {
+                          const parent = forkLineageById[activeConversation.id];
+                          if (parent) setActiveConversationId(parent.parentId);
+                        }}
+                        title={`Return to ${forkLineageById[activeConversation.id]?.parentTitle}`}
+                        className="hidden sm:inline-flex items-center gap-1 rounded-[6px] border border-[var(--border-weak,rgba(0,0,0,0.08))] bg-[var(--surface-raised,#fafafa)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-weak,#5c5c5c)] hover:text-[var(--text-strong,#161616)] transition-colors cursor-pointer max-w-[180px] truncate"
+                      >
+                        <GitFork size={11} strokeWidth={1.75} className="shrink-0" />
+                        <span className="truncate">
+                          Forked from {forkLineageById[activeConversation.id]?.parentTitle}
+                        </span>
+                      </button>
+                    )}
+
+                  {isTitleMenuOpen && activeConversation && !isTemporaryChat && (
+                    <div
+                      role="menu"
+                      aria-label="Session actions"
+                      className="absolute left-0 top-full mt-1.5 w-52 rounded-[10px] border-0 bg-[var(--surface-base,#ffffff)] p-1 space-y-0.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] z-50 text-[12px] text-[var(--text-weak,#5c5c5c)] select-none"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsTitleMenuOpen(false);
+                          setRenameTitleDraft(activeConversation.title || "");
+                          setIsRenamingTitle(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-left hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] cursor-pointer"
+                      >
+                        <Pencil
+                          size={13}
+                          strokeWidth={1.75}
+                          className="text-[var(--text-muted,#808080)]"
+                        />
+                        <span>Rename session</span>
+                      </button>
+                      {currentMessages.length > 0 && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setIsTitleMenuOpen(false);
+                            const lastMsg = currentMessages[currentMessages.length - 1];
+                            if (lastMsg) void handleForkFromMessage(lastMsg.id);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-left hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] cursor-pointer"
+                        >
+                          <GitFork
+                            size={13}
+                            strokeWidth={1.75}
+                            className="text-[var(--text-muted,#808080)]"
+                          />
+                          <span>Fork session</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsTitleMenuOpen(false);
+                          handlePinConversation(activeConversation.id);
+                          pushToast(
+                            activeConversation.isPinned ? "Session unpinned" : "Session pinned",
+                            "info"
+                          );
+                        }}
+                        className="flex w-full items-center gap-2 rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-left hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] cursor-pointer"
+                      >
+                        <Pin
+                          size={13}
+                          strokeWidth={1.75}
+                          className="text-[var(--text-muted,#808080)]"
+                        />
+                        <span>{activeConversation.isPinned ? "Unpin session" : "Pin session"}</span>
+                      </button>
+                      <div
+                        className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]"
+                        role="separator"
+                      />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsTitleMenuOpen(false);
+                          handleArchiveConversation(activeConversation.id);
+                          pushToast("Session archived", "info");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-left hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] cursor-pointer"
+                      >
+                        <Archive
+                          size={13}
+                          strokeWidth={1.75}
+                          className="text-[var(--text-muted,#808080)]"
+                        />
+                        <span>Archive session</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -2660,64 +2871,75 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   <Search size={15} strokeWidth={1.75} />
                 </button>
               )}
-              {currentMessages.length > 0 &&
-                contextUsage &&
-                (() => {
-                  const meter = formatContextMeterSummary({
-                    usedTokens: contextUsage.usedTokens,
-                    limitTokens: contextUsage.limitTokens,
-                  });
-                  const radius = 6;
-                  const circumference = 2 * Math.PI * radius;
-                  const strokeDashoffset =
-                    circumference -
-                    (Math.min(100, Math.max(0, meter.percent)) / 100) * circumference;
-                  const ringColor =
-                    meter.tone === "high"
-                      ? "#dc2626"
-                      : meter.tone === "warning"
-                        ? "#d97706"
-                        : "#737373";
-                  return (
-                    <button
-                      type="button"
-                      data-testid="chat-navbar-context-meter"
-                      onClick={() => contextUsage.onCompact()}
-                      title={`Context: ~${meter.formattedUsed} / ${meter.formattedLimit} (${meter.formattedPercent})`}
-                      aria-label={`Context window ${meter.formattedPercent} used`}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-[12px] font-[440] text-neutral-600 tabular-nums hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                    >
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                        className="-rotate-90 shrink-0"
-                        aria-hidden="true"
-                      >
-                        <circle
-                          cx="8"
-                          cy="8"
-                          r={radius}
-                          fill="none"
-                          stroke="rgba(0,0,0,0.1)"
-                          strokeWidth="2"
-                        />
-                        <circle
-                          cx="8"
-                          cy="8"
-                          r={radius}
-                          fill="none"
-                          stroke={ringColor}
-                          strokeWidth="2"
-                          strokeDasharray={circumference}
-                          strokeDashoffset={strokeDashoffset}
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                      <span>{meter.formattedPercent}</span>
-                    </button>
-                  );
-                })()}
+              {currentMessages.length > 0 && !isTemporaryChat && activeConversation && (
+                <button
+                  type="button"
+                  data-testid="chat-share-trigger"
+                  aria-label={
+                    sharedConversationIds[activeConversation.id]
+                      ? "Copy shared link or unshare"
+                      : "Share session"
+                  }
+                  title={
+                    sharedConversationIds[activeConversation.id]
+                      ? "Link copied (click to unshare)"
+                      : "Share session link"
+                  }
+                  onClick={() => {
+                    const isShared = Boolean(sharedConversationIds[activeConversation.id]);
+                    if (isShared) {
+                      setSharedConversationIds((prev) => ({
+                        ...prev,
+                        [activeConversation.id]: false,
+                      }));
+                      pushToast("Session link unshared", "info");
+                      return;
+                    }
+                    const shareUrl = `${window.location.origin}/chat?conversation=${encodeURIComponent(
+                      activeConversation.id
+                    )}`;
+                    void (async () => {
+                      try {
+                        if (!navigator.clipboard?.writeText) {
+                          throw new Error("Clipboard unavailable");
+                        }
+                        await navigator.clipboard.writeText(shareUrl);
+                        setSharedConversationIds((prev) => ({
+                          ...prev,
+                          [activeConversation.id]: true,
+                        }));
+                        pushToast("Share link copied to clipboard", "success");
+                      } catch {
+                        pushToast("Could not copy share link", "error");
+                      }
+                    })();
+                  }}
+                  className={`inline-flex h-11 md:h-8 items-center gap-1.5 rounded-md border-0 px-2 text-[12px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                    sharedConversationIds[activeConversation.id]
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                  }`}
+                >
+                  {sharedConversationIds[activeConversation.id] ? (
+                    <Check size={14} strokeWidth={1.75} />
+                  ) : (
+                    <Share2 size={14} strokeWidth={1.75} />
+                  )}
+                  <span className="hidden sm:inline">
+                    {sharedConversationIds[activeConversation.id] ? "Shared" : "Share"}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="chat-shortcuts-trigger"
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (⌘/)"
+                onClick={() => setIsShortcutsOpen(true)}
+                className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-md border-0 p-0 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+              >
+                <Keyboard size={15} strokeWidth={1.75} />
+              </button>
               {currentMessages.length > 0 && (
                 <div ref={headerExportMenuRef} className="relative">
                   <button
@@ -3010,6 +3232,43 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       artifacts={mentionArtifacts}
                     />
                   )}
+                  <div className="mt-3 hidden sm:flex items-center justify-center gap-4 text-[11.5px] text-[var(--text-muted,#808080)]">
+                    <button
+                      type="button"
+                      onClick={() => setIsQuickSwitcherOpen(true)}
+                      className="inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-[var(--text-muted,#808080)] hover:text-[var(--text-strong,#161616)] cursor-pointer"
+                    >
+                      <kbd className="rounded border border-[var(--border-weak,rgba(0,0,0,0.1))] bg-[var(--surface-raised,#fafafa)] px-1 py-0.5 font-mono text-[10px]">
+                        ⌘K
+                      </kbd>
+                      <span>Switch session</span>
+                    </button>
+                    <span className="text-[var(--border-weak,rgba(0,0,0,0.2))]">·</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <kbd className="rounded border border-[var(--border-weak,rgba(0,0,0,0.1))] bg-[var(--surface-raised,#fafafa)] px-1 py-0.5 font-mono text-[10px]">
+                        /
+                      </kbd>
+                      <span>Commands</span>
+                    </span>
+                    <span className="text-[var(--border-weak,rgba(0,0,0,0.2))]">·</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <kbd className="rounded border border-[var(--border-weak,rgba(0,0,0,0.1))] bg-[var(--surface-raised,#fafafa)] px-1 py-0.5 font-mono text-[10px]">
+                        @
+                      </kbd>
+                      <span>Context</span>
+                    </span>
+                    <span className="text-[var(--border-weak,rgba(0,0,0,0.2))]">·</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsShortcutsOpen(true)}
+                      className="inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-[var(--text-muted,#808080)] hover:text-[var(--text-strong,#161616)] cursor-pointer"
+                    >
+                      <kbd className="rounded border border-[var(--border-weak,rgba(0,0,0,0.1))] bg-[var(--surface-raised,#fafafa)] px-1 py-0.5 font-mono text-[10px]">
+                        ⌘/
+                      </kbd>
+                      <span>Shortcuts</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -3126,45 +3385,23 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         const targetMessage = currentMessages[targetIndex];
                         if (!targetMessage || targetMessage.role !== "user") return;
 
+                        const sessionKey = isTemporaryChat
+                          ? "__temporary__"
+                          : activeConversation?.id || "__temporary__";
                         const priorMessages = currentMessages.slice(0, targetIndex);
-                        let persistedUserMessageId: string | undefined = targetMessage.id;
-                        if (persistedUserMessageId.startsWith("msg-u-")) {
-                          const pendingSave = pendingUserMessageSaves.get(persistedUserMessageId);
-                          if (
-                            pendingSave &&
-                            pendingSave.conversationId === activeConversation?.id
-                          ) {
-                            persistedUserMessageId = (await pendingSave.persistedId) ?? undefined;
-                          } else {
-                            persistedUserMessageId = undefined;
-                          }
-                        }
-                        try {
-                          if (
-                            user &&
-                            !isTemporaryChat &&
-                            activeConversation &&
-                            !isDraftConversationId(activeConversation.id) &&
-                            persistedUserMessageId
-                          ) {
-                            const response = await authenticatedChatFetch(
-                              `/api/conversations/${encodeURIComponent(activeConversation.id)}/messages/${encodeURIComponent(persistedUserMessageId)}`,
-                              { method: "DELETE" },
-                              user.uid
-                            );
-                            if (!response.ok && response.status !== 404) {
-                              setRetryActionError(
-                                "Could not revert this turn because the saved conversation could not be updated."
-                              );
-                              return;
-                            }
-                          }
-                        } catch {
-                          setRetryActionError(
-                            "Could not revert this turn because the saved conversation could not be updated."
-                          );
-                          return;
-                        }
+                        setRevertStackBySession((prev) => {
+                          const entry = prev[sessionKey] ?? { undo: [], redo: [] };
+                          return {
+                            ...prev,
+                            [sessionKey]: {
+                              undo: [
+                                ...entry.undo,
+                                { messages: currentMessages, prompt: targetMessage.content },
+                              ],
+                              redo: [],
+                            },
+                          };
+                        });
 
                         if (isTemporaryChat) setTemporaryMessages(priorMessages);
                         else if (activeConversation) {
@@ -3176,12 +3413,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                             )
                           );
                         }
-                        if (targetMessage.id.startsWith("msg-u-")) {
-                          pendingUserMessageSaves.delete(targetMessage.id);
-                        }
                         setComposerDraftPrompt(targetMessage.content);
                         setComposerDraftNonce((n) => n + 1);
                         setComposerQuotes(targetMessage.quotes ?? []);
+                        pushToast("Turn reverted — click Unrevert to restore", "info");
                       }}
                       onRetryMessage={async (messageId, retryPayload) => {
                         setRetryActionError("");
@@ -3520,84 +3755,230 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         />
                       </div>
                     ) : (
-                      <ChatInput
-                        draftScopeId={composerDraftScopeId}
-                        initialText={composerDraftPrompt}
-                        initialTextNonce={composerDraftNonce}
-                        quotes={composerQuotes}
-                        onRemoveQuote={(quoteId) =>
-                          setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
-                        }
-                        onUpdateQuoteNote={(quoteId, note) =>
-                          setComposerQuotes((prev) =>
-                            prev.map((item) => (item.id === quoteId ? { ...item, note } : item))
-                          )
-                        }
-                        isTemporaryChat={isTemporaryChat}
-                        onSendMessage={(msg, m, eff, files) => {
-                          const pendingQuotes = composerQuotes;
-                          setComposerDraftPrompt("");
-                          setComposerQuotes([]);
-                          handleSendMessage(
-                            msg,
-                            m,
-                            eff,
-                            undefined,
-                            files,
-                            undefined,
-                            undefined,
-                            pendingQuotes
+                      <>
+                        {(() => {
+                          const sessionKey = isTemporaryChat
+                            ? "__temporary__"
+                            : activeConversation?.id || "__temporary__";
+                          const stack = revertStackBySession[sessionKey];
+                          const canUndo = Boolean(stack && stack.undo.length > 0);
+                          const canRedo = Boolean(stack && stack.redo.length > 0);
+                          if (!canUndo && !canRedo) return null;
+                          return (
+                            <div
+                              data-testid="chat-revert-banner"
+                              className="chat-composer-column mb-2 flex w-full items-center justify-between gap-2 rounded-[8px] border border-[var(--border-weak,rgba(0,0,0,0.08))] bg-[var(--surface-raised,#fafafa)] px-3 py-1.5 text-[12px] text-[var(--text-weak,#5c5c5c)]"
+                            >
+                              <span className="truncate">
+                                {canUndo
+                                  ? `Reverted ${stack!.undo.length} ${stack!.undo.length === 1 ? "turn" : "turns"}`
+                                  : "Restored reverted turn"}
+                              </span>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {canUndo && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const top = stack!.undo[stack!.undo.length - 1];
+                                      if (!top) return;
+                                      setRevertStackBySession((prev) => ({
+                                        ...prev,
+                                        [sessionKey]: {
+                                          undo: stack!.undo.slice(0, -1),
+                                          redo: [
+                                            ...stack!.redo,
+                                            { messages: currentMessages, prompt: top.prompt },
+                                          ],
+                                        },
+                                      }));
+                                      if (isTemporaryChat) setTemporaryMessages(top.messages);
+                                      else if (activeConversation) {
+                                        setConversations((prev) =>
+                                          prev.map((c) =>
+                                            c.id === activeConversation.id
+                                              ? { ...c, messages: top.messages }
+                                              : c
+                                          )
+                                        );
+                                      }
+                                      setComposerDraftPrompt("");
+                                      setComposerDraftNonce((n) => n + 1);
+                                      pushToast("Turn restored", "success");
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border-weak,rgba(0,0,0,0.12))] bg-[var(--surface-base,#ffffff)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--text-strong,#161616)] hover:bg-[var(--surface-inset,#f2f2f2)] cursor-pointer"
+                                  >
+                                    <Undo2 size={12} strokeWidth={1.75} />
+                                    <span>Unrevert</span>
+                                  </button>
+                                )}
+                                {canRedo && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const top = stack!.redo[stack!.redo.length - 1];
+                                      if (!top) return;
+                                      setRevertStackBySession((prev) => ({
+                                        ...prev,
+                                        [sessionKey]: {
+                                          undo: [
+                                            ...stack!.undo,
+                                            { messages: currentMessages, prompt: top.prompt },
+                                          ],
+                                          redo: stack!.redo.slice(0, -1),
+                                        },
+                                      }));
+                                      if (isTemporaryChat) setTemporaryMessages(top.messages);
+                                      else if (activeConversation) {
+                                        setConversations((prev) =>
+                                          prev.map((c) =>
+                                            c.id === activeConversation.id
+                                              ? { ...c, messages: top.messages }
+                                              : c
+                                          )
+                                        );
+                                      }
+                                      setComposerDraftPrompt(top.prompt);
+                                      setComposerDraftNonce((n) => n + 1);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border-weak,rgba(0,0,0,0.12))] bg-[var(--surface-base,#ffffff)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--text-strong,#161616)] hover:bg-[var(--surface-inset,#f2f2f2)] cursor-pointer"
+                                  >
+                                    <Redo2 size={12} strokeWidth={1.75} />
+                                    <span>Redo</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  aria-label="Dismiss revert history"
+                                  onClick={() =>
+                                    setRevertStackBySession((prev) => {
+                                      const next = { ...prev };
+                                      delete next[sessionKey];
+                                      return next;
+                                    })
+                                  }
+                                  className="flex h-5 w-5 items-center justify-center rounded border-0 bg-transparent text-[var(--text-muted,#808080)] hover:text-[var(--text-strong,#161616)] cursor-pointer"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            </div>
                           );
-                        }}
-                        queuedMessages={queuedMessages}
-                        onQueueMessage={handleQueueMessage}
-                        onSendQueuedNow={handleSendQueuedNow}
-                        onEditQueued={handleEditQueued}
-                        onRemoveQueued={handleRemoveQueued}
-                        isQueueFull={isQueueFull}
-                        isDispatchPending={Boolean(currentRun?.pendingDispatch)}
-                        activePlaceholder="Add follow-up…"
-                        isThinking={isThinking}
-                        isSendDisabled={isSendDisabled}
-                        onStopThinking={stopGeneration}
-                        placeholder={
-                          isTemporaryChat
-                            ? "Message Temporary Chat…"
-                            : "Ask anything, / for commands, @ for context..."
-                        }
-                        selectedModel={selectedModel}
-                        onChangeModel={handleModelChange}
-                        selectedEffort={selectedEffort}
-                        onChangeEffort={setSelectedEffort}
-                        swarmMode={swarmMode}
-                        onChangeSwarmMode={setSwarmMode}
-                        onOpenProjects={() => handleSelectView("projects")}
-                        onOpenPlugins={() => handleSelectView("plugins")}
-                        onOpenSkills={handleOpenSkillsTab}
-                        onOpenBenchmarks={() => handleSelectView("benchmarks")}
-                        onOpenProviders={handleOpenProvidersTab}
-                        onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
-                        onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
-                        onOpenSchedulePrompt={handleOpenSchedulePrompt}
-                        onNewChat={handleNewChat}
-                        onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
-                        onExportChat={
-                          currentMessages.length > 0
-                            ? () => handleExportActiveChat("markdown")
-                            : undefined
-                        }
-                        onOpenFind={currentMessages.length > 0 ? openInThreadFind : undefined}
-                        onCompactContext={() => void compactActiveConversation()}
-                        canCompactContext={canCompactContext}
-                        isCompactingContext={isCompacting}
-                        compactDisabledReason={compactDisabledReason}
-                        contextUsage={contextUsage}
-                        sandboxPolicy={sandboxPolicy}
-                        onChangeSandboxPolicy={setSandboxPolicy}
-                        enabledSkills={enabledSkills}
-                        projects={mentionProjects}
-                        artifacts={mentionArtifacts}
-                      />
+                        })()}
+                        <ChatInput
+                          draftScopeId={composerDraftScopeId}
+                          initialText={composerDraftPrompt}
+                          initialTextNonce={composerDraftNonce}
+                          quotes={composerQuotes}
+                          onRemoveQuote={(quoteId) =>
+                            setComposerQuotes((prev) => prev.filter((item) => item.id !== quoteId))
+                          }
+                          onUpdateQuoteNote={(quoteId, note) =>
+                            setComposerQuotes((prev) =>
+                              prev.map((item) => (item.id === quoteId ? { ...item, note } : item))
+                            )
+                          }
+                          isTemporaryChat={isTemporaryChat}
+                          onSendMessage={(msg, m, eff, files) => {
+                            const sessionKey = isTemporaryChat
+                              ? "__temporary__"
+                              : activeConversation?.id || "__temporary__";
+                            setRevertStackBySession((prev) => {
+                              if (!prev[sessionKey]) return prev;
+                              const next = { ...prev };
+                              delete next[sessionKey];
+                              return next;
+                            });
+                            const pendingQuotes = composerQuotes;
+                            setComposerDraftPrompt("");
+                            setComposerQuotes([]);
+                            handleSendMessage(
+                              msg,
+                              m,
+                              eff,
+                              undefined,
+                              files,
+                              undefined,
+                              undefined,
+                              pendingQuotes
+                            );
+                          }}
+                          queuedMessages={queuedMessages}
+                          onQueueMessage={handleQueueMessage}
+                          onSendQueuedNow={handleSendQueuedNow}
+                          onEditQueued={handleEditQueued}
+                          onRemoveQueued={handleRemoveQueued}
+                          isQueueFull={isQueueFull}
+                          isDispatchPending={Boolean(currentRun?.pendingDispatch)}
+                          activePlaceholder="Add follow-up…"
+                          isThinking={isThinking}
+                          isSendDisabled={isSendDisabled}
+                          onStopThinking={stopGeneration}
+                          placeholder={
+                            isTemporaryChat
+                              ? "Message Temporary Chat…"
+                              : "Ask anything, / for commands, @ for context..."
+                          }
+                          selectedModel={selectedModel}
+                          onChangeModel={handleModelChange}
+                          selectedEffort={selectedEffort}
+                          onChangeEffort={setSelectedEffort}
+                          swarmMode={swarmMode}
+                          onChangeSwarmMode={setSwarmMode}
+                          onOpenProjects={() => handleSelectView("projects")}
+                          onOpenPlugins={() => handleSelectView("plugins")}
+                          onOpenSkills={handleOpenSkillsTab}
+                          onOpenBenchmarks={() => handleSelectView("benchmarks")}
+                          onOpenProviders={handleOpenProvidersTab}
+                          onOpenSkillsModal={() => setIsSkillsModalOpen(true)}
+                          onOpenCustomInstructions={() => setIsCustomInstructionsOpen(true)}
+                          onOpenSchedulePrompt={handleOpenSchedulePrompt}
+                          onNewChat={handleNewChat}
+                          onToggleTemporaryChat={() => setIsTemporaryChat((prev) => !prev)}
+                          onExportChat={
+                            currentMessages.length > 0
+                              ? () => handleExportActiveChat("markdown")
+                              : undefined
+                          }
+                          onOpenFind={currentMessages.length > 0 ? openInThreadFind : undefined}
+                          onCompactContext={() => void compactActiveConversation()}
+                          canCompactContext={canCompactContext}
+                          isCompactingContext={isCompacting}
+                          compactDisabledReason={compactDisabledReason}
+                          contextUsage={contextUsage}
+                          sandboxPolicy={sandboxPolicy}
+                          onChangeSandboxPolicy={setSandboxPolicy}
+                          enabledSkills={enabledSkills}
+                          projects={mentionProjects}
+                          artifacts={mentionArtifacts}
+                        />
+                        {currentMessages.length > 0 && contextUsage && (
+                          <div
+                            data-testid="chat-session-telemetry"
+                            className="chat-composer-column mt-1.5 flex w-full items-center justify-between px-1 font-mono text-[10.5px] text-[var(--text-muted,#808080)] select-none"
+                          >
+                            <span className="truncate">
+                              {getModelMeta(selectedModel)?.name ?? selectedModel}
+                              {" · "}
+                              {
+                                formatContextMeterSummary({
+                                  usedTokens: contextUsage.usedTokens,
+                                  limitTokens: contextUsage.limitTokens,
+                                }).formattedUsed
+                              }{" "}
+                              /{" "}
+                              {
+                                formatContextMeterSummary({
+                                  usedTokens: contextUsage.usedTokens,
+                                  limitTokens: contextUsage.limitTokens,
+                                }).formattedLimit
+                              }
+                            </span>
+                            <span className="shrink-0">
+                              {isThinking ? "Streaming…" : "Ready · ⌘/ shortcuts"}
+                            </span>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -3945,6 +4326,29 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         isOpen={isWelcomeIntroOpen && activeView === "chat"}
         onClose={handleCloseWelcomeIntro}
       />
+
+      <SessionQuickSwitcherModal
+        isOpen={isQuickSwitcherOpen}
+        onClose={() => setIsQuickSwitcherOpen(false)}
+        conversations={conversationsWithRunStatus}
+        activeConversationId={isTemporaryChat ? "" : activeConversationId}
+        onSelectConversation={(id) => {
+          setIsTemporaryChat(false);
+          chatRunStore.clearUnread(id);
+          setActiveConversationId(id);
+          handleSelectView("chat");
+        }}
+        onNewChat={() => {
+          setIsTemporaryChat(false);
+          handleSelectView("chat");
+          void handleNewChat();
+        }}
+        onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
+      />
+
+      <KeyboardShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
+
+      <ChatToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 };

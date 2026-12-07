@@ -1460,7 +1460,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             {queuedMessages.map((queuedMessage, index) => (
               <div
                 key={queuedMessage.id}
-                className="relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-[18px] border border-neutral-200/80 bg-white px-3 py-2.5 shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-colors dark:border-neutral-200 dark:bg-white sm:flex sm:gap-3"
+                className="relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-[12px] border border-[var(--border-weak,rgba(0,0,0,0.08))] bg-[var(--surface-base,#ffffff)] px-3 py-2.5 shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-colors sm:flex sm:gap-3"
               >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center text-neutral-500 dark:text-neutral-500">
                   <CornerDownRight size={17} aria-hidden="true" />

@@ -38,7 +38,7 @@ export const SessionReviewDrawer: React.FC<SessionReviewDrawerProps> = ({
       role="region"
       aria-label="Conversation review"
       data-testid="session-review-drawer"
-      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-black/[0.08] bg-[#fafafa] text-[#161616] shadow-[0_12px_40px_-12px_rgba(0,0,0,0.12)]"
+      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-[var(--border-weak,rgba(0,0,0,0.08))] bg-[var(--surface-raised,#fafafa)] text-[var(--text-strong,#161616)] shadow-[0_12px_40px_-12px_rgba(0,0,0,0.12)] md:static md:z-auto md:w-[380px] md:max-w-none md:shrink-0 md:shadow-none"
     >
       <header className="flex shrink-0 items-center justify-between gap-3 px-5 py-3.5">
         <div className="flex min-w-0 items-center gap-2">

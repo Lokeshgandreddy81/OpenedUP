@@ -795,7 +795,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                         <>
                           <CollapsibleMessageContent enabled forceExpanded={isActiveFind}>
                             <div
-                              className={`max-w-full rounded-[10px] ${prevIsUser ? "rounded-tr-[4px]" : ""} ${nextIsUser ? "rounded-br-[4px]" : ""} border-0 bg-[#f2f2f2] px-3 py-2 text-[14px] font-[440] leading-[1.5] text-[#161616] shadow-none select-text break-words whitespace-pre-wrap`}
+                              className={`max-w-full rounded-[8px] ${prevIsUser ? "rounded-tr-[4px]" : ""} ${nextIsUser ? "rounded-br-[4px]" : ""} border border-[var(--border-weak,rgba(0,0,0,0.06))] bg-[var(--surface-inset,#f2f2f2)] px-3.5 py-2.5 text-[14px] font-normal leading-[1.55] text-[var(--text-strong,#161616)] shadow-none select-text break-words whitespace-pre-wrap`}
                             >
                               {message.attachments && message.attachments.length > 0 && (
                                 <div className="mb-2.5 flex flex-wrap gap-2.5">

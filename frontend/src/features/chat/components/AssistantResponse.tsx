@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Copy, MessageSquarePlus } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy, MessageSquarePlus, WrapText } from "lucide-react";
 import {
   classifyVisualFence,
   normalizeVisualFences,
@@ -10,7 +10,10 @@ import { renderToString as renderKatexToString } from "katex";
 import "katex/dist/katex.min.css";
 import Prism from "prismjs";
 import "../../../app/rendering/registerPrismLanguages";
-import { MermaidRenderer, IntelligentUiDispatcher, DiagramRenderingState } from "./intelligent-ui";
+import { IntelligentUiDispatcher, DiagramRenderingState } from "./intelligent-ui";
+const LazyMermaidRenderer = React.lazy(() =>
+  import("./intelligent-ui/MermaidRenderer").then((m) => ({ default: m.MermaidRenderer }))
+);
 import { parseMixedMarkdownList, type MarkdownListItem } from "./markdownList";
 import { splitUnclosedInlineMath } from "./inlineMath";
 import { completeStreamingInlineMarkdown } from "./streamingMarkdown";
@@ -869,13 +872,22 @@ function renderVisualOrCodeBlock({
       );
     }
     return (
-      <MermaidRenderer
+      <React.Suspense
         key={`mermaid-${startIndex}`}
-        chart={classification.chart}
-        title={classification.title}
-        isStreaming={!isFenceClosed && isStreaming}
-        answerContext={answerContext}
-      />
+        fallback={
+          <DiagramRenderingState
+            statusText={repairStatus || "Rendering diagram..."}
+            badgeLabel="Diagram"
+          />
+        }
+      >
+        <LazyMermaidRenderer
+          chart={classification.chart}
+          title={classification.title}
+          isStreaming={!isFenceClosed && isStreaming}
+          answerContext={answerContext}
+        />
+      </React.Suspense>
     );
   }
 
@@ -1023,6 +1035,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
   }) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [wrapLines, setWrapLines] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const [selectedLines, setSelectedLines] = useState<{
     anchor: number;
@@ -1119,6 +1132,19 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
           {!isStreaming && (
             <button
               type="button"
+              onClick={() => setWrapLines((prev) => !prev)}
+              aria-pressed={wrapLines}
+              aria-label={wrapLines ? "Disable line wrap" : "Wrap long lines"}
+              title={wrapLines ? "Unwrap lines" : "Wrap lines"}
+              className={`assistant-code-copy ${wrapLines ? "!text-[var(--text-strong,#161616)] !bg-[var(--surface-inset,#f2f2f2)] font-medium" : ""}`}
+            >
+              <WrapText size={13} aria-hidden="true" strokeWidth={1.75} />
+              <span>{wrapLines ? "Wrapped" : "Wrap"}</span>
+            </button>
+          )}
+          {!isStreaming && (
+            <button
+              type="button"
               onClick={copyCode}
               aria-label={
                 copied ? "Code copied to clipboard" : copyFailed ? "Copy code failed" : "Copy code"
@@ -1140,6 +1166,7 @@ const AssistantCodeBlock = React.memo(function AssistantCodeBlock({
       </div>
       <pre
         tabIndex={0}
+        className={wrapLines ? "whitespace-pre-wrap break-words" : undefined}
         aria-label={`${requestedLanguage || "Code"} code with line numbers. Scroll horizontally to read long lines.`}
       >
         <code>
