@@ -589,7 +589,7 @@ test("ScheduledTaskService - Autonomous background execution with credential vau
         (() => {
           throw new Error("upstream failed");
         }) as unknown as GeneratorDouble,
-        (() => ({ apiKey: "sk-valid-key-123456" })) as unknown as CredentialLoaderDouble
+        (() => ({ apiKey: "test-provider-key" })) as unknown as CredentialLoaderDouble
       );
 
       assert.equal(await throwLinkService.executeNext(), true);
