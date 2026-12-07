@@ -78,7 +78,7 @@ Bring Sara's entire chat feature (`frontend/src/features/chat/` and its `app/` c
   - **Details:** Group sessions by project/workspace with collapsible sections, inline running/unread/error status indicators, unified `8px` row geometry, and a `⌘K` quick-switcher modal.
   - **DoD:** Sessions group by project, status dots reflect live runs, and `⌘K` switches sessions via keyboard.
 
-- [ ] **T8 — Replace empty-state `SARA` wordmark landing with OpenCode session-start screen**
+- [x] **T8 — Replace empty-state `SARA` wordmark landing with OpenCode session-start screen**
   - **Owner:** Frontend UI
   - **Scope:** `frontend/src/features/chat/components/ChatWindow.tsx`
   - **Dependencies:** T1, T2

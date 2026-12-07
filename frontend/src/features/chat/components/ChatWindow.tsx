@@ -3132,47 +3132,64 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           )}
 
           {isEmptyChat ? (
-            <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-white select-none animate-in fade-in duration-200">
-              <div className="relative z-10 flex w-full max-w-[72.5rem] -translate-y-10 flex-col items-center px-2 sm:px-6">
+            <div className="relative flex w-full flex-1 flex-col items-center justify-center overflow-hidden bg-[var(--surface-base)] select-none animate-in fade-in duration-200">
+              <div className="relative z-10 flex w-full max-w-[72.5rem] flex-col items-center px-2 sm:px-6">
                 {/* Hero Heading */}
                 {isTemporaryChat ? (
                   <div className="mb-6 text-center animate-landing-hero">
-                    <div className="w-12 h-12 rounded-full bg-neutral-100 text-neutral-700 flex items-center justify-center mx-auto mb-4 shadow-xs">
-                      <GhostIcon size={22} className="text-neutral-600" />
+                    <div className="w-12 h-12 rounded-full bg-[var(--surface-inset)] text-[var(--text-weak)] flex items-center justify-center mx-auto mb-4 shadow-xs">
+                      <GhostIcon size={22} className="text-[var(--text-weak)]" />
                     </div>
-                    <h2 className="font-serif text-[32px] md:text-[38px] font-normal tracking-tight text-neutral-950 leading-tight">
+                    <h2 className="font-serif text-[32px] md:text-[38px] font-normal tracking-tight text-[var(--text-strong)] leading-tight">
                       Temporary Chat
                     </h2>
-                    <p className="mt-3 text-[14px] leading-6 text-neutral-500 max-w-md mx-auto">
+                    <p className="mt-3 text-[14px] leading-6 text-[var(--text-weak)] max-w-md mx-auto">
                       Chats in this mode won&apos;t be saved in your history, won&apos;t use
                       memories, and disappear when you leave.
                     </p>
                   </div>
                 ) : (
-                  <div className="mb-2 text-center animate-landing-hero">
-                    <h1
-                      aria-label="SARA"
-                      className="m-0 flex w-full justify-center leading-none"
-                      data-testid="chat-home-wordmark"
-                    >
-                      <span className="relative block w-[clamp(16rem,30vw,23rem)]">
-                        <svg
-                          viewBox="0 0 1083 288"
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 h-full w-full"
-                        >
-                          <path
-                            fill="#f7f7f7"
-                            d="M 62 179 L 190 179 L 186 206 L 62 206 Z M 340 114 L 427 114 L 483 219 L 285 219 Z M 582 114 L 685 114 L 722 219 L 582 219 Z M 870 114 L 957 114 L 1012 219 L 814 219 Z"
-                          />
-                        </svg>
-                        <img
-                          src="/logos/sara-wordmark.svg"
-                          alt=""
-                          className="relative z-10 block h-auto w-full [filter:invert(93%)]"
-                        />
-                      </span>
+                  <div
+                    className="mb-6 flex flex-col items-center text-center animate-landing-hero"
+                    data-testid="chat-home-wordmark"
+                  >
+                    <img
+                      src="/logos/brand-logo.png"
+                      alt="Sara"
+                      className="mb-3.5 h-7 w-7 object-contain opacity-90"
+                    />
+                    <h1 className="m-0 text-[22px] sm:text-[24px] font-medium tracking-[-0.025em] text-[var(--text-strong)] leading-tight">
+                      New session
                     </h1>
+                    <p className="mt-1.5 mb-0 text-[13.5px] leading-5 text-[var(--text-weak)]">
+                      Ask a question, work across project files, or switch modes anytime.
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11.5px] text-[var(--text-muted)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <kbd className="rounded border border-[var(--border-weak)] bg-[var(--surface-raised)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--text-weak)]">
+                          ⌘K
+                        </kbd>
+                        <span>Switch session</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <kbd className="rounded border border-[var(--border-weak)] bg-[var(--surface-raised)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--text-weak)]">
+                          ⌘.
+                        </kbd>
+                        <span>Model</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <kbd className="rounded border border-[var(--border-weak)] bg-[var(--surface-raised)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--text-weak)]">
+                          ⌘/
+                        </kbd>
+                        <span>Shortcuts</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <kbd className="rounded border border-[var(--border-weak)] bg-[var(--surface-raised)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--text-weak)]">
+                          Tab
+                        </kbd>
+                        <span>Cycle mode</span>
+                      </span>
+                    </div>
                   </div>
                 )}
 
