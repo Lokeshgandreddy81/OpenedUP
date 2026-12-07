@@ -826,8 +826,8 @@ export function parseChatClarificationRequest(
     if (!value || typeof value !== "object") return null;
     const item = value as Record<string, unknown>;
     const id = typeof item.id === "string" ? item.id : "";
-    const prompt = typeof item.prompt === "string" ? item.prompt : "";
-    if (!/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(id) || prompt.length < 8 || questionIds.has(id)) {
+    const prompt = typeof item.prompt === "string" ? item.prompt.trim() : "";
+    if (!/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(id) || prompt.length < 2 || questionIds.has(id)) {
       return null;
     }
     if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 5) {

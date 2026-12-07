@@ -311,6 +311,15 @@ interface AgentReleaseDecision {
 
 const MAX_PARTIAL_EVIDENCE_CHARS = 4_000;
 
+const PARTIAL_EVIDENCE_OUTCOMES = new Set<SpecialistTelemetry["outcome"]>([
+  "released_aborted",
+  "released_abort_ignored",
+  "released_already_settled",
+  "timed_out",
+  "cancelled",
+  "failed",
+]);
+
 function formatPartialEvidenceSection(
   agents: ChatSubagentNode[],
   ledger: EvidenceLedger,
@@ -321,12 +330,7 @@ function formatPartialEvidenceSection(
   let includedRecords = 0;
   for (const [slotIndex] of agents.entries()) {
     const outcome = specialists[slotIndex]?.outcome;
-    if (
-      outcome !== "released_aborted" &&
-      outcome !== "released_abort_ignored" &&
-      outcome !== "released_already_settled" &&
-      outcome !== "timed_out"
-    ) {
+    if (!outcome || !PARTIAL_EVIDENCE_OUTCOMES.has(outcome)) {
       continue;
     }
     for (const record of ledger.forSlot(slotIndex)) {
@@ -1448,9 +1452,7 @@ async function runAgentSwarmOrchestrationInternal(
             const phaseTimedOut =
               specialistLease.didPhaseTimeout() && !params.baseParams.signal?.aborted;
             const cancelled =
-              userCancelledAgents.has(agent.id) ||
-              params.baseParams.signal?.aborted ||
-              (err instanceof Error && err.name === "AbortError");
+              userCancelledAgents.has(agent.id) || Boolean(params.baseParams.signal?.aborted);
             agent.status = releaseReason
               ? "released"
               : phaseTimedOut

@@ -10,6 +10,7 @@ import {
   abortedToolTurnResult,
   consumeSseFrames,
   executeStreamingToolRequest,
+  finalizeOrRecoverEmptySseTurn,
   isPlainRecord,
   normalizeSwarmUsage,
   parseSseJsonPayload,
@@ -36,6 +37,8 @@ type OpenAiJsonResponse = {
     message?: {
       content?: unknown;
       reasoning_content?: unknown;
+      reasoning?: unknown;
+      reasoning_details?: unknown;
       tool_calls?: Array<{
         id?: unknown;
         function?: { name?: unknown; arguments?: unknown };
@@ -74,16 +77,35 @@ function extractOpenAiUsage(rawUsage: unknown): SwarmToolTurnUsage | null {
   );
 }
 
+function extractReasoningFromRecord(record: Record<string, unknown> | undefined): {
+  reasoningContent?: string;
+  reasoningDetails?: unknown[];
+} {
+  if (!record) return {};
+  const rawContent =
+    typeof record["reasoning_content"] === "string" && record["reasoning_content"].length > 0
+      ? record["reasoning_content"]
+      : typeof record["reasoning"] === "string" && record["reasoning"].length > 0
+        ? record["reasoning"]
+        : undefined;
+  const rawDetails = Array.isArray(record["reasoning_details"])
+    ? record["reasoning_details"]
+    : undefined;
+  return {
+    ...(rawContent ? { reasoningContent: rawContent } : {}),
+    ...(rawDetails && rawDetails.length > 0 ? { reasoningDetails: rawDetails } : {}),
+  };
+}
+
 function parseOpenAiJsonResponse(
   data: OpenAiJsonResponse,
   messageCount: number
 ): SwarmToolTurnResult {
   const choice = data.choices?.[0];
   const message = choice?.message;
-  const reasoningContent =
-    typeof message?.reasoning_content === "string" && message.reasoning_content.length > 0
-      ? message.reasoning_content
-      : undefined;
+  const { reasoningContent, reasoningDetails } = extractReasoningFromRecord(
+    isPlainRecord(message) ? message : undefined
+  );
   const toolCalls: SwarmToolCall[] = (message?.tool_calls ?? []).flatMap((call, index) => {
     if (typeof call.function?.name !== "string") return [];
     const id =
@@ -99,6 +121,7 @@ function parseOpenAiJsonResponse(
         input: parsedArgs.input,
         ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
         ...(index === 0 && reasoningContent ? { reasoningContent } : {}),
+        ...(index === 0 && reasoningDetails ? { reasoningDetails } : {}),
       },
     ];
   });
@@ -198,7 +221,7 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
     }
   };
 
-  return {
+  const adapter: SwarmToolTurnAdapter = {
     providerId: provider,
     modelUsed: credentials.upstreamModelId,
     async runToolTurn(params): Promise<SwarmToolTurnResult> {
@@ -223,6 +246,7 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
         consumeSse: async (response) => {
           let text = "";
           let reasoningContent = "";
+          const reasoningDetails: unknown[] = [];
           const toolCalls: SwarmToolCall[] = [];
           const trackedCalls = new Map<number, TrackedOpenAiToolCall>();
           let finishReason: unknown;
@@ -250,6 +274,9 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
               ...(parsedArgs.inputError ? { inputError: parsedArgs.inputError } : {}),
               ...(toolCalls.length === 0 && reasoningContent.length > 0
                 ? { reasoningContent }
+                : {}),
+              ...(toolCalls.length === 0 && reasoningDetails.length > 0
+                ? { reasoningDetails: [...reasoningDetails] }
                 : {}),
             };
             toolCalls.push(toolCall);
@@ -291,6 +318,11 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
               if (delta) {
                 if (typeof delta["reasoning_content"] === "string") {
                   reasoningContent += delta["reasoning_content"];
+                } else if (typeof delta["reasoning"] === "string") {
+                  reasoningContent += delta["reasoning"];
+                }
+                if (Array.isArray(delta["reasoning_details"])) {
+                  reasoningDetails.push(...delta["reasoning_details"]);
                 }
                 const textDelta = extractOpenAiDeltaText(delta["content"]);
                 if (textDelta.length > 0) {
@@ -345,7 +377,10 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
                 }
               }
 
-              if (choice["finish_reason"] !== undefined && choice["finish_reason"] !== null) {
+              if (
+                typeof choice["finish_reason"] === "string" &&
+                choice["finish_reason"].length > 0
+              ) {
                 finishReason = choice["finish_reason"];
                 finalizeAllPending();
               }
@@ -377,12 +412,18 @@ export function createOpenAiCompatibleSwarmToolTurnAdapter(
                   : "end_turn",
             usage: lastUsage,
           };
-          onEvent({ type: "finish", result });
-          return result;
+          return finalizeOrRecoverEmptySseTurn({
+            parsedResult: result,
+            modelMaxOutputTokens: model.maxOutputTokens,
+            params,
+            onEvent,
+            runNonStreamingFallback: adapter.runToolTurn,
+          });
         },
       });
     },
   };
+  return adapter;
 }
 
 export function isOpenAiCompatibleSwarmProvider(provider: ProviderId): boolean {
@@ -415,13 +456,20 @@ function toOpenAiMessages(messages: SwarmToolTurnMessage[], systemPrompt: string
       const reasoningBlock = blocks.find(
         (block) =>
           block.type === "tool_use" &&
-          typeof block.reasoningContent === "string" &&
-          block.reasoningContent.length > 0
+          ((typeof block.reasoningContent === "string" && block.reasoningContent.length > 0) ||
+            (Array.isArray(block.reasoningDetails) && block.reasoningDetails.length > 0))
       );
       result.push({
         role: "assistant",
         ...(text.length ? { content: text.join("\n") } : { content: null }),
-        ...(reasoningBlock ? { reasoning_content: reasoningBlock.reasoningContent } : {}),
+        ...(typeof reasoningBlock?.reasoningContent === "string" &&
+        reasoningBlock.reasoningContent.length > 0
+          ? { reasoning_content: reasoningBlock.reasoningContent }
+          : {}),
+        ...(Array.isArray(reasoningBlock?.reasoningDetails) &&
+        reasoningBlock.reasoningDetails.length > 0
+          ? { reasoning_details: reasoningBlock.reasoningDetails }
+          : {}),
         ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
       });
     } else {
