@@ -5,6 +5,8 @@ import { Menu, X } from "lucide-react";
 export interface LandingNavbarProps {
   onGetStarted?: () => void;
   isScrolled?: boolean;
+  viewMode?: "human" | "agent";
+  onViewModeChange?: (mode: "human" | "agent") => void;
 }
 
 export const ChatGPTLogo: React.FC<{ className?: string }> = ({
@@ -66,11 +68,14 @@ export const BridgeMindLogoIcon: React.FC<{ className?: string }> = ({ className
 export const LandingNavbar: React.FC<LandingNavbarProps> = ({
   onGetStarted,
   isScrolled: externalIsScrolled,
+  viewMode = "human",
+  onViewModeChange,
 }) => {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [internalScrolled, setInternalScrolled] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
+  const isAgent = viewMode === "agent";
 
   useEffect(() => {
     const scrollParent = headerRef.current?.closest(".openedup-home") || window;
@@ -127,9 +132,13 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
     <header
       ref={headerRef}
       className={`fixed top-0 left-0 right-0 z-[100] w-full transition-all duration-300 ${
-        isScrolled
-          ? "bg-white/60 backdrop-blur-lg border-b border-black/5 shadow-xs"
-          : "bg-transparent backdrop-blur-sm"
+        isAgent
+          ? isScrolled
+            ? "bg-[#060e22]/85 backdrop-blur-lg border-b border-white/10 shadow-xs"
+            : "bg-transparent backdrop-blur-sm"
+          : isScrolled
+            ? "bg-white/60 backdrop-blur-lg border-b border-black/5 shadow-xs"
+            : "bg-transparent backdrop-blur-sm"
       }`}
     >
       <div className="relative flex h-[62px] sm:h-[68px] w-full items-center justify-between px-6 sm:px-8 lg:px-10">
@@ -137,91 +146,169 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
         <a
           href="#top"
           onClick={handleLogoClick}
-          className="group flex items-center gap-2.5 text-black no-underline transition z-10"
+          className={`group flex items-center gap-2.5 no-underline transition z-10 ${
+            isAgent ? "text-white" : "text-black"
+          }`}
           aria-label="SARA Home"
         >
           <img
             src="/logos/brand-logo.png"
             alt="Logo"
-            className="h-10 w-10 shrink-0 object-contain transition-transform group-hover:scale-105"
+            className={`h-10 w-10 shrink-0 object-contain transition-transform group-hover:scale-105 ${
+              isAgent ? "brightness-0 invert" : ""
+            }`}
           />
           <img
             src="/logos/sara.png"
             alt="SARA"
-            className="h-[22px] sm:h-6 w-auto object-contain brightness-0 transition-opacity"
+            className={`h-[22px] sm:h-6 w-auto object-contain transition-opacity ${
+              isAgent ? "brightness-0 invert" : "brightness-0"
+            }`}
           />
         </a>
 
-        {/* Center: Navigation Links (True absolute center across entire viewport) */}
+        {/* Center: Navigation Links */}
         <nav
           aria-label="Primary navigation"
-          className="absolute left-1/2 -translate-x-1/2 hidden items-center gap-7 lg:gap-9 md:flex pointer-events-auto"
+          className={
+            onViewModeChange
+              ? "hidden items-center gap-4 lg:gap-7 md:flex pointer-events-auto"
+              : "absolute left-1/2 -translate-x-1/2 hidden items-center gap-7 lg:gap-9 md:flex pointer-events-auto"
+          }
         >
           {navLinks.map((link) => (
             <a
               key={link.label}
               href={link.href}
               onClick={(e) => handleNavClick(e, link.href)}
-              className="text-[14.5px] lg:text-[15px] font-medium text-neutral-800 transition-colors hover:text-black no-underline whitespace-nowrap"
+              className={`text-[14.5px] lg:text-[15px] font-medium transition-colors no-underline whitespace-nowrap ${
+                isAgent ? "text-[#cbd5e1] hover:text-white" : "text-neutral-800 hover:text-black"
+              }`}
             >
               {link.label}
             </a>
           ))}
         </nav>
 
-        {/* Right: Action Buttons (Snapped to right edge) */}
-        <div className="hidden items-center gap-2.5 sm:flex z-10">
+        {/* Right: Mode Switcher + Action Buttons */}
+        <div className="flex items-center gap-2 sm:gap-2.5 z-10">
+          {onViewModeChange && (
+            <div
+              role="group"
+              aria-label="Choose Sara experience"
+              className={`inline-flex items-center border p-[2px] gap-[2px] text-[11px] font-medium leading-[14px] ${
+                isAgent ? "border-white/15 bg-white/10" : "border-[#d8dadd] bg-[#f3f4f5]"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => onViewModeChange("human")}
+                aria-pressed={viewMode === "human"}
+                className={`h-7 px-2.5 transition-all duration-200 flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0562ef] ${
+                  viewMode === "human"
+                    ? "bg-white text-[#0b1015] font-semibold shadow-[0_1px_3px_#0b10151f]"
+                    : isAgent
+                      ? "text-[#cbd5e1] hover:bg-white/15 hover:text-white"
+                      : "text-[#555b62] hover:bg-white/70"
+                }`}
+              >
+                Human
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewModeChange("agent")}
+                aria-pressed={viewMode === "agent"}
+                className={`h-7 px-2.5 transition-all duration-200 flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0562ef] ${
+                  viewMode === "agent"
+                    ? "bg-[#0562ef] text-white font-semibold shadow-[0_1px_3px_#0b10151f]"
+                    : "text-[#555b62] hover:bg-[#0562ef12] hover:text-[#0562ef]"
+                }`}
+                title="Preview Sara V5 Agent mode"
+              >
+                Agent
+              </button>
+            </div>
+          )}
+
+          <div className="hidden items-center gap-2.5 sm:flex">
+            <button
+              type="button"
+              onClick={() => navigate("/sign-in")}
+              className={`inline-flex h-11 md:h-[38px] items-center justify-center rounded-full px-4 text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                isAgent ? "text-[#e2e8f4] hover:bg-white/10" : "text-neutral-800 hover:bg-black/5"
+              }`}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={handleStart}
+              className={`inline-flex h-11 md:h-[38px] items-center justify-center rounded-full px-5 text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap shadow-sm ${
+                isAgent
+                  ? "bg-white text-[#060e22] hover:bg-[#e5edf9]"
+                  : "bg-black hover:bg-neutral-850 text-white"
+              }`}
+            >
+              Get Started
+            </button>
+          </div>
+
+          {/* Mobile Hamburger Toggle */}
           <button
             type="button"
-            onClick={() => navigate("/sign-in")}
-            className="inline-flex h-11 md:h-[38px] items-center justify-center rounded-full px-4 text-[13.5px] font-medium text-neutral-800 transition-colors hover:bg-black/5 cursor-pointer whitespace-nowrap"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-expanded={mobileMenuOpen}
+            aria-label="Toggle mobile menu"
+            className={`flex h-11 w-11 items-center justify-center rounded-lg md:hidden focus-visible:outline-none focus-visible:ring-2 ${
+              isAgent
+                ? "text-white focus-visible:ring-white"
+                : "text-black focus-visible:ring-neutral-900"
+            }`}
           >
-            Sign in
-          </button>
-          <button
-            type="button"
-            onClick={handleStart}
-            className="inline-flex h-11 md:h-[38px] items-center justify-center rounded-full bg-black hover:bg-neutral-850 px-5 text-[13.5px] font-medium text-white transition-colors cursor-pointer whitespace-nowrap shadow-sm"
-          >
-            Get Started
+            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
-
-        {/* Mobile Hamburger Toggle */}
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-expanded={mobileMenuOpen}
-          aria-label="Toggle mobile menu"
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-black md:hidden z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
-        >
-          {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
-        </button>
       </div>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="border-b border-black/10 bg-white/95 px-6 py-5 backdrop-blur-xl md:hidden shadow-lg rounded-b-2xl">
+        <div
+          className={`border-b px-6 py-5 backdrop-blur-xl md:hidden shadow-lg rounded-b-2xl ${
+            isAgent ? "border-white/10 bg-[#08122b]/95 text-white" : "border-black/10 bg-white/95"
+          }`}
+        >
           <nav className="flex flex-col gap-3.5">
             {navLinks.map((link) => (
               <a
                 key={link.label}
                 href={link.href}
                 onClick={(e) => handleNavClick(e, link.href)}
-                className="flex min-h-11 items-center text-[14px] font-medium text-neutral-800 hover:text-black no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+                className={`flex min-h-11 items-center text-[14px] font-medium no-underline focus-visible:outline-none focus-visible:ring-2 ${
+                  isAgent
+                    ? "text-[#cbd5e1] hover:text-white focus-visible:ring-white"
+                    : "text-neutral-800 hover:text-black focus-visible:ring-neutral-900"
+                }`}
               >
                 {link.label}
               </a>
             ))}
           </nav>
-          <div className="mt-5 flex flex-col gap-2 pt-5 border-t border-neutral-200/80">
+          <div
+            className={`mt-5 flex flex-col gap-2 pt-5 border-t ${
+              isAgent ? "border-white/10" : "border-neutral-200/80"
+            }`}
+          >
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 navigate("/sign-in");
               }}
-              className="flex h-11 w-full items-center justify-center rounded-full border border-neutral-200/80 text-[13px] font-medium text-neutral-800 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+              className={`flex h-11 w-full items-center justify-center rounded-full border text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 ${
+                isAgent
+                  ? "border-white/15 text-[#e2e8f4] hover:bg-white/10 focus-visible:ring-white"
+                  : "border-neutral-200/80 text-neutral-800 hover:bg-neutral-50 focus-visible:ring-neutral-900"
+              }`}
             >
               Sign in
             </button>
@@ -231,7 +318,11 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
                 setMobileMenuOpen(false);
                 handleStart();
               }}
-              className="flex h-11 w-full items-center justify-center rounded-full bg-neutral-900 hover:bg-black text-[13px] font-medium text-white shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+              className={`flex h-11 w-full items-center justify-center rounded-full text-[13px] font-medium shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+                isAgent
+                  ? "bg-white text-[#060e22] hover:bg-[#e5edf9] focus-visible:ring-white"
+                  : "bg-neutral-900 hover:bg-black text-white focus-visible:ring-neutral-900"
+              }`}
             >
               Get Started
             </button>

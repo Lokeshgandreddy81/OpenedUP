@@ -234,8 +234,8 @@
 @keyframes landing-mode-reveal {
   from {
     opacity: 0;
-    filter: blur(3px);
-    transform: translateY(12px);
+    filter: blur(2px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -245,7 +245,21 @@
 }
 
 .landing-mode-reveal {
-  animation: landing-mode-reveal 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: landing-mode-reveal 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes agent-carousel-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.agent-carousel-progress {
+  transform-origin: left center;
+  animation: agent-carousel-progress 6s linear both;
 }
 
 /* Give each Agent carousel image a distinct, slow camera move. */
