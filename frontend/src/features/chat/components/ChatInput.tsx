@@ -28,7 +28,6 @@ import {
   MoreHorizontal,
   Lock,
   Route,
-  Sparkles,
   Minimize2,
 } from "lucide-react";
 import type { SandboxPolicyMode } from "../state/permissionGate";

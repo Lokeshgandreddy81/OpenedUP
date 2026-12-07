@@ -18,7 +18,6 @@ import {
   Route,
   Search,
   SlidersHorizontal,
-  Sparkles,
   SquarePen,
   Trash2,
 } from "lucide-react";
@@ -113,7 +112,7 @@ function renderMentionIcon(item: ComposerMentionItem) {
     case "artifact":
       return <Bookmark {...props} />;
     case "action":
-      return item.action === "attach_file" ? <Paperclip {...props} /> : <Sparkles {...props} />;
+      return item.action === "attach_file" ? <Paperclip {...props} /> : <Puzzle {...props} />;
   }
 }
 
