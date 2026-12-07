@@ -84,6 +84,7 @@ import {
   type PersistedSubagentRun,
 } from "../../../app/api/chatApi";
 import { resumeActiveChatRun } from "../state/chatRunExecutor";
+import { hydrateEditedMessageAttachments } from "../state/chatAttachmentsHydration";
 import {
   type ChatAttachmentFile,
   revokeChatAttachmentPreviewUrls,
@@ -2310,6 +2311,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       const messageIndex = currentMessages.findIndex((message) => message.id === messageId);
       if (messageIndex < 0) return;
       const messageToEdit = currentMessages[messageIndex];
+      const attachmentsToPass = await hydrateEditedMessageAttachments({
+        attachments: messageToEdit?.attachments,
+        conversationId: activeConversation?.id,
+        messageId,
+        userId: user?.uid,
+        isTemporaryChat,
+        isDraftConversation: activeConversation
+          ? isDraftConversationId(activeConversation.id)
+          : true,
+        fetcher: authenticatedChatFetch,
+      });
       const priorMessages = currentMessages.slice(0, messageIndex);
       if (isTemporaryChat) {
         setTemporaryMessages(priorMessages);
@@ -2329,20 +2341,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           ).catch(() => undefined);
         }
       }
-      const attachmentsToPass: ChatAttachmentFile[] | undefined = messageToEdit?.attachments?.map(
-        (a) => ({
-          id: a.id || `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          name: a.name,
-          size: a.size,
-          type: a.type,
-          uploadedAt: a.uploadedAt,
-          content: a.content,
-          base64Data: a.base64Data,
-          mimeType: a.mimeType,
-          previewUrl: a.previewUrl,
-          ...(a.storagePath ? { storagePath: a.storagePath } : {}),
-        })
-      );
       await handleSendMessage(
         newContent,
         selectedModel,
@@ -2481,7 +2479,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         ...run,
         permissionRequest: null,
       }));
-      if (runSnapshot.isResponding && !runSnapshot.streamSettled && runSnapshot.backendRunId) {
+      if (!runSnapshot.streamSettled && runSnapshot.backendRunId) {
         const expectedUserId = user?.uid;
         const targetRunKey = currentRunKey;
         void resolveActiveRunPermission({

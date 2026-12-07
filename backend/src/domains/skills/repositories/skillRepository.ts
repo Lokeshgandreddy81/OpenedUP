@@ -654,7 +654,10 @@ export class SkillRepository {
     };
   }
 
-  async getAnalytics(days: number = 30): Promise<{
+  async getAnalytics(
+    days: number = 30,
+    options?: { userId?: string | undefined }
+  ): Promise<{
     topSkills: Array<{ skill: string; callCount: number; failureCount: number }>;
     callsPerDay: Array<{ date: string; calls: number }>;
     failureRate: number;
@@ -663,6 +666,10 @@ export class SkillRepository {
     averageIterations: number;
   }> {
     const sinceTimestamp = Date.now() - days * 24 * 60 * 60 * 1000;
+    const scopedUserId = options?.userId;
+    const userFilterClause = scopedUserId !== undefined ? " AND user_id = ?" : "";
+    const queryParams: unknown[] =
+      scopedUserId !== undefined ? [sinceTimestamp, scopedUserId] : [sinceTimestamp];
 
     const topSkillsRows = (await this.db
       .prepare(
@@ -670,12 +677,12 @@ export class SkillRepository {
                 COUNT(*) as call_count,
                 SUM(CASE WHEN outcome != 'success' THEN 1 ELSE 0 END) as failure_count
          FROM skill_usage
-         WHERE timestamp >= ?
+         WHERE timestamp >= ?${userFilterClause}
          GROUP BY skill
          ORDER BY call_count DESC
          LIMIT 10`
       )
-      .all(sinceTimestamp)) as Array<Record<string, unknown>>;
+      .all(...queryParams)) as Array<Record<string, unknown>>;
 
     const topSkills = topSkillsRows.map((r) => ({
       skill: String(r["skill"]),
@@ -684,8 +691,8 @@ export class SkillRepository {
     }));
 
     const callsPerDayRows = (await this.db
-      .prepare("SELECT timestamp FROM skill_usage WHERE timestamp >= ?")
-      .all(sinceTimestamp)) as Array<Record<string, unknown>>;
+      .prepare(`SELECT timestamp FROM skill_usage WHERE timestamp >= ?${userFilterClause}`)
+      .all(...queryParams)) as Array<Record<string, unknown>>;
     const callsByDate = new Map<string, number>();
     for (const row of callsPerDayRows) {
       const date = new Date(Number(row["timestamp"])).toISOString().slice(0, 10);
@@ -701,9 +708,9 @@ export class SkillRepository {
                 SUM(CASE WHEN outcome != 'success' THEN 1 ELSE 0 END) as failure_calls,
                 COUNT(DISTINCT conversation_id) as total_conversations
          FROM skill_usage
-         WHERE timestamp >= ?`
+         WHERE timestamp >= ?${userFilterClause}`
       )
-      .get(sinceTimestamp)) as Record<string, unknown> | undefined;
+      .get(...queryParams)) as Record<string, unknown> | undefined;
 
     const totalCalls = Number(totalsRow?.["total_calls"] || 0);
     const failureCalls = Number(totalsRow?.["failure_calls"] || 0);

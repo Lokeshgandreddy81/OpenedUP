@@ -362,6 +362,23 @@ test("chaos: decoupled background run checkpoints persist progress and recover s
       checkpointDir: tmpDir,
     });
     assert.equal(loaded.status, "ok");
+    assert.equal(
+      getBackgroundRunCheckpoint({
+        runId: "bg-run-active-01",
+        ownerId: "user-1",
+        steerToken: "wrong",
+        checkpointDir: tmpDir,
+      }).status,
+      "unauthorized"
+    );
+    assert.equal(
+      getBackgroundRunCheckpoint({
+        runId: "bg-run-active-01",
+        ownerId: "user-1",
+        checkpointDir: tmpDir,
+      }).status,
+      "unauthorized"
+    );
     if (loaded.status === "ok") {
       assert.equal(loaded.checkpoint.status, "completed");
       assert.equal(loaded.checkpoint.lastEventSeq, 24);

@@ -36,6 +36,46 @@ export function sanitizeApiKey(val: unknown): string | undefined {
   return trimmed;
 }
 
+export class InvalidBaseUrlError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidBaseUrlError";
+  }
+}
+
+export function normalizeBaseUrl(rawUrl: string, allowLocalHttpForTests = false): string {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed) {
+    throw new InvalidBaseUrlError("Provider base URL cannot be empty.");
+  }
+  if (trimmed.length > 2048 || !/^[\x20-\x7E]+$/.test(trimmed)) {
+    throw new InvalidBaseUrlError("Provider base URL must be a valid URL.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new InvalidBaseUrlError("Provider base URL must be a valid URL.");
+  }
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
+  const allowLoopbackHttp = allowLocalHttpForTests && process.env["NODE_ENV"] !== "production";
+  const isLoopback =
+    parsed.hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  if (
+    parsed.protocol !== "https:" &&
+    !(allowLoopbackHttp && parsed.protocol === "http:" && isLoopback)
+  ) {
+    throw new InvalidBaseUrlError("Provider URL must use HTTPS.");
+  }
+  if (parsed.username || parsed.password) {
+    throw new InvalidBaseUrlError("Provider URL must not contain credentials.");
+  }
+  if (!parsed.hostname || parsed.hostname.trim() === "") {
+    throw new InvalidBaseUrlError("Provider URL must specify a valid hostname.");
+  }
+  return trimmed.replace(/\/+$/, "");
+}
+
 export function sanitizeBaseUrl(val: unknown): string | undefined {
   if (typeof val !== "string") return undefined;
   const trimmed = val.trim();

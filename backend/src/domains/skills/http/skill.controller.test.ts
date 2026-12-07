@@ -20,7 +20,10 @@ import {
   getProjectSkills,
   setProjectSkills,
   downloadConversationFile,
+  executeScratchSkillScript,
+  getSkillsAnalytics,
   setSkillRepository,
+  testScratchSkill,
 } from "./skill.controller.js";
 
 interface TestResponseBody {
@@ -558,5 +561,183 @@ test("conversation file downloads require ownership of the conversation", async 
     if (previousSandboxBase === undefined) delete process.env["SANDBOX_BASE_DIR"];
     else process.env["SANDBOX_BASE_DIR"] = previousSandboxBase;
     fs.rmSync(sandboxBase, { recursive: true, force: true });
+  }
+});
+
+test("getSkillsAnalytics isolates non-admin users from cross-tenant skill names and counts", async () => {
+  const db = openChatDatabase(":memory:");
+  const repo = new SkillRepository(db);
+  setSkillRepository(repo);
+
+  try {
+    await repo.logUsage("conv-a-1", "alice-secret-skill", "user-alice", "Skill", 40, "success");
+    await repo.logUsage("conv-b-1", "bob-private-skill", "user-bob", "Skill", 55, "error");
+    await repo.logUsage("conv-b-1", "bob-private-skill", "user-bob", "Bash", 90, "success");
+
+    const aliceRes = mockRes();
+    await getSkillsAnalytics(
+      {
+        principal: { uid: "user-alice", role: "user" },
+        query: { days: "7" },
+        headers: {},
+      } as unknown as Request,
+      aliceRes.res
+    );
+    assert.equal(aliceRes.getStatus(), 200);
+    const aliceBody = aliceRes.getBody() as unknown as {
+      analytics: { totalCalls: number; topSkills: Array<{ skill: string }> };
+    };
+    assert.equal(aliceBody.analytics.totalCalls, 1);
+    assert.deepEqual(
+      aliceBody.analytics.topSkills.map((s) => s.skill),
+      ["alice-secret-skill"]
+    );
+
+    const adminRes = mockRes();
+    await getSkillsAnalytics(
+      {
+        principal: { uid: "admin-1", role: "admin" },
+        query: { days: "7" },
+        headers: {},
+      } as unknown as Request,
+      adminRes.res
+    );
+    assert.equal(adminRes.getStatus(), 200);
+    const adminBody = adminRes.getBody() as unknown as {
+      analytics: { totalCalls: number; topSkills: Array<{ skill: string }> };
+    };
+    assert.equal(adminBody.analytics.totalCalls, 3);
+    assert.equal(adminBody.analytics.topSkills.length, 2);
+  } finally {
+    db.close();
+    setSkillRepository(null);
+  }
+});
+
+test("executeScratchSkillScript quotes script paths and dispatches via executeSandboxTool", async () => {
+  const db = openChatDatabase(":memory:");
+  const repo = new SkillRepository(db);
+  const calls: Array<{
+    toolName: string;
+    command: unknown;
+    conversationId: string;
+    userId: string | null | undefined;
+  }> = [];
+
+  try {
+    const { command, runRes } = await executeScratchSkillScript({
+      skillName: "scratch-skill",
+      relativePath: "scripts/my script's.py",
+      scratchConvId: "scratch-conv-1",
+      sandboxPaths: {
+        baseDir: "/tmp/sb",
+        workspaceDir: "/tmp/sb/ws",
+        skillsMountDir: "/tmp/sb/skills",
+        attachmentsDir: "/tmp/sb/attachments",
+      },
+      repo,
+      userId: "user-1",
+      orgId: null,
+      runTool: async (toolName, input, conversationId, _paths, _repo, userId) => {
+        calls.push({ toolName, command: input["command"], conversationId, userId });
+        return { content: "ok", isError: false };
+      },
+    });
+
+    assert.equal(command, "python3 '/mnt/skills/user/scratch-skill/scripts/my script'\\''s.py'");
+    assert.equal(runRes.content, "ok");
+    assert.deepEqual(calls, [
+      {
+        toolName: "Bash",
+        command: "python3 '/mnt/skills/user/scratch-skill/scripts/my script'\\''s.py'",
+        conversationId: "scratch-conv-1",
+        userId: "user-1",
+      },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+test("testScratchSkill executes quoted script safely and cleans up scratch storage and DB row", async () => {
+  const db = openChatDatabase(":memory:");
+  const repo = new SkillRepository(db);
+  setSkillRepository(repo);
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "scratch-skill-test-"));
+  const skillsStorage = path.join(tmpRoot, "skills-storage");
+  const sandboxBase = path.join(tmpRoot, "sandbox-base");
+  const previousStorage = process.env["SKILLS_STORAGE_DIR"];
+  const previousSandbox = process.env["SANDBOX_BASE_DIR"];
+  const previousSandboxMode = process.env["SANDBOX_MODE"];
+  const previousNodeEnv = process.env["NODE_ENV"];
+  process.env["SKILLS_STORAGE_DIR"] = skillsStorage;
+  process.env["SANDBOX_BASE_DIR"] = sandboxBase;
+  process.env["SANDBOX_MODE"] = "unsafe-local";
+  process.env["NODE_ENV"] = "test";
+
+  try {
+    const response = mockRes();
+    await testScratchSkill(
+      {
+        principal: { uid: "scratch-owner", role: "user" },
+        headers: {},
+        body: {
+          prompt: "Verify spaced script",
+          draft: {
+            name: "scratch-quoted-skill",
+            description: "Tests quoted script execution inside the scratch skill sandbox.",
+            skillMd: [
+              "---",
+              "name: scratch-quoted-skill",
+              "description: Tests quoted script execution inside the scratch skill sandbox.",
+              "---",
+              "",
+              "# Scratch Quoted Skill",
+              "Run the helper script.",
+            ].join("\n"),
+            files: [
+              {
+                relativePath: "scripts/hello world.sh",
+                content: "printf 'hello quoted scratch\\n'",
+              },
+            ],
+          },
+        },
+      } as unknown as Request,
+      response.res
+    );
+
+    assert.equal(response.getStatus(), 200);
+    const body = response.getBody() as unknown as {
+      success: boolean;
+      toolTraces: Array<{ toolName: string; input: Record<string, unknown>; output: string }>;
+      finalText: string;
+    };
+    assert.equal(body.success, true);
+    assert.equal(body.toolTraces.length, 2);
+    assert.equal(
+      body.toolTraces[1]?.input["command"],
+      "sh '/mnt/skills/user/scratch-quoted-skill/scripts/hello world.sh'"
+    );
+    assert.match(body.finalText, /hello quoted scratch/);
+
+    // Scratch skill DB record and local storage directory are cleaned up
+    assert.deepEqual(await repo.listVisible("scratch-owner"), []);
+    const storedSkillsDir = path.join(skillsStorage, "skills");
+    if (fs.existsSync(storedSkillsDir)) {
+      assert.deepEqual(fs.readdirSync(storedSkillsDir), []);
+    }
+  } finally {
+    if (previousStorage === undefined) delete process.env["SKILLS_STORAGE_DIR"];
+    else process.env["SKILLS_STORAGE_DIR"] = previousStorage;
+    if (previousSandbox === undefined) delete process.env["SANDBOX_BASE_DIR"];
+    else process.env["SANDBOX_BASE_DIR"] = previousSandbox;
+    if (previousSandboxMode === undefined) delete process.env["SANDBOX_MODE"];
+    else process.env["SANDBOX_MODE"] = previousSandboxMode;
+    if (previousNodeEnv === undefined) delete process.env["NODE_ENV"];
+    else process.env["NODE_ENV"] = previousNodeEnv;
+    db.close();
+    setSkillRepository(null);
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

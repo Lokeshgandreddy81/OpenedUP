@@ -1,0 +1,16 @@
+# Low / Hardening Bug Fixes (`L1–L3`)
+
+Atomic remediation plan for the 3 low-severity hardening items from the codebase audit (`#11–#13`).
+
+## Tasks
+
+| ID          | Scope                                                                         | Allowed Write Scope                                                                                                                                                                                                                                       | Status | Definition of Done                                                                                                                                                     |
+| ----------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `T1` (`L1`) | Forward `userId` (and `conversationId`) to `executeBash` in `sandboxTools.ts` | `backend/src/domains/skills/application/sandboxTools.ts`, `backend/src/domains/skills/application/sandboxEditGlob.test.ts`                                                                                                                                | Done   | `executeBash` receives `{ executor, conversationId, userId }` on Vercel sandbox and `{ conversationId, userId }` locally so `recordBashCpuUsage` tracks usage cleanly. |
+| `T2` (`L2`) | Include scoped mutation rules in `AUTO_PERMISSION_RULES`                      | `backend/src/domains/chat/application/toolPermissionGate.ts`, `backend/src/domains/chat/application/toolPermissionGate.test.ts`                                                                                                                           | Done   | `AUTO_PERMISSION_RULES` covers `project_mutation`, `chapter_mutation`, and `bulk_mutation` with `effect: "allow"`, verified by unit test.                              |
+| `T3` (`L3`) | Replace `!==` token/hash checks with constant-time `timingSafeEqual`          | `backend/src/domains/chat/application/activeRunSteering.ts`, `backend/src/domains/chat/application/backgroundChatRunManager.ts`, `backend/src/domains/chat/application/toolPermissionGate.ts`, `activeRunSteering.test.ts`, `multiAgentChaosEval.test.ts` | Done   | Shared constant-time comparison (`safeSecretEquals`) rejects mismatches/missing tokens cleanly without leaking secret length.                                          |
+| `T4`        | Format, lint, boundary checks, typecheck, test suite, build                   | Repository-wide verification gates                                                                                                                                                                                                                        | Done   | All CI quality gates and tests pass cleanly after the final edit.                                                                                                      |
+
+## Known Issues
+
+- None logged yet.

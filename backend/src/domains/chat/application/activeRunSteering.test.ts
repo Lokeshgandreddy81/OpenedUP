@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  SAFE_RUN_ID_RE,
+  cancelActiveChatRun,
   injectActiveRunSteering,
   normalizeActiveRunId,
   registerActiveChatRun,
+  safeSecretEquals,
 } from "./activeRunSteering.js";
 
 test("activeRunSteering queues and drains mid-turn notes until final streaming begins", () => {
@@ -70,4 +73,43 @@ test("activeRunSteering queues and drains mid-turn notes until final streaming b
     }),
     "not_found"
   );
+  assert.equal(SAFE_RUN_ID_RE.test(".."), false);
+  assert.equal(SAFE_RUN_ID_RE.test("run.123456"), false);
+  assert.equal(normalizeActiveRunId("run_12345678-AZ"), "run_12345678-AZ");
+  assert.equal(safeSecretEquals("tok-secret-123", "tok-secret-123"), true);
+  assert.equal(safeSecretEquals("tok-secret-123", "tok-secret-124"), false);
+  assert.equal(safeSecretEquals("tok-secret-123", "short"), false);
+  assert.equal(safeSecretEquals("tok-secret-123", undefined), false);
+
+  let cancelledFlag = false;
+  const cancelHandle = registerActiveChatRun({
+    runId: "cancel-token-1234",
+    ownerId: "user-1",
+    steerToken: "secret-cancel",
+    onCancel: () => {
+      cancelledFlag = true;
+    },
+  });
+  try {
+    assert.equal(
+      cancelActiveChatRun({
+        runId: "cancel-token-1234",
+        ownerId: "user-1",
+        steerToken: "wrong",
+      }),
+      "unauthorized"
+    );
+    assert.equal(cancelledFlag, false);
+    assert.equal(
+      cancelActiveChatRun({
+        runId: "cancel-token-1234",
+        ownerId: "user-1",
+        steerToken: "secret-cancel",
+      }),
+      "cancelled"
+    );
+    assert.equal(cancelledFlag, true);
+  } finally {
+    cancelHandle.unregister();
+  }
 });

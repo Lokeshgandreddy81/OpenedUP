@@ -47,6 +47,17 @@ test("scheduled task HTTP lifecycle validates, persists, runs safely, and delete
     });
     assert.equal(invalid.status, 400);
 
+    const invalidBaseUrl = await fetch(baseUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-provider-base-url": "http://insecure.example.com/v1",
+      },
+      body: JSON.stringify(input),
+    });
+    assert.equal(invalidBaseUrl.status, 400);
+    assert.match((await invalidBaseUrl.json()).error, /HTTPS/);
+
     const createdResponse = await fetch(baseUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -1356,28 +1356,34 @@ export async function processChat(
         includeLoadUiSchemaTool: useProgressiveAdaptiveUi,
         planMode: isPlanMode,
       });
-      const content = await finalizeChatPresentation(
-        stripChatProgressMetadata(loopResult.finalText),
-        {
-          messages,
-          modelId: model,
-          customModel,
-          customProvider,
-          systemInstruction,
-          effort,
-          images,
-          imagePages,
-          injectedApiKey: options?.injectedApiKey,
-          injectedBaseUrl: options?.injectedBaseUrl,
-          allowLocalHttpForTests: options?.allowLocalHttpForTests,
-          signal: options?.signal,
-        },
-        {
-          finishReason: loopResult.stopReason,
-          onProgress: options?.onProgress,
-          signal: options?.signal,
-        }
-      );
+      const strippedText = stripChatProgressMetadata(loopResult.finalText);
+      const skipPresentationOnClarification =
+        !strippedText.trim() &&
+        Boolean("awaitingClarification" in loopResult && loopResult.awaitingClarification);
+      const content = skipPresentationOnClarification
+        ? ""
+        : await finalizeChatPresentation(
+            strippedText,
+            {
+              messages,
+              modelId: model,
+              customModel,
+              customProvider,
+              systemInstruction,
+              effort,
+              images,
+              imagePages,
+              injectedApiKey: options?.injectedApiKey,
+              injectedBaseUrl: options?.injectedBaseUrl,
+              allowLocalHttpForTests: options?.allowLocalHttpForTests,
+              signal: options?.signal,
+            },
+            {
+              finishReason: loopResult.stopReason,
+              onProgress: options?.onProgress,
+              signal: options?.signal,
+            }
+          );
       const elapsedMs = Date.now() - startTime;
       const thinkingSeconds = Math.max(1, Math.round(elapsedMs / 1000));
       const modelUsed = loopResult.modelUsed;
@@ -1599,28 +1605,34 @@ export async function processChatStream(
         progressHandler.push(loopResult.finalText);
       }
       progressHandler.finish();
-      const content = await finalizeChatPresentation(
-        progressHandler.content(),
-        {
-          messages,
-          modelId: model,
-          customModel,
-          customProvider,
-          systemInstruction,
-          effort,
-          images,
-          imagePages,
-          injectedApiKey: options?.injectedApiKey,
-          injectedBaseUrl: options?.injectedBaseUrl,
-          allowLocalHttpForTests: options?.allowLocalHttpForTests,
-          signal: options?.signal,
-        },
-        {
-          finishReason: loopResult.stopReason,
-          onProgress: options?.onProgress,
-          signal: options?.signal,
-        }
-      );
+      const rawContent = progressHandler.content();
+      const skipPresentationOnClarification =
+        !rawContent.trim() &&
+        Boolean("awaitingClarification" in loopResult && loopResult.awaitingClarification);
+      const content = skipPresentationOnClarification
+        ? ""
+        : await finalizeChatPresentation(
+            rawContent,
+            {
+              messages,
+              modelId: model,
+              customModel,
+              customProvider,
+              systemInstruction,
+              effort,
+              images,
+              imagePages,
+              injectedApiKey: options?.injectedApiKey,
+              injectedBaseUrl: options?.injectedBaseUrl,
+              allowLocalHttpForTests: options?.allowLocalHttpForTests,
+              signal: options?.signal,
+            },
+            {
+              finishReason: loopResult.stopReason,
+              onProgress: options?.onProgress,
+              signal: options?.signal,
+            }
+          );
       if (bypassedDynamicLead) recordDynamicLeadBypassTelemetry();
       const thinkingSeconds = Math.max(1, Math.round((Date.now() - startTime) / 1000));
       const modelUsed = loopResult.modelUsed;

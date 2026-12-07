@@ -116,5 +116,20 @@ describe("Phase 7: Limits & Analytics Tests", () => {
     // Calls per day has today's date
     assert.ok(analytics.callsPerDay.length >= 1);
     assert.equal(analytics.callsPerDay[0]!.calls, 5);
+
+    // Scoped query isolates each user's skill usage
+    const user1Analytics = await repo.getAnalytics(7, { userId: "user-1" });
+    assert.equal(user1Analytics.totalCalls, 3);
+    assert.equal(user1Analytics.totalToolLoops, 1);
+    assert.deepEqual(
+      user1Analytics.topSkills.map((s) => s.skill),
+      ["csv-summary"]
+    );
+    const user2Analytics = await repo.getAnalytics(7, { userId: "user-2" });
+    assert.equal(user2Analytics.totalCalls, 2);
+    assert.deepEqual(
+      user2Analytics.topSkills.map((s) => s.skill),
+      ["web-research"]
+    );
   });
 });

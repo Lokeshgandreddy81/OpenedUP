@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chatRunStore, ChatRunStore, MAX_CONCURRENT_CLIENT_STREAMS } from "./chatRunStore";
 import type { QueuedChatMessage } from "./chatRunStore";
-import { createQueuedRunRequest } from "./chatRunExecutor";
+import { createQueuedRunRequest, resumeActiveChatRun } from "./chatRunExecutor";
+import { chatConversationStore } from "./chatConversationStore";
 import type { SwarmMode } from "../components/chatTypes";
 
 function start(store: ChatRunStore, runKey: string, ownerUserId: string | null = "user-a") {
@@ -405,4 +406,111 @@ test("clearClarificationRequest dismisses panel after stream completion and supp
     store.takeNextCompletedMessage("conversation-clarify")?.text,
     "Here are my answers to your clarifying questions:"
   );
+});
+
+test("resumeActiveChatRun surfaces permission prompts, formats clarifications, and clears timer on early fetch error", async () => {
+  const storage = new Map<string, string>();
+  const previousWindow = (globalThis as Record<string, unknown>).window;
+  (globalThis as Record<string, unknown>).window = {
+    sessionStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+      removeItem: (key: string) => {
+        storage.delete(key);
+      },
+    },
+  };
+
+  const convId = "conv-resume-perm";
+  const storageKey = `sara:active-stream:${convId}`;
+  chatRunStore.setIdentity(null);
+  chatConversationStore.setConversations([
+    {
+      id: convId,
+      title: "Resume Test",
+      model: "gemini-3.5-flash-lite",
+      messages: [
+        { id: "m1", role: "user", content: "Run check", timestamp: "2026-12-08T00:00:00Z" },
+      ],
+    },
+  ]);
+  chatConversationStore.setActiveConversationId(convId);
+
+  try {
+    // Case 1: Early fetch rejection clears timeout and keeps pointer without throwing.
+    storage.set(
+      storageKey,
+      JSON.stringify({
+        runId: "run-perm-1",
+        steerToken: "tok-1",
+        lastEventId: "0",
+        conversationId: convId,
+        startedAt: Date.now(),
+      })
+    );
+    const failedOk = await resumeActiveChatRun({
+      conversationId: convId,
+      user: null,
+      model: "gemini-3.5-flash-lite",
+      fetcher: async () => {
+        throw new Error("Network down");
+      },
+    });
+    assert.equal(failedOk, false);
+    assert.equal(chatRunStore.getRun(convId), undefined);
+
+    // Case 2: Resumed stream surfaces permission prompt before text delta and formats clarification cleanly.
+    let sawPermissionDuringStream = false;
+    const sseBody = [
+      'id: 1\nevent: progress\ndata: {"type":"permission","id":"perm-1","title":"Write file","actionKind":"workspace_write","target":"notes.md","summary":"Create notes.md"}\n\n',
+      'id: 2\nevent: progress\ndata: {"type":"clarification","title":"Depth preference","questions":[{"id":"q1","prompt":"Which depth?","options":[{"id":"o1","label":"Overview"},{"id":"o2","label":"Deep"}]}]}\n\n',
+      'id: 3\nevent: done\ndata: {"content":""}\n\n',
+    ].join("");
+    const encoder = new TextEncoder();
+    const unsubscribe = chatRunStore.subscribe(() => {
+      const live = chatRunStore.getRun(convId);
+      if (live?.permissionRequest?.id === "perm-1" && live.isResponding) {
+        sawPermissionDuringStream = true;
+      }
+    });
+    try {
+      const resumedOk = await resumeActiveChatRun({
+        conversationId: convId,
+        user: null,
+        model: "gemini-3.5-flash-lite",
+        fetcher: async () =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(encoder.encode(sseBody));
+                controller.close();
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "text/event-stream" } }
+          ),
+      });
+      assert.equal(resumedOk, true);
+      assert.equal(sawPermissionDuringStream, true);
+      const settled = chatRunStore.getRun(convId);
+      assert.equal(settled?.status, "completed");
+      assert.equal(settled?.streamSettled, true);
+      assert.equal(settled?.clarificationRequest?.title, "Depth preference");
+      const conv = chatConversationStore.getSnapshot().conversations.find((c) => c.id === convId);
+      const lastMsg = conv?.messages.at(-1);
+      assert.ok(lastMsg?.content.includes("**Depth preference**"));
+      assert.ok(lastMsg?.content.includes("Which depth?"));
+      assert.equal(storage.has(storageKey), false);
+    } finally {
+      unsubscribe();
+    }
+  } finally {
+    chatRunStore.setIdentity(null);
+    if (previousWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = previousWindow;
+    }
+  }
 });

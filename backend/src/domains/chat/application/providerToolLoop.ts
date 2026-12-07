@@ -73,6 +73,7 @@ export interface ProviderToolLoopResult {
   providerUsed: ProviderId;
   usage?: SwarmToolTurnUsage;
   streamedDelta?: boolean;
+  awaitingClarification?: boolean;
 }
 
 interface SettledToolOutcome {
@@ -92,6 +93,44 @@ const EMPTY_POST_TOOL_CONTINUE_PROMPT =
 
 function hasSettledToolCall(traces: readonly ProviderToolTrace[], toolName: string): boolean {
   return traces.some((trace) => !trace.isError && trace.toolName === toolName);
+}
+
+function resolveLoopCompletion(params: {
+  finalText: string;
+  toolTraces: readonly ProviderToolTrace[];
+  lastStopReason: string;
+  reachedMaxIterations: boolean;
+}): { finalText: string; awaitingClarification: boolean } {
+  if (params.finalText.trim().length > 0) {
+    return { finalText: params.finalText, awaitingClarification: false };
+  }
+  if (hasSettledToolCall(params.toolTraces, "ask_question")) {
+    return { finalText: "", awaitingClarification: true };
+  }
+  if (params.toolTraces.length === 0) {
+    return { finalText: "", awaitingClarification: false };
+  }
+  if (params.reachedMaxIterations && params.lastStopReason === "tool_use") {
+    return {
+      finalText: hasOpenTodoItems(params.toolTraces)
+        ? "Stopped after reaching the step limit before finishing all planned steps or delivering a final response. Please retry or narrow the request."
+        : "Stopped after reaching the step limit before a final response was produced. Please retry or narrow the request.",
+      awaitingClarification: false,
+    };
+  }
+  if (params.lastStopReason === "max_tokens") {
+    return {
+      finalText:
+        "The model reached its output token limit before producing a visible response. Please retry or switch to another model.",
+      awaitingClarification: false,
+    };
+  }
+  return {
+    finalText: hasOpenTodoItems(params.toolTraces)
+      ? "The model recorded plan steps but stopped before completing the remaining steps or asking the next question. Please retry or switch to another model."
+      : "The model ran tools but stopped without producing a final response. Please retry or switch to another model.",
+    awaitingClarification: false,
+  };
 }
 
 function hasOpenTodoItems(traces: readonly ProviderToolTrace[]): boolean {
@@ -563,9 +602,15 @@ export async function runProviderToolLoop(
   }
 
   const totalUsage = accumulateToolTurnUsage(turnUsages);
+  const completion = resolveLoopCompletion({
+    finalText,
+    toolTraces,
+    lastStopReason,
+    reachedMaxIterations: iteration >= maxIterations,
+  });
 
   return {
-    finalText: finalText || "Task completed.",
+    finalText: completion.finalText,
     iterations: iteration,
     toolTraces,
     stopReason: lastStopReason,
@@ -573,5 +618,6 @@ export async function runProviderToolLoop(
     providerUsed: options.adapter.providerId,
     ...(totalUsage ? { usage: totalUsage } : {}),
     streamedDelta: didStreamDelta,
+    ...(completion.awaitingClarification ? { awaitingClarification: true } : {}),
   };
 }
