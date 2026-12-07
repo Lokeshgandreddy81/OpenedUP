@@ -636,3 +636,223 @@ test("Streaming adapters reject on SSE error events and malformed SSE JSON", asy
     /Provider returned malformed streaming data\./
   );
 });
+
+test("OpenAI-compatible streamToolTurn captures OpenRouter reasoning fields, ignores empty finish_reason, and recovers empty SSE via non-streaming", async (context) => {
+  const adapter = createOpenAiCompatibleSwarmToolTurnAdapter({
+    modelId: "openrouter-inkling-2-mini",
+    injectedApiKey: "fixture-openrouter-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+  });
+  assert.ok(adapter?.streamToolTurn);
+
+  // Part 1: empty finish_reason does not finalize partial tool arguments prematurely,
+  // and delta.reasoning + delta.reasoning_details are captured and replayed cleanly.
+  const requestBodies: Array<Record<string, unknown>> = [];
+  let fetchPhase = 0;
+  context.mock.method(
+    globalThis,
+    "fetch",
+    async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      requestBodies.push(body);
+      fetchPhase += 1;
+
+      if (fetchPhase === 1) {
+        return chunkedBytesResponse([
+          'data: {"choices":[{"delta":{"reasoning":"Step 1 thoughts. ","reasoning_details":[{"type":"reasoning.summary","summary":"plan"}]},"finish_reason":""}]}\n\n',
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_todo","type":"function","function":{"name":"todowrite","arguments":"{\\"todos\\":"}}]},"finish_reason":""}]}\n\n',
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"[]}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+          "data: [DONE]\n\n",
+        ]);
+      }
+
+      if (body.stream === true) {
+        // Simulate reasoning-only / empty SSE stream on round 2.
+        return chunkedBytesResponse([
+          'data: {"choices":[{"delta":{"reasoning":"Still thinking..."},"finish_reason":"stop"}]}\n\n',
+          'data: {"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":40,"total_tokens":140}}\n\n',
+          "data: [DONE]\n\n",
+        ]);
+      }
+
+      // Non-streaming recovery returns the actual ask_question call.
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: "",
+                tool_calls: [
+                  {
+                    id: "call_ask",
+                    type: "function",
+                    function: {
+                      name: "ask_question",
+                      arguments: JSON.stringify({
+                        questions: [{ question: "Depth?", options: ["Visual", "Deep"] }],
+                      }),
+                    },
+                  },
+                ],
+              },
+              finish_reason: "tool_calls",
+            },
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 65, total_tokens: 165 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  );
+
+  const turn1 = await adapter.streamToolTurn(
+    {
+      messages: [{ role: "user", content: "Make plan then ask depth." }],
+      systemPrompt: "Plan.",
+      tools: [readFileTool],
+      signal: new AbortController().signal,
+    },
+    () => {}
+  );
+  assert.equal(turn1.stopReason, "tool_use");
+  assert.equal(turn1.toolCalls[0]?.name, "todowrite");
+  assert.deepEqual(turn1.toolCalls[0]?.input, { todos: [] });
+  assert.equal(turn1.toolCalls[0]?.reasoningContent, "Step 1 thoughts. ");
+  assert.deepEqual(turn1.toolCalls[0]?.reasoningDetails, [
+    { type: "reasoning.summary", summary: "plan" },
+  ]);
+
+  const turn2Events: SwarmToolStreamEvent[] = [];
+  const turn2 = await adapter.streamToolTurn(
+    {
+      messages: [
+        { role: "user", content: "Make plan then ask depth." },
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool_use",
+              id: turn1.toolCalls[0]!.id,
+              name: "todowrite",
+              input: { todos: [] },
+              reasoningContent: turn1.toolCalls[0]!.reasoningContent,
+              reasoningDetails: turn1.toolCalls[0]!.reasoningDetails,
+            },
+          ],
+        },
+        {
+          role: "user",
+          content: [{ type: "tool_result", tool_use_id: turn1.toolCalls[0]!.id, content: "ok" }],
+        },
+      ],
+      systemPrompt: "Plan.",
+      tools: [readFileTool],
+      signal: new AbortController().signal,
+    },
+    (event) => turn2Events.push(event)
+  );
+
+  assert.equal(fetchPhase, 3);
+  const replayedMsgs = requestBodies[1]?.["messages"] as Array<Record<string, unknown>>;
+  assert.equal(replayedMsgs[2]?.["reasoning_content"], "Step 1 thoughts. ");
+  assert.deepEqual(replayedMsgs[2]?.["reasoning_details"], [
+    { type: "reasoning.summary", summary: "plan" },
+  ]);
+  assert.equal(requestBodies[2]?.["stream"], undefined);
+  assert.equal(turn2.stopReason, "tool_use");
+  assert.equal(turn2.toolCalls[0]?.name, "ask_question");
+  assert.ok(
+    turn2Events.some(
+      (event) => event.type === "tool_call_ready" && event.toolCall.name === "ask_question"
+    )
+  );
+});
+
+test("Gemini and Anthropic streamToolTurn recover via non-streaming when SSE finishes empty", async (context) => {
+  // Gemini empty thought-only SSE recovers via generateContent JSON fallback
+  const geminiUrls: string[] = [];
+  context.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    const url = String(input);
+    geminiUrls.push(url);
+    if (url.includes("streamGenerateContent")) {
+      return chunkedBytesResponse([
+        'data: {"candidates":[{"content":{"parts":[{"text":"hidden thinking","thought":true}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":40,"candidatesTokenCount":12,"totalTokens":52}}\n\n',
+      ]);
+    }
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [{ functionCall: { name: "ask_question", args: { questions: [] } } }],
+            },
+            finishReason: "STOP",
+          },
+        ],
+        usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 18, totalTokens: 58 },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  });
+
+  const geminiAdapter = createGeminiSwarmToolTurnAdapter({
+    modelId: "gemini-3.5-flash-lite",
+    injectedApiKey: "fixture-google-key",
+    injectedBaseUrl: "https://1.1.1.1/v1beta",
+  });
+  assert.ok(geminiAdapter?.streamToolTurn);
+  const geminiResult = await geminiAdapter.streamToolTurn(
+    {
+      messages: [{ role: "user", content: "Plan." }],
+      systemPrompt: "Plan.",
+      tools: [readFileTool],
+      signal: new AbortController().signal,
+    },
+    () => {}
+  );
+  assert.equal(geminiUrls.length, 2);
+  assert.equal(geminiResult.toolCalls[0]?.name, "ask_question");
+
+  // Anthropic empty SSE recovers via non-streaming messages JSON fallback
+  let anthropicCalls = 0;
+  context.mock.method(
+    globalThis,
+    "fetch",
+    async (_input: RequestInfo | URL, init?: RequestInit) => {
+      anthropicCalls += 1;
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (body.stream === true) {
+        return chunkedBytesResponse([
+          'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":0}}\n\n',
+          'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+        ]);
+      }
+      return new Response(
+        JSON.stringify({
+          content: [{ type: "text", text: "Recovered Anthropic response." }],
+          stop_reason: "end_turn",
+          usage: { input_tokens: 25, output_tokens: 8 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  );
+
+  const anthropicAdapter = createAnthropicSwarmToolTurnAdapter({
+    modelId: "claude-sonnet-5.5",
+    injectedApiKey: "fixture-anthropic-key",
+    injectedBaseUrl: "https://1.1.1.1/v1",
+  });
+  assert.ok(anthropicAdapter?.streamToolTurn);
+  const anthropicResult = await anthropicAdapter.streamToolTurn(
+    {
+      messages: [{ role: "user", content: "Plan." }],
+      systemPrompt: "Plan.",
+      tools: [readFileTool],
+      signal: new AbortController().signal,
+    },
+    () => {}
+  );
+  assert.equal(anthropicCalls, 2);
+  assert.equal(anthropicResult.text, "Recovered Anthropic response.");
+});

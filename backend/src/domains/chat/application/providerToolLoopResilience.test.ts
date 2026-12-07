@@ -685,3 +685,168 @@ test("swarmToolSession supports custom budgetLimits (>3 steps), transient retry,
     await fs.rm(workspaceDir, { recursive: true, force: true });
   }
 });
+
+test("runProviderToolLoop recovers empty post-tool turns instead of emitting Task completed while stopping cleanly once ask_question runs", async () => {
+  let turnCalls = 0;
+  const seenUserPrompts: string[] = [];
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "custom",
+    modelUsed: "thinkingmachines/inkling-2-mini",
+    async runToolTurn(params) {
+      turnCalls += 1;
+      for (const message of params.messages) {
+        if (message.role === "user" && typeof message.content === "string") {
+          seenUserPrompts.push(message.content);
+        }
+      }
+      if (turnCalls === 1) {
+        return makeTurnResult({
+          stopReason: "tool_use",
+          toolCalls: [
+            {
+              id: "call_todo",
+              name: "todowrite",
+              input: {
+                todos: [
+                  { id: "step-1", content: "Create teaching plan", status: "completed" },
+                  { id: "step-2", content: "Ask user depth", status: "in_progress" },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      if (turnCalls === 2) {
+        // Reproduces empty post-tool end_turn where a model finishes without text or next tool call.
+        return makeTurnResult({ text: "", stopReason: "end_turn" });
+      }
+      if (turnCalls === 3) {
+        // After nudge, model invokes ask_question cleanly.
+        return makeTurnResult({
+          stopReason: "tool_use",
+          toolCalls: [
+            {
+              id: "call_ask",
+              name: "ask_question",
+              input: { questions: [{ question: "Depth?", options: ["Visual", "Deep"] }] },
+            },
+          ],
+        });
+      }
+      // Once ask_question completed cleanly, pausing without extra text does NOT trigger another nudge.
+      return makeTurnResult({ text: "", stopReason: "end_turn" });
+    },
+  };
+
+  const result = await runProviderToolLoop({
+    adapter,
+    messages: [{ role: "user", content: "Plan with todowrite then ask_question." }],
+    systemInstruction: "Use tools.",
+    conversationId: "conv-empty-post-tool",
+    tools: [
+      {
+        name: "todowrite",
+        description: "Track plan",
+        inputSchema: { type: "object", properties: { todos: { type: "array" } } },
+      },
+      {
+        name: "ask_question",
+        description: "Ask clarification",
+        inputSchema: { type: "object", properties: { questions: { type: "array" } } },
+      },
+    ],
+    executeCustomTool: async (name) =>
+      name === "ask_question"
+        ? { content: JSON.stringify({ status: "clarification_requested" }) }
+        : { content: "Todos updated: 1/2 completed, 1 in progress." },
+  });
+
+  assert.equal(turnCalls, 4);
+  assert.deepEqual(
+    result.toolTraces.map((trace) => trace.toolName),
+    ["todowrite", "ask_question"]
+  );
+  assert.ok(
+    seenUserPrompts.some((prompt) => prompt.includes("in-progress or pending items")),
+    "expected recovery nudge reminding about open todowrite items and next tool calls"
+  );
+});
+
+test("runProviderToolLoop max_tokens recovery with empty turn.text omits blank assistant turns", async () => {
+  let callCount = 0;
+  let capturedTurn2Messages: Array<{ role: string; content: unknown }> = [];
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "custom",
+    modelUsed: "thinkingmachines/inkling-2-mini",
+    async runToolTurn(params) {
+      callCount += 1;
+      if (callCount === 1) {
+        return makeTurnResult({ text: "", stopReason: "max_tokens" });
+      }
+      capturedTurn2Messages = params.messages;
+      return makeTurnResult({ text: "Recovered final explanation.", stopReason: "end_turn" });
+    },
+  };
+
+  const result = await runProviderToolLoop({
+    adapter,
+    messages: [{ role: "user", content: "Explain LLM inference." }],
+    systemInstruction: "Explain clearly.",
+    conversationId: "conv-empty-max-tokens",
+    tools: DUMMY_TOOLS,
+    executeCustomTool: async () => ({ content: "unused" }),
+  });
+
+  assert.equal(callCount, 2);
+  assert.equal(result.finalText, "Recovered final explanation.");
+  assert.equal(
+    capturedTurn2Messages.some(
+      (msg) =>
+        msg.role === "assistant" && typeof msg.content === "string" && msg.content.trim() === ""
+    ),
+    false
+  );
+});
+
+test("runProviderToolLoop recovers empty post-tool turn even when an earlier iteration emitted preamble text", async () => {
+  let turnCalls = 0;
+  const adapter: SwarmToolTurnAdapter = {
+    providerId: "google",
+    modelUsed: "gemini-3.5-flash-lite",
+    async runToolTurn() {
+      turnCalls += 1;
+      if (turnCalls === 1) {
+        return makeTurnResult({
+          text: "Let me plan this first.",
+          stopReason: "tool_use",
+          toolCalls: [
+            {
+              id: "call_todo",
+              name: "todowrite",
+              input: { todos: [{ id: "s1", content: "Explain topic", status: "in_progress" }] },
+            },
+          ],
+        });
+      }
+      if (turnCalls === 2) {
+        return makeTurnResult({ text: "", stopReason: "end_turn" });
+      }
+      return makeTurnResult({
+        text: "Complete architecture explanation.",
+        stopReason: "end_turn",
+      });
+    },
+  };
+
+  const result = await runProviderToolLoop({
+    adapter,
+    messages: [{ role: "user", content: "Plan and explain." }],
+    systemInstruction: "Be thorough.",
+    conversationId: "conv-preamble-empty-post-tool",
+    tools: DUMMY_TOOLS,
+    executeCustomTool: async () => ({ content: "Todos updated: 0/1 completed, 1 in progress." }),
+  });
+
+  assert.equal(turnCalls, 3);
+  assert.equal(result.finalText, "Complete architecture explanation.");
+});

@@ -10,6 +10,7 @@ import {
   abortedToolTurnResult,
   consumeSseFrames,
   executeStreamingToolRequest,
+  finalizeOrRecoverEmptySseTurn,
   isPlainRecord,
   normalizeSwarmUsage,
   parseSseJsonPayload,
@@ -194,7 +195,7 @@ export function createAnthropicSwarmToolTurnAdapter(
     }
   };
 
-  return {
+  const adapter: SwarmToolTurnAdapter = {
     providerId: "anthropic",
     modelUsed: credentials.upstreamModelId,
     async runToolTurn(params) {
@@ -384,10 +385,16 @@ export function createAnthropicSwarmToolTurnAdapter(
             stopReason,
             usage: lastUsage,
           };
-          onEvent({ type: "finish", result });
-          return result;
+          return finalizeOrRecoverEmptySseTurn({
+            parsedResult: result,
+            modelMaxOutputTokens: modelMaxTokens,
+            params,
+            onEvent,
+            runNonStreamingFallback: adapter.runToolTurn,
+          });
         },
       });
     },
   };
+  return adapter;
 }

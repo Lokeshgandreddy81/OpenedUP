@@ -4,6 +4,7 @@ import {
   applyChatProgressEvent,
   isComparisonWorkspaceStage,
   normalizeChatSwarmState,
+  parseChatClarificationRequest,
   resolveClarificationAssistantContent,
   retainTaskProgressOnPause,
 } from "./thinkingProgress.js";
@@ -760,4 +761,22 @@ test("resolveClarificationAssistantContent keeps streamed prose and formats tool
     resolveClarificationAssistantContent("", clarification),
     "**Depth preference**\n\n- Which depth level do you prefer?"
   );
+});
+
+test("parseChatClarificationRequest accepts valid concise question prompts", () => {
+  const parsed = parseChatClarificationRequest({
+    type: "clarification",
+    title: "Choose depth",
+    questions: [
+      {
+        id: "q1",
+        prompt: "Depth?",
+        options: [
+          { id: "o1", label: "Visual" },
+          { id: "o2", label: "Math" },
+        ],
+      },
+    ],
+  });
+  assert.equal(parsed?.questions[0]?.prompt, "Depth?");
 });

@@ -10,6 +10,7 @@ import {
   abortedToolTurnResult,
   consumeSseFrames,
   executeStreamingToolRequest,
+  finalizeOrRecoverEmptySseTurn,
   isPlainRecord,
   normalizeSwarmUsage,
   parseSseJsonPayload,
@@ -192,7 +193,7 @@ export function createGeminiSwarmToolTurnAdapter(
     }
   };
 
-  return {
+  const adapter: SwarmToolTurnAdapter = {
     providerId: "google",
     modelUsed: credentials.upstreamModelId,
     async runToolTurn(params): Promise<SwarmToolTurnResult> {
@@ -336,12 +337,18 @@ export function createGeminiSwarmToolTurnAdapter(
                 : "end_turn",
             usage: lastUsage,
           };
-          onEvent({ type: "finish", result });
-          return result;
+          return finalizeOrRecoverEmptySseTurn({
+            parsedResult: result,
+            modelMaxOutputTokens: model.maxOutputTokens,
+            params,
+            onEvent,
+            runNonStreamingFallback: adapter.runToolTurn,
+          });
         },
       });
     },
   };
+  return adapter;
 }
 
 function sanitizeGeminiSchema(value: unknown): unknown {

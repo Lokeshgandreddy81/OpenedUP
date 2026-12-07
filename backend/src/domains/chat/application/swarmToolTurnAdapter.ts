@@ -18,6 +18,7 @@ export interface SwarmToolCall {
   inputError?: "invalid_arguments";
   thoughtSignature?: string;
   reasoningContent?: string;
+  reasoningDetails?: unknown[];
 }
 
 export interface SwarmToolTurnUsage {
@@ -146,6 +147,51 @@ export function emitSyntheticStreamEvents(
   }
   onEvent({ type: "finish", result });
   return result;
+}
+
+/**
+ * Completes an SSE tool turn or falls back once to a non-streaming request when the
+ * stream finishes cleanly (`end_turn`) with neither visible text nor tool calls.
+ */
+export async function finalizeOrRecoverEmptySseTurn(options: {
+  parsedResult: SwarmToolTurnResult;
+  modelMaxOutputTokens: number | null | undefined;
+  params: SwarmToolTurnParams;
+  onEvent: (event: SwarmToolStreamEvent) => void;
+  runNonStreamingFallback: (fallbackParams: SwarmToolTurnParams) => Promise<SwarmToolTurnResult>;
+}): Promise<SwarmToolTurnResult> {
+  const { parsedResult, modelMaxOutputTokens, params, onEvent, runNonStreamingFallback } = options;
+  if (
+    parsedResult.text.trim().length > 0 ||
+    parsedResult.toolCalls.length > 0 ||
+    parsedResult.stopReason === "max_tokens" ||
+    parsedResult.stopReason === "aborted"
+  ) {
+    onEvent({ type: "finish", result: parsedResult });
+    return parsedResult;
+  }
+
+  try {
+    const recovered = await runNonStreamingFallback({
+      ...params,
+      maxOutputTokens: Math.min(
+        modelMaxOutputTokens ?? 16_384,
+        Math.max(params.maxOutputTokens ?? 4_096, 16_384)
+      ),
+    });
+    if (recovered.text.trim().length > 0 || recovered.toolCalls.length > 0) {
+      const merged: SwarmToolTurnResult = {
+        ...recovered,
+        usage: recovered.usage ?? parsedResult.usage,
+      };
+      return emitSyntheticStreamEvents(merged, onEvent);
+    }
+  } catch {
+    // Fall through to the parsed SSE result so outer loop recovery can decide next steps.
+  }
+
+  onEvent({ type: "finish", result: parsedResult });
+  return parsedResult;
 }
 
 export function swarmUsageEquals(a: SwarmToolTurnUsage | null, b: SwarmToolTurnUsage): boolean {

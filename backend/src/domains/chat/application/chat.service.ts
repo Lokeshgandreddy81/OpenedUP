@@ -14,6 +14,7 @@ import {
   MODEL_REGISTRY,
   modelSupportsInput,
   PROVIDER_CATALOG,
+  resolveLiveModelId,
   type ProviderId,
 } from "@charan-interiors/contracts";
 import {
@@ -467,12 +468,18 @@ async function runAnthropicSkillsToolLoop(params: {
     const hasTodoWriteTool = allTools.some(
       (tool) => (tool as { name?: unknown }).name === "todowrite"
     );
+    const hasAskQuestionTool = allTools.some(
+      (tool) => (tool as { name?: unknown }).name === "ask_question"
+    );
     const hasInvokeSubagentTool = allTools.some(
       (tool) => (tool as { name?: unknown }).name === "invoke_subagent"
     );
     const dynamicToolGuidance = [
       hasTodoWriteTool
-        ? "When the `todowrite` tool is available, prefer calling `todowrite` to track multi-step plans instead of printing `<sara_plan>` or `<sara_task>` XML tags in your prose."
+        ? "When the `todowrite` tool is available, prefer calling `todowrite` to track multi-step plans instead of printing `<sara_plan>` or `<sara_task>` XML tags in your prose. Calling `todowrite` records progress only — keep continuing to invoke `ask_question` when input/approval is needed, update `todowrite` steps to `completed` as they finish, and deliver your response."
+        : null,
+      hasAskQuestionTool
+        ? "When `ask_question` is available and user clarification, preference selection, or approval is requested before proceeding, invoke `ask_question` (alongside or right after `todowrite`) before ending your turn."
         : null,
       hasInvokeSubagentTool
         ? "When `invoke_subagent` is available, dynamically launch as many parallel subagents in a single turn as the request genuinely warrants (e.g., 2 for focused checks, 6–8 for multi-domain audits). Use `HandoffFrom` for dependent waves, `DecisionAxis` for structured comparisons, and `publish_artifact`/`read_artifact` for lossless typed findings. Wait for automatic completion notifications (do not poll). If a settled brief reports `Deterministic Axis Conflicts:` or `[Convergence Stall Alert]`, issue at most one targeted reconciliation follow-up or explicitly preserve the unresolved trade-off in your final answer rather than looping. If a tool returns `Run budget limit reached`, stop spawning immediately and synthesize from the completed specialist findings already collected, preserving attribution and explicit coverage gaps."
@@ -631,12 +638,18 @@ async function runAnthropicSkillsToolLoop(params: {
       }
     };
 
+    const modelMeta = getModelMeta(resolveLiveModelId(params.modelId));
+    const reasoningMaxTokens = modelMeta.supportsReasoning
+      ? Math.min(modelMeta.maxOutputTokens ?? 16_384, 16_384)
+      : undefined;
+
     const loopResult = await runProviderToolLoop({
       adapter: primaryAdapter,
       messages: params.messages,
       systemInstruction: effectiveSystemInstruction,
       conversationId: params.conversationId,
       tools: allTools,
+      ...(reasoningMaxTokens ? { maxTokens: reasoningMaxTokens } : {}),
       stream: Boolean(params.onDelta),
       ...(preloadSkills.length ? { preloadSkills } : {}),
       ...(params.onDelta ? { onDelta: params.onDelta } : {}),

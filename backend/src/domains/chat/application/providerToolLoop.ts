@@ -81,9 +81,33 @@ interface SettledToolOutcome {
 }
 
 const DEFAULT_MAX_OUTPUT_CONTINUATIONS = 2;
+const MAX_EMPTY_POST_TOOL_RECOVERIES = 2;
 const DEFAULT_PRUNE_KEEP_RECENT_TURNS = 2;
 const AUTO_CONTINUE_PROMPT =
   "Your previous response reached the output token limit. Continue directly from where you stopped without repeating earlier sections.";
+const EMPTY_MAX_TOKENS_CONTINUE_PROMPT =
+  "Your previous turn reached the output token limit before producing a visible response or tool call. Execute your next required tool call or deliver a concise complete response now.";
+const EMPTY_POST_TOOL_CONTINUE_PROMPT =
+  "You executed tools above without calling the next required tool or returning a response to the user. Continue now: run any remaining needed tools (including `ask_question` if clarification/approval is required before proceeding), update `todowrite` statuses as tasks finish, and deliver your response.";
+
+function hasSettledToolCall(traces: readonly ProviderToolTrace[], toolName: string): boolean {
+  return traces.some((trace) => !trace.isError && trace.toolName === toolName);
+}
+
+function hasOpenTodoItems(traces: readonly ProviderToolTrace[]): boolean {
+  for (let i = traces.length - 1; i >= 0; i -= 1) {
+    const trace = traces[i];
+    if (!trace || trace.isError || trace.toolName !== "todowrite") continue;
+    const rawTodos = trace.input["todos"];
+    if (!Array.isArray(rawTodos)) return false;
+    return rawTodos.some((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+      const status = (item as Record<string, unknown>)["status"];
+      return status === "in_progress" || status === "pending";
+    });
+  }
+  return false;
+}
 
 function buildToolOutcome(
   call: SwarmToolCall,
@@ -279,6 +303,8 @@ export async function runProviderToolLoop(
   let lastStopReason = "end_turn";
   let didStreamDelta = false;
   let continuationsUsed = 0;
+  let emptyPostToolRecoveries = 0;
+  let pendingPostToolTurn = false;
   const continuationParts: string[] = [];
 
   while (iteration < maxIterations) {
@@ -424,8 +450,30 @@ export async function runProviderToolLoop(
         }
         finalText = continuationParts.join("");
         continuationsUsed += 1;
-        conversationHistory.push({ role: "assistant", content: turn.text });
-        conversationHistory.push({ role: "user", content: AUTO_CONTINUE_PROMPT });
+        if (turn.text.trim()) {
+          conversationHistory.push({ role: "assistant", content: turn.text });
+          conversationHistory.push({ role: "user", content: AUTO_CONTINUE_PROMPT });
+        } else {
+          conversationHistory.push({ role: "user", content: EMPTY_MAX_TOKENS_CONTINUE_PROMPT });
+        }
+        continue;
+      }
+
+      if (
+        turn.stopReason !== "max_tokens" &&
+        !turn.text.trim() &&
+        (pendingPostToolTurn || !finalText.trim()) &&
+        continuationParts.length === 0 &&
+        toolTraces.length > 0 &&
+        !hasSettledToolCall(toolTraces, "ask_question") &&
+        emptyPostToolRecoveries < MAX_EMPTY_POST_TOOL_RECOVERIES &&
+        !options.signal?.aborted
+      ) {
+        emptyPostToolRecoveries += 1;
+        const nudge = hasOpenTodoItems(toolTraces)
+          ? `${EMPTY_POST_TOOL_CONTINUE_PROMPT} Note: your todowrite list still has in-progress or pending items.`
+          : EMPTY_POST_TOOL_CONTINUE_PROMPT;
+        conversationHistory.push({ role: "user", content: nudge });
         continue;
       }
 
@@ -436,6 +484,9 @@ export async function runProviderToolLoop(
         finalText = continuationParts.join("");
       } else if (turn.text) {
         finalText = turn.text;
+      }
+      if (turn.text.trim()) {
+        pendingPostToolTurn = false;
       }
 
       const wakeupNotifications = options.waitForPendingWakeup
@@ -449,6 +500,7 @@ export async function runProviderToolLoop(
           role: "user",
           content: wakeupNotifications.join("\n\n"),
         });
+        pendingPostToolTurn = true;
         continuationParts.length = 0;
         continuationsUsed = 0;
         continue;
@@ -456,6 +508,7 @@ export async function runProviderToolLoop(
       break;
     }
 
+    pendingPostToolTurn = true;
     if (turn.text) {
       finalText = turn.text;
     }
@@ -472,6 +525,7 @@ export async function runProviderToolLoop(
         input: call.input,
         ...(call.thoughtSignature ? { thoughtSignature: call.thoughtSignature } : {}),
         ...(call.reasoningContent ? { reasoningContent: call.reasoningContent } : {}),
+        ...(call.reasoningDetails ? { reasoningDetails: call.reasoningDetails } : {}),
       });
     }
     conversationHistory.push({ role: "assistant", content: assistantBlocks });
