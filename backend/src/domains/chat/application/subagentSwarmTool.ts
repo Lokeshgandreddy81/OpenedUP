@@ -332,39 +332,57 @@ export function createSwarmBoardManager(params: CreateSwarmBoardManagerParams): 
           const nextPrompt = member.pendingPosts.shift()!;
           member.messages.push({ role: "user", content: nextPrompt });
 
-          const reply = await params.runWorkerTurn({
-            member: { ...member.record },
-            messages: [...member.messages],
-            systemInstruction: buildWorkerSystemInstruction(member.record),
-            signal: combinedSignal,
-            swarmToolsForWorker: workerTools,
-            executeWorkerTool: async (toolName, toolInput) => {
-              if (toolName === "swarm") {
-                return executeSwarmTool(toolInput, {
-                  callerName: member.record.name,
-                  callerMessages: member.messages,
-                });
-              }
-              if (toolName === "swarm_board_post") {
-                const to = typeof toolInput["to"] === "string" ? toolInput["to"] : "all";
-                const content =
-                  typeof toolInput["content"] === "string" ? toolInput["content"] : "";
-                if (!content.trim()) {
-                  return { content: "Error: content is required.", isError: true };
+          const runSingleAttempt = () =>
+            params.runWorkerTurn({
+              member: { ...member.record },
+              messages: [...member.messages],
+              systemInstruction: buildWorkerSystemInstruction(member.record),
+              signal: combinedSignal,
+              swarmToolsForWorker: workerTools,
+              executeWorkerTool: async (toolName, toolInput) => {
+                if (toolName === "swarm") {
+                  return executeSwarmTool(toolInput, {
+                    callerName: member.record.name,
+                    callerMessages: member.messages,
+                  });
                 }
-                const posted = postMessage(member.record.name, to, content);
-                return { content: JSON.stringify({ posted: true, ...posted }) };
-              }
-              if (toolName === "swarm_board_read") {
-                const limit = typeof toolInput["limit"] === "number" ? toolInput["limit"] : 20;
-                return { content: JSON.stringify({ messages: readMessages(limit) }) };
-              }
-              return { content: `Error: Unknown swarm tool '${toolName}'.`, isError: true };
-            },
-          });
+                if (toolName === "swarm_board_post") {
+                  const to = typeof toolInput["to"] === "string" ? toolInput["to"] : "all";
+                  const content =
+                    typeof toolInput["content"] === "string" ? toolInput["content"] : "";
+                  if (!content.trim()) {
+                    return { content: "Error: content is required.", isError: true };
+                  }
+                  const posted = postMessage(member.record.name, to, content);
+                  return { content: JSON.stringify({ posted: true, ...posted }) };
+                }
+                if (toolName === "swarm_board_read") {
+                  const limit = typeof toolInput["limit"] === "number" ? toolInput["limit"] : 20;
+                  return { content: JSON.stringify({ messages: readMessages(limit) }) };
+                }
+                return { content: `Error: Unknown swarm tool '${toolName}'.`, isError: true };
+              },
+            });
+
+          let reply: string;
+          try {
+            reply = await runSingleAttempt();
+          } catch (firstErr) {
+            const errMsg = firstErr instanceof Error ? firstErr.message.toLowerCase() : "";
+            const isTransient =
+              !combinedSignal.aborted &&
+              /(429|502|503|504|rate.?limit|overloaded|unavailable|timeout|econnreset|socket)/i.test(
+                errMsg
+              );
+            if (!isTransient) throw firstErr;
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            if (combinedSignal.aborted) throw firstErr;
+            reply = await runSingleAttempt();
+          }
 
           member.messages.push({ role: "assistant", content: reply });
           member.record.lastOutput = reply.slice(0, 2_000);
+          delete member.record.error;
           member.record.updatedAt = Date.now();
         }
 

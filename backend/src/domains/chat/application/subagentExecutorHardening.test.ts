@@ -3,13 +3,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import type { ChatPermissionRequest } from "@charan-interiors/contracts";
+import type { ChatPermissionRequest, ChatProgressEvent } from "@charan-interiors/contracts";
 import { openChatDatabase } from "../../../platform/database/chatDatabase.js";
 import { loadChatSkillsContext } from "../../skills/application/chatSkillContext.js";
 import type { SkillChatPort } from "../../skills/application/skillChatPort.js";
 import { setSkillRepository } from "../../skills/application/skillRepositoryProvider.js";
 import { SkillRepository } from "../../skills/repositories/skillRepository.js";
 import { createSubagentToolCoordinator } from "./subagentExecutor.js";
+import { createSwarmBoardManager } from "./subagentSwarmTool.js";
 import { SEND_MESSAGE_TOOL_DEFINITION, SubagentTypeRegistry } from "./subagentPrimitives.js";
 import {
   AUTO_PERMISSION_RULES,
@@ -608,6 +609,130 @@ test("outstanding subtree tracking warns parent when child exits with active gra
   } finally {
     finishGrandchild.resolve();
     await coordinator.dispose();
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test("subagentExecutor fails over on 404 invalid model and projects timed_out status accurately", async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "sara-subagent-failover-"));
+  const parentWorkspaceDir = path.join(base, "workspace");
+  await fs.mkdir(parentWorkspaceDir, { recursive: true });
+  const progressEvents: ChatProgressEvent[] = [];
+  let calls = 0;
+
+  const coordinator = createSubagentToolCoordinator({
+    upstreamModelId: "claude-opus-5.5",
+    providerId: "anthropic",
+    conversationId: "conv-failover-timeout",
+    apiKey: "sk-ant-test",
+    sandboxBaseDir: base,
+    parentWorkspaceDir,
+    baseSubagentTools: [{ name: "Read" }],
+    timeoutMs: 60,
+    onProgress: (ev) => progressEvents.push(ev),
+    executeSandboxTool: async () => ({ content: "ok" }),
+    runToolLoop: async ({ model, signal }) => {
+      calls += 1;
+      if (calls === 1) {
+        throw new Error(`Provider API error (404): invalid model ${model}`);
+      }
+      if (calls === 2) {
+        return { finalText: "Recovered via sibling model." };
+      }
+      await new Promise<void>((_, reject) => {
+        const keepAlive = setTimeout(() => reject(new Error("expected abort")), 200);
+        signal?.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(keepAlive);
+            reject(new Error("aborted"));
+          },
+          { once: true }
+        );
+      });
+      return { finalText: "" };
+    },
+  });
+
+  try {
+    const res1 = await coordinator.executeTool("invoke_subagent", {
+      TypeName: "self",
+      Role: "Failover Worker",
+      Prompt: "recover from 404",
+    });
+    assert.equal(res1.isError, undefined);
+    const wake1 = await coordinator.waitForPendingWakeup();
+    assert.ok(wake1 && wake1.some((msg) => /Recovered via sibling model\./.test(msg)));
+
+    await coordinator.executeTool("invoke_subagent", {
+      TypeName: "self",
+      Role: "Timeout Worker",
+      Prompt: "hang until timeout",
+    });
+    const wake2 = await coordinator.waitForPendingWakeup();
+    assert.ok(wake2 && wake2.length > 0);
+    const timedOutEvent = progressEvents.find(
+      (ev) =>
+        ev.type === "swarm_agent_update" &&
+        ev.agent.name === "Timeout Worker" &&
+        ev.agent.status === "timed_out"
+    );
+    assert.ok(timedOutEvent, "Expected timed_out status to be projected to swarm_agent_update UI");
+  } finally {
+    await coordinator.dispose();
+    await fs.rm(base, { recursive: true, force: true });
+  }
+});
+
+test("subagentSwarmTool retries transient worker errors and clears error on recovery", async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "sara-swarm-retry-"));
+  const parentWorkspaceDir = path.join(base, "workspace");
+  await fs.mkdir(parentWorkspaceDir, { recursive: true });
+  let attempts = 0;
+  let resolveWakeup!: () => void;
+  const wakeupDone = new Promise<void>((resolve) => {
+    resolveWakeup = resolve;
+  });
+
+  const board = createSwarmBoardManager({
+    conversationId: "conv-swarm-retry",
+    defaultModel: "claude-opus-5.5",
+    provider: "anthropic",
+    sandboxBaseDir: base,
+    parentWorkspaceDir,
+    onWakeupNotification: () => {
+      resolveWakeup();
+    },
+    runWorkerTurn: async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw new Error("Provider API error (429): rate limited");
+      }
+      return "Worker succeeded after transient retry.";
+    },
+  });
+
+  try {
+    const addRes = await board.executeSwarmTool({
+      action: "add",
+      name: "alpha",
+      brief: "Do resilient work",
+    });
+    assert.equal(addRes.isError, undefined, addRes.content);
+    await wakeupDone;
+    assert.equal(attempts, 2);
+
+    const statusRes = await board.executeSwarmTool({ action: "status" });
+    const parsed = JSON.parse(statusRes.content) as {
+      members: Array<{ name: string; state: string; error?: string; lastOutput?: string }>;
+    };
+    const alpha = parsed.members.find((m) => m.name === "alpha");
+    assert.ok(alpha);
+    assert.equal(alpha.state, "waiting");
+    assert.equal(alpha.error, undefined);
+    assert.match(alpha.lastOutput ?? "", /Worker succeeded after transient retry\./);
+  } finally {
+    await board.dispose();
     await fs.rm(base, { recursive: true, force: true });
   }
 });

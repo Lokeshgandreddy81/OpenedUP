@@ -447,7 +447,7 @@ const BLOCKED_LEGACY_SUBAGENT_TYPES = new Set([
 export function createSubagentToolCoordinator(
   params: CreateAnthropicCustomToolExecutorParams
 ): SubagentToolCoordinator {
-  const timeoutMs = params.timeoutMs ?? 55_000;
+  const timeoutMs = params.timeoutMs ?? 90_000;
   const providerCircuitBreaker = params.providerCircuitBreaker ?? defaultProviderCircuitBreaker;
   const maxDepth = params.maxSubagentDepth ?? MAX_SUBAGENT_DEPTH;
   const maxConcurrentSubagents =
@@ -1377,18 +1377,26 @@ export function createSubagentToolCoordinator(
               providerCircuitBreaker.recordSuccess(primaryProvider);
             } catch (primaryErr) {
               const category = classifyProviderFailure(primaryErr);
-              const canFailover =
-                !combinedSignal.aborted &&
-                (category === "rate_limit" || category === "provider_unavailable");
+              const isSameProviderFailoverCategory =
+                category === "rate_limit" ||
+                category === "provider_unavailable" ||
+                category === "network" ||
+                category === "malformed_stream" ||
+                category === "timeout" ||
+                category === "invalid_request";
+              const isCrossProviderFailoverCategory =
+                isSameProviderFailoverCategory || category === "authentication";
+              const canFailover = !combinedSignal.aborted && isCrossProviderFailoverCategory;
               if (!canFailover) throw primaryErr;
 
               const breakerStatus = providerCircuitBreaker.recordFailure(primaryProvider);
-              const fallbackModel = !breakerStatus.opened
-                ? resolveSameProviderFallbackModel({
-                    currentModelId: inst.record.resolvedModel,
-                    provider: primaryProvider,
-                  })
-                : null;
+              const fallbackModel =
+                !breakerStatus.opened && isSameProviderFailoverCategory
+                  ? resolveSameProviderFallbackModel({
+                      currentModelId: inst.record.resolvedModel,
+                      provider: primaryProvider,
+                    })
+                  : null;
 
               if (fallbackModel) {
                 inst.record.resolvedModel = fallbackModel;
@@ -1555,6 +1563,14 @@ export function createSubagentToolCoordinator(
         } else if (inst.record.subtreeStillRunning) {
           inst.record.subtreeStillRunning = false;
         }
+        const isTimedOut = timeoutSignal.aborted;
+        const isCancelled =
+          !isTimedOut && (controller.signal.aborted || Boolean(parentSignal?.aborted));
+        const uiTerminalStatus: "timed_out" | "cancelled" | "failed" = isTimedOut
+          ? "timed_out"
+          : isCancelled
+            ? "cancelled"
+            : "failed";
         inst.record.status = "failed";
         inst.record.error = message;
         inst.record.finishedAt = Date.now();
@@ -1569,7 +1585,11 @@ export function createSubagentToolCoordinator(
           type: "activity",
           id: activityId,
           kind: "agent",
-          summary: `Failed ${inst.record.role}`,
+          summary: isTimedOut
+            ? `Timed out ${inst.record.role}`
+            : isCancelled
+              ? `Stopped ${inst.record.role}`
+              : `Failed ${inst.record.role}`,
           status: "failed",
         });
 
@@ -1579,7 +1599,7 @@ export function createSubagentToolCoordinator(
             name: inst.record.role,
             role: inst.record.typeName,
             objective: inst.record.role,
-            status: "failed",
+            status: uiTerminalStatus,
             modelId: inst.record.resolvedModel,
             ...(inst.record.usage ? { usage: inst.record.usage } : {}),
             startedAt: inst.record.startedAt,
