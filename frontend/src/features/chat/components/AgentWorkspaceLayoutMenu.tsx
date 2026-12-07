@@ -268,7 +268,7 @@ export function AgentWorkspaceLayoutMenu({
           ref={menuRef}
           role="menu"
           aria-label="Arrange agent views"
-          className="absolute right-0 top-full z-50 mt-1.5 w-40 rounded-lg bg-white p-1 text-neutral-800 shadow-lg ring-1 ring-black/10 animate-in fade-in zoom-in-95 duration-100"
+          className="absolute right-0 top-full z-50 mt-1.5 w-40 rounded-[10px] bg-[var(--surface-base,#ffffff)] p-1 text-[var(--text-weak,#5c5c5c)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] animate-in fade-in zoom-in-95 duration-100"
         >
           <div className="space-y-0.5">
             {LAYOUT_OPTIONS.map((option) => {
@@ -283,14 +283,16 @@ export function AgentWorkspaceLayoutMenu({
                     onChangeLayout(option.mode);
                     setIsOpen(false);
                   }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] leading-4 transition-colors border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                  className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] leading-4 transition-colors border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                     active
-                      ? "bg-neutral-100 text-neutral-950 font-medium"
-                      : "text-neutral-700 hover:bg-neutral-50"
+                      ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
+                      : "text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)]"
                   }`}
                 >
                   <span className="truncate">{option.label}</span>
-                  {active && <Check size={13} className="shrink-0 text-neutral-900" />}
+                  {active && (
+                    <Check size={13} className="shrink-0 text-[var(--text-strong,#161616)]" />
+                  )}
                 </button>
               );
             })}
@@ -380,7 +382,7 @@ export function AgentHandoffDagView({
                     data-testid="agent-dag-node"
                     data-agent-id={agent.id}
                     onClick={() => onSelectAgent?.(agent.id)}
-                    className={`flex flex-col gap-1.5 rounded-xl border bg-white p-3 text-left transition-colors hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${activeSet.has(agent.id) ? "border-neutral-900/40 shadow-xs" : "border-neutral-200/80"}`}
+                    className={`flex flex-col gap-1.5 rounded-[10px] border-[0.5px] bg-[var(--surface-base,#ffffff)] p-3 text-left transition-colors hover:border-black/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${activeSet.has(agent.id) ? "border-[var(--text-strong,#161616)]/40 shadow-xs" : "border-[var(--border-weak,rgba(0,0,0,0.08))]"}`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-1.5">

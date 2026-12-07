@@ -2736,7 +2736,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     <div
                       role="menu"
                       aria-label="Export conversation"
-                      className="absolute right-0 top-full mt-1.5 w-52 rounded-xl border border-black/[0.08] bg-white p-1 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.12)] z-50 text-[12.5px] text-neutral-700 select-none"
+                      className="absolute right-0 top-full mt-1.5 w-52 rounded-[10px] border-0 bg-[var(--surface-base,#ffffff)] p-1 space-y-0.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] z-50 text-[12px] text-[var(--text-weak,#5c5c5c)] select-none animate-in fade-in zoom-in-95 duration-100"
                     >
                       <button
                         type="button"
@@ -2745,12 +2745,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           handleExportActiveChat("markdown");
                           setIsHeaderExportMenuOpen(false);
                         }}
-                        className="flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 transition-colors cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] transition-colors cursor-pointer"
                       >
                         <FileText
                           size={14}
                           strokeWidth={1.75}
-                          className="text-neutral-500 shrink-0"
+                          className="text-[var(--text-muted,#808080)] shrink-0"
                         />
                         <span>Export as Markdown (.md)</span>
                       </button>
@@ -2761,35 +2761,38 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           handleExportActiveChat("json");
                           setIsHeaderExportMenuOpen(false);
                         }}
-                        className="flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 transition-colors cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] transition-colors cursor-pointer"
                       >
                         <Download
                           size={14}
                           strokeWidth={1.75}
-                          className="text-neutral-500 shrink-0"
+                          className="text-[var(--text-muted,#808080)] shrink-0"
                         />
                         <span>Export as JSON (.json)</span>
                       </button>
-                      <div className="my-1 border-t border-black/[0.06]" role="separator" />
+                      <div
+                        className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]"
+                        role="separator"
+                      />
                       <button
                         type="button"
                         role="menuitem"
                         onClick={() => {
                           void handleCopyActiveTranscript();
                         }}
-                        className="flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 transition-colors cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded-[6px] border-0 bg-transparent px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] transition-colors cursor-pointer"
                       >
                         {copiedTranscript ? (
                           <Check
                             size={14}
                             strokeWidth={1.75}
-                            className="text-neutral-700 shrink-0"
+                            className="text-[var(--text-strong,#161616)] shrink-0"
                           />
                         ) : (
                           <Copy
                             size={14}
                             strokeWidth={1.75}
-                            className="text-neutral-500 shrink-0"
+                            className="text-[var(--text-muted,#808080)] shrink-0"
                           />
                         )}
                         <span>{copiedTranscript ? "Copied" : "Copy Markdown"}</span>
@@ -3438,46 +3441,23 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       onJumpToMessage={jumpToMessage}
                     />
                   )}
-                  {artifactActionError && (
-                    <p
-                      role="alert"
-                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-2xs"
-                    >
-                      {artifactActionError}
-                    </p>
-                  )}
-                  {retryActionError && (
-                    <p
-                      role="alert"
-                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-2xs"
-                    >
-                      {retryActionError}
-                    </p>
-                  )}
-                  {forkActionError && (
-                    <p
-                      role="alert"
-                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-2xs"
-                    >
-                      {forkActionError}
-                    </p>
-                  )}
-                  {exportActionError && (
-                    <p
-                      role="alert"
-                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-2xs"
-                    >
-                      {exportActionError}
-                    </p>
-                  )}
-                  {saveMessageWarning && (
-                    <p
-                      role="alert"
-                      className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-2xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-2xs"
-                    >
-                      {saveMessageWarning}
-                    </p>
-                  )}
+                  {[
+                    artifactActionError,
+                    retryActionError,
+                    forkActionError,
+                    exportActionError,
+                    saveMessageWarning,
+                  ]
+                    .filter((banner): banner is string => Boolean(banner))
+                    .map((banner, index) => (
+                      <p
+                        key={`${index}-${banner}`}
+                        role="alert"
+                        className="mx-auto mb-3 w-[min(800px,calc(100%-2.5rem))] rounded-[10px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.08))] bg-[var(--surface-raised,#fafafa)] px-3.5 py-2.5 text-[12px] font-medium text-[var(--text-strong,#161616)] shadow-none"
+                      >
+                        {banner}
+                      </p>
+                    ))}
                   <div className="chat-preview-composer relative z-10 w-full min-w-0 shrink-0 animate-in fade-in duration-150 pt-3 pb-2 sm:pb-2.5 bg-gradient-to-t from-white from-70% via-white/95 to-transparent">
                     {activeConversationId && (
                       <ContextCompactionControls

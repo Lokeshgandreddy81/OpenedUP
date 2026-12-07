@@ -199,14 +199,14 @@ export function ModelCatalogModal({
         aria-modal="true"
         aria-labelledby="model-catalog-title"
         tabIndex={-1}
-        className="flex max-h-[min(80vh,720px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-0 bg-white shadow-2xl ring-1 ring-black/5 animate-in zoom-in-95 duration-150"
+        className="flex max-h-[min(80vh,720px)] w-full max-w-2xl flex-col overflow-hidden rounded-[12px] border-0 bg-[var(--surface-base,#ffffff)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_16px_40px_rgba(0,0,0,0.14)] animate-in zoom-in-95 duration-150"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <header className="shrink-0 border-b border-neutral-100 px-5 pt-4 pb-3 sm:px-6">
+        <header className="shrink-0 border-b border-[var(--border-weak,rgba(0,0,0,0.08))] px-5 pt-4 pb-3 sm:px-6">
           <div className="flex items-center justify-between gap-3">
             <h2
               id="model-catalog-title"
-              className="font-serif text-lg font-normal tracking-tight text-neutral-950"
+              className="font-serif text-lg font-normal tracking-tight text-[var(--text-strong,#161616)]"
             >
               Models
             </h2>
@@ -215,7 +215,7 @@ export function ModelCatalogModal({
               type="button"
               aria-label="Close model catalog"
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border-0 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-[6px] border-0 text-[var(--text-muted,#808080)] transition-colors hover:bg-[var(--surface-inset,#f2f2f2)] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] cursor-pointer"
             >
               <X size={17} />
             </button>
@@ -225,7 +225,7 @@ export function ModelCatalogModal({
             <div className="relative min-w-[200px] flex-1">
               <Search
                 size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted,#808080)]"
                 aria-hidden="true"
               />
               <input
@@ -234,10 +234,10 @@ export function ModelCatalogModal({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search models or providers…"
                 aria-label="Search models or providers"
-                className="h-9 w-full rounded-xl border border-neutral-200/90 bg-neutral-50/70 pl-8 pr-3 text-[13px] text-neutral-900 placeholder:text-neutral-400 outline-none transition-colors focus:border-neutral-300 focus:bg-white"
+                className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.12))] bg-[var(--surface-raised,#fafafa)] pl-8 pr-3 text-[13px] text-[var(--text-strong,#161616)] placeholder:text-[var(--text-muted,#808080)] outline-none transition-colors focus:border-black/25 focus:bg-[var(--surface-base,#ffffff)]"
               />
             </div>
-            <div className="inline-flex items-center gap-1 rounded-xl bg-neutral-100/80 p-1">
+            <div className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--surface-inset,#f2f2f2)] p-1">
               {(
                 [
                   { id: "all", label: "All" },
@@ -250,9 +250,9 @@ export function ModelCatalogModal({
                   type="button"
                   aria-pressed={filter === tab.id}
                   onClick={() => setFilter(tab.id)}
-                  className={`rounded-lg border-0 px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                  className={`rounded-[6px] border-0 px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
                     filter === tab.id
-                      ? "bg-white text-neutral-950 shadow-xs"
+                      ? "bg-[var(--surface-base,#ffffff)] text-[var(--text-strong,#161616)] shadow-xs"
                       : "bg-transparent text-neutral-500 hover:text-neutral-900"
                   }`}
                 >
@@ -315,10 +315,10 @@ export function ModelCatalogModal({
                               ? `${model.name}, not listed for this Google key`
                               : model.name
                           }
-                          className={`flex w-full items-center justify-between gap-3 rounded-xl border-0 px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                          className={`flex w-full items-center justify-between gap-3 rounded-[6px] border-0 px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                             isSelected
-                              ? "bg-neutral-100 text-neutral-950 font-semibold"
-                              : "text-neutral-800 hover:bg-neutral-50"
+                              ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
+                              : "text-[var(--text-strong,#161616)] hover:bg-[var(--surface-raised,#fafafa)]"
                           } ${
                             googleModelNotListed
                               ? "cursor-not-allowed opacity-55 hover:bg-transparent"
@@ -361,10 +361,10 @@ export function ModelCatalogModal({
                             key={`live:${section.providerId}:${item.id}`}
                             type="button"
                             onClick={() => onSelectDiscoveredModel(section.providerId!, item.id)}
-                            className={`flex w-full items-center justify-between gap-3 rounded-xl border-0 px-3 py-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                            className={`flex w-full items-center justify-between gap-3 rounded-[6px] border-0 px-2.5 py-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))] ${
                               isLiveSelected
-                                ? "bg-neutral-100 text-neutral-950 font-semibold"
-                                : "text-neutral-800 hover:bg-neutral-50"
+                                ? "bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)] font-medium"
+                                : "text-[var(--text-strong,#161616)] hover:bg-[var(--surface-raised,#fafafa)]"
                             }`}
                           >
                             <span className="min-w-0">

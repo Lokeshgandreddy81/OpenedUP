@@ -410,7 +410,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
               {isCategoryDropdownOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-full mt-1.5 z-50 w-36 overflow-hidden rounded-xl border-0 bg-white p-1 text-[12px] text-neutral-800 shadow-lg ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+                  className="absolute right-0 top-full mt-1.5 z-50 w-36 overflow-hidden rounded-[10px] border-0 bg-[var(--surface-base,#ffffff)] p-1 space-y-0.5 text-[12px] text-[var(--text-weak,#5c5c5c)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] animate-in fade-in zoom-in-95 duration-100"
                 >
                   {CATEGORIES.map((cat) => (
                     <button
@@ -421,10 +421,10 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                         setSelectedCategory(cat.id);
                         setIsCategoryDropdownOpen(false);
                       }}
-                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition border-0 cursor-pointer ${
+                      className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left transition border-0 cursor-pointer ${
                         selectedCategory === cat.id
-                          ? "bg-neutral-100 font-medium text-neutral-950"
-                          : "text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900"
+                          ? "bg-[var(--surface-inset,#f2f2f2)] font-medium text-[var(--text-strong,#161616)]"
+                          : "text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)]"
                       }`}
                     >
                       <span>{cat.emoji}</span>
@@ -483,7 +483,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                 <div
                   role="menu"
                   aria-labelledby="feedback-visibility"
-                  className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border-0 bg-white p-1 shadow-lg ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-100"
+                  className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-[10px] border-0 bg-[var(--surface-base,#ffffff)] p-1 space-y-0.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] animate-in fade-in zoom-in-95 duration-100"
                 >
                   {(
                     [
@@ -623,13 +623,13 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                 </button>
 
                 {isEmojiPickerOpen && (
-                  <div className="absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1 rounded-xl border border-black/[0.08] bg-white p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.1)] animate-in fade-in zoom-in-95 duration-100">
+                  <div className="absolute left-0 top-full mt-1.5 z-50 flex items-center gap-1 rounded-[10px] border-0 bg-[var(--surface-base,#ffffff)] p-1 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] animate-in fade-in zoom-in-95 duration-100">
                     {QUICK_EMOJIS.map((em) => (
                       <button
                         key={em}
                         type="button"
                         onClick={() => handleInsertEmoji(em)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[14px] hover:bg-neutral-100 border-0 cursor-pointer"
+                        className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[14px] hover:bg-[var(--surface-inset,#f2f2f2)] border-0 cursor-pointer"
                       >
                         {em}
                       </button>
@@ -746,24 +746,27 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                             <MoreHorizontal size={15} />
                           </button>
 
-                          {/* Linear-Style Context Menu (Matching Screenshot 2 exactly) */}
+                          {/* Context Menu */}
                           {isMenuOpen && (
                             <div
                               role="menu"
-                              className="absolute right-0 top-full mt-1.5 z-50 w-52 overflow-hidden rounded-2xl border border-black/[0.08] bg-white p-1.5 text-[13px] text-neutral-800 shadow-[0_12px_32px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] animate-in fade-in zoom-in-95 duration-100"
+                              className="absolute right-0 top-full mt-1.5 z-50 w-52 overflow-hidden rounded-[10px] border-0 bg-[var(--surface-base,#ffffff)] p-1 space-y-0.5 text-[12px] text-[var(--text-weak,#5c5c5c)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] animate-in fade-in zoom-in-95 duration-100"
                             >
                               {/* 1. Update on > */}
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => handleFocusReply(item.id)}
-                                className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-neutral-950 border-0 cursor-pointer"
+                                className="flex w-full items-center justify-between rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] transition hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 cursor-pointer"
                               >
                                 <div className="flex items-center gap-2.5">
-                                  <Clock size={15} className="text-neutral-500" />
+                                  <Clock size={14} className="text-[var(--text-muted,#808080)]" />
                                   <span>Update on</span>
                                 </div>
-                                <ChevronRight size={13} className="text-neutral-400" />
+                                <ChevronRight
+                                  size={13}
+                                  className="text-[var(--text-muted,#808080)]"
+                                />
                               </button>
 
                               {/* 2. Post an update... */}
@@ -771,9 +774,12 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                                 type="button"
                                 role="menuitem"
                                 onClick={() => handleFocusReply(item.id)}
-                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-neutral-950 border-0 cursor-pointer"
+                                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] transition hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 cursor-pointer"
                               >
-                                <CalendarPlus size={15} className="text-neutral-500" />
+                                <CalendarPlus
+                                  size={14}
+                                  className="text-[var(--text-muted,#808080)]"
+                                />
                                 <span>Post an update...</span>
                               </button>
 
@@ -783,16 +789,19 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                                   type="button"
                                   role="menuitem"
                                   onClick={() => handleToggleStatus(item.id, item.status)}
-                                  className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-neutral-950 border-0 cursor-pointer"
+                                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] transition hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 cursor-pointer"
                                 >
                                   {item.status === "resolved" ? (
                                     <>
-                                      <RotateCcw size={15} className="text-amber-500" />
+                                      <RotateCcw size={14} className="text-amber-500" />
                                       <span>Reopen discussion</span>
                                     </>
                                   ) : (
                                     <>
-                                      <CheckCheck size={15} className="text-neutral-500" />
+                                      <CheckCheck
+                                        size={14}
+                                        className="text-[var(--text-muted,#808080)]"
+                                      />
                                       <span>Resolve comment</span>
                                     </>
                                   )}
@@ -804,9 +813,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                                 type="button"
                                 role="menuitem"
                                 onClick={() => handleGetLink(item.id)}
-                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-neutral-950 border-0 cursor-pointer"
+                                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] transition hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 cursor-pointer"
                               >
-                                <Link2 size={15} className="text-neutral-500" />
+                                <Link2 size={14} className="text-[var(--text-muted,#808080)]" />
                                 <span>
                                   {copiedLinkId === item.id ? "Link copied!" : "Get link"}
                                 </span>
@@ -817,13 +826,16 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                                 type="button"
                                 role="menuitem"
                                 onClick={() => handleCopyIdentifier(item.id)}
-                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-neutral-950 border-0 cursor-pointer"
+                                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] transition hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 cursor-pointer"
                               >
-                                <CircleUser size={15} className="text-neutral-500" />
+                                <CircleUser
+                                  size={14}
+                                  className="text-[var(--text-muted,#808080)]"
+                                />
                                 <span>{copiedId === item.id ? "Copied!" : "Copy identifier"}</span>
                               </button>
 
-                              <div className="my-1 border-t border-neutral-100" />
+                              <div className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
 
                               {/* 6. Edit reply */}
                               <button
@@ -834,9 +846,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                                   setEditingId(item.id);
                                   setEditText(item.message);
                                 }}
-                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-neutral-950 border-0 cursor-pointer"
+                                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] transition hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 cursor-pointer"
                               >
-                                <SquarePen size={15} className="text-neutral-500" />
+                                <SquarePen size={14} className="text-[var(--text-muted,#808080)]" />
                                 <span>Edit reply</span>
                               </button>
 
@@ -846,9 +858,9 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onBack }) => {
                                   type="button"
                                   role="menuitem"
                                   onClick={() => handleDeleteFeedback(item.id)}
-                                  className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-neutral-700 transition hover:bg-neutral-100/80 hover:text-rose-600 border-0 cursor-pointer"
+                                  className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] transition hover:bg-[var(--surface-raised,#fafafa)] hover:text-rose-600 border-0 cursor-pointer"
                                 >
-                                  <Trash2 size={15} className="text-neutral-500" />
+                                  <Trash2 size={14} className="text-[var(--text-muted,#808080)]" />
                                   <span>Delete</span>
                                 </button>
                               )}

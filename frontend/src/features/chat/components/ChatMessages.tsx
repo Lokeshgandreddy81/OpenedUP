@@ -1433,7 +1433,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                               <div
                                 role="menu"
                                 aria-label="Response actions"
-                                className="absolute left-0 bottom-full mb-1.5 z-40 w-48 rounded-xl bg-white p-1 shadow-xl ring-1 ring-black/[0.06] text-[12px] text-neutral-700 animate-in fade-in zoom-in-95 duration-100"
+                                className="absolute left-0 bottom-full mb-1.5 z-40 w-48 rounded-[10px] bg-[var(--surface-base,#ffffff)] p-1 space-y-0.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] text-[12px] text-[var(--text-weak,#5c5c5c)] animate-in fade-in zoom-in-95 duration-100"
                               >
                                 {message.canSaveArtifact !== false && onSaveArtifact && (
                                   <button
@@ -1460,11 +1460,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                         setSavingArtifactId(null);
                                       }
                                     }}
-                                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 hover:bg-neutral-100/80 hover:text-neutral-950 border-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                    className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                                   >
                                     <span className="flex items-center gap-2">
                                       {savedArtifactIds.has(message.id) ? (
-                                        <Check size={13} className="text-neutral-900" />
+                                        <Check
+                                          size={13}
+                                          className="text-[var(--text-strong,#161616)]"
+                                        />
                                       ) : (
                                         <BookmarkPlus size={13} />
                                       )}
@@ -1487,7 +1490,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                       setOpenMoreMenuId(null);
                                       onForkFromMessage(message.id);
                                     }}
-                                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 hover:bg-neutral-100/80 hover:text-neutral-950 border-0 disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                    className="w-full flex items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                                   >
                                     <GitBranch size={13} strokeWidth={1.75} />
                                     <span>
@@ -1502,7 +1505,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                     {((message.canSaveArtifact !== false &&
                                       Boolean(onSaveArtifact)) ||
                                       Boolean(onForkFromMessage)) && (
-                                      <div className="my-1 border-t border-neutral-100" />
+                                      <div className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
                                     )}
                                     <button
                                       type="button"
@@ -1515,14 +1518,17 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                         );
                                         setOpenMoreMenuId(null);
                                       }}
-                                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 hover:bg-neutral-100/80 hover:text-neutral-950 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                      className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                                     >
                                       <span className="flex items-center gap-2">
                                         <ThumbsUp size={13} strokeWidth={1.75} />
                                         <span>Helpful</span>
                                       </span>
                                       {message.feedback === "up" && (
-                                        <Check size={12} className="text-neutral-900" />
+                                        <Check
+                                          size={12}
+                                          className="text-[var(--text-strong,#161616)]"
+                                        />
                                       )}
                                     </button>
                                     <button
@@ -1536,14 +1542,17 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                                         );
                                         setOpenMoreMenuId(null);
                                       }}
-                                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 hover:bg-neutral-100/80 hover:text-neutral-950 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                      className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
                                     >
                                       <span className="flex items-center gap-2">
                                         <ThumbsDown size={13} strokeWidth={1.75} />
                                         <span>Not helpful</span>
                                       </span>
                                       {message.feedback === "down" && (
-                                        <Check size={12} className="text-neutral-900" />
+                                        <Check
+                                          size={12}
+                                          className="text-[var(--text-strong,#161616)]"
+                                        />
                                       )}
                                     </button>
                                   </>

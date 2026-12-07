@@ -97,15 +97,15 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-5 shadow-2xl text-neutral-900"
+        className="w-full max-w-md rounded-[12px] border-0 bg-[var(--surface-base,#ffffff)] p-5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_16px_40px_rgba(0,0,0,0.14)] text-[var(--text-strong,#161616)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
-            <CalendarClock size={18} className="text-neutral-700" />
+            <CalendarClock size={18} className="text-[var(--text-weak,#5c5c5c)]" />
             <h2
               id="quick-schedule-title"
-              className="font-serif text-xl font-medium text-neutral-950"
+              className="font-serif text-xl font-medium text-[var(--text-strong,#161616)]"
             >
               Schedule prompt
             </h2>
@@ -114,7 +114,7 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close schedule modal"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 border-0 bg-transparent"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[var(--text-muted,#808080)] hover:bg-[var(--surface-inset,#f2f2f2)] hover:text-[var(--text-strong,#161616)] border-0 bg-transparent"
           >
             <X size={16} />
           </button>
@@ -122,32 +122,32 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3 text-xs">
           <label className="block space-y-1">
-            <span className="font-medium text-neutral-700">Name</span>
+            <span className="font-medium text-[var(--text-weak,#5c5c5c)]">Name</span>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Daily architecture digest"
-              className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-xs text-neutral-900 focus:border-neutral-400 focus:outline-none"
+              className="w-full rounded-[6px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.12))] bg-[var(--surface-raised,#fafafa)] px-3 py-2 text-xs text-[var(--text-strong,#161616)] focus:border-black/25 focus:bg-[var(--surface-base,#ffffff)] focus:outline-none"
             />
           </label>
           <label className="block space-y-1">
-            <span className="font-medium text-neutral-700">Prompt</span>
+            <span className="font-medium text-[var(--text-weak,#5c5c5c)]">Prompt</span>
             <textarea
               rows={3}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="What should Sara run automatically?"
-              className="w-full resize-none rounded-xl border border-neutral-200 px-3 py-2 text-xs text-neutral-900 focus:border-neutral-400 focus:outline-none"
+              className="w-full resize-none rounded-[6px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.12))] bg-[var(--surface-raised,#fafafa)] px-3 py-2 text-xs text-[var(--text-strong,#161616)] focus:border-black/25 focus:bg-[var(--surface-base,#ffffff)] focus:outline-none"
             />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block space-y-1">
-              <span className="font-medium text-neutral-700">Cadence</span>
+              <span className="font-medium text-[var(--text-weak,#5c5c5c)]">Cadence</span>
               <select
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value as TaskFrequency)}
-                className="w-full rounded-xl border border-neutral-200 bg-white px-2.5 py-2 text-xs text-neutral-900 focus:border-neutral-400 focus:outline-none"
+                className="w-full rounded-[6px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.12))] bg-[var(--surface-raised,#fafafa)] px-2.5 py-2 text-xs text-[var(--text-strong,#161616)] focus:border-black/25 focus:bg-[var(--surface-base,#ffffff)] focus:outline-none"
               >
                 <option value="daily">Daily</option>
                 <option value="weekdays">Weekdays</option>
@@ -156,12 +156,12 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
               </select>
             </label>
             <label className="block space-y-1">
-              <span className="font-medium text-neutral-700">Time</span>
+              <span className="font-medium text-[var(--text-weak,#5c5c5c)]">Time</span>
               <input
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="w-full rounded-xl border border-neutral-200 px-2.5 py-2 text-xs text-neutral-900 tabular-nums focus:border-neutral-400 focus:outline-none"
+                className="w-full rounded-[6px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.12))] bg-[var(--surface-raised,#fafafa)] px-2.5 py-2 text-xs text-[var(--text-strong,#161616)] tabular-nums focus:border-black/25 focus:bg-[var(--surface-base,#ffffff)] focus:outline-none"
               />
             </label>
           </div>
@@ -179,7 +179,7 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
               <span>Scheduled run created.</span>
             </p>
           )}
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-neutral-100">
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]">
             {onOpenScheduledTab ? (
               <button
                 type="button"
@@ -187,7 +187,7 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
                   onClose();
                   onOpenScheduledTab();
                 }}
-                className="text-xs font-medium text-neutral-600 hover:text-neutral-900 border-0 bg-transparent p-0"
+                className="text-xs font-medium text-[var(--text-weak,#5c5c5c)] hover:text-[var(--text-strong,#161616)] border-0 bg-transparent p-0"
               >
                 Open Scheduled tab
               </button>
@@ -198,14 +198,14 @@ export const QuickScheduleModal: React.FC<QuickScheduleModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-full border border-neutral-200 bg-white px-3.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+                className="rounded-[6px] border-[0.5px] border-[var(--border-weak,rgba(0,0,0,0.12))] bg-[var(--surface-base,#ffffff)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-inset,#f2f2f2)] hover:text-[var(--text-strong,#161616)]"
               >
                 Close
               </button>
               <button
                 type="submit"
                 disabled={saving || saved}
-                className="rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 border-0"
+                className="rounded-[6px] bg-[var(--text-strong,#161616)] px-4 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 border-0"
               >
                 {saving ? "Saving…" : saved ? "Scheduled" : "Create schedule"}
               </button>
