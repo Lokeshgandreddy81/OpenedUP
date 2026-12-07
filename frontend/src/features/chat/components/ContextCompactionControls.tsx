@@ -20,7 +20,7 @@ export function ContextCompactionControls(props: ContextCompactionControlsProps)
     return (
       <div
         data-testid="context-compaction-controls"
-        className="mx-auto mb-2 flex min-h-8 w-full items-center gap-2 rounded-[8px] bg-[#fafafa] px-2.5 py-1 text-[13px] text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+        className="mx-auto mb-2 flex min-h-8 w-full items-center gap-2 rounded-[8px] bg-[var(--surface-raised,#fafafa)] px-2.5 py-1 text-[13px] text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
       >
         <span role="status" aria-live="polite" className="flex min-w-0 items-center gap-2">
           <SubagentProgressIndicator />
@@ -42,16 +42,19 @@ export function ContextCompactionControls(props: ContextCompactionControlsProps)
   return (
     <div
       data-testid="context-compaction-controls"
-      className="mx-auto mb-2 flex min-h-8 w-full items-center gap-2 rounded-[8px] bg-[#fafafa] px-2.5 py-1 text-[13px] text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+      className="mx-auto mb-2 flex min-h-8 w-full items-center gap-2 rounded-[8px] bg-[var(--surface-raised,#fafafa)] px-2.5 py-1 text-[13px] text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
     >
       <span role="status" aria-live="polite" className="flex min-w-0 items-center gap-2">
-        <CircleAlert aria-hidden="true" className="size-3.5 shrink-0 text-[#808080]" />
+        <CircleAlert
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-[var(--text-muted,#808080)]"
+        />
         <span>Context is getting close to its limit</span>
       </span>
       <button
         type="button"
         onClick={props.onCompact}
-        className={`${OPENCODE_QUESTION_GHOST_BTN} ml-auto shrink-0 px-2 py-0.5 text-[12px] text-[#161616]`}
+        className={`${OPENCODE_QUESTION_GHOST_BTN} ml-auto shrink-0 px-2 py-0.5 text-[12px] text-[var(--text-strong,#161616)]`}
       >
         Compact context
       </button>

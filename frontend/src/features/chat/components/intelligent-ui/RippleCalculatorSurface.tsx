@@ -103,7 +103,7 @@ export const RippleCalculatorSurface: React.FC<{
   return (
     <section className="my-5 space-y-4 py-4" aria-label={data.title} data-ripple-calculator>
       <header className="space-y-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5c5c5c]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-weak,#5c5c5c)]">
           Interactive tool
         </p>
         <h2 className="font-serif text-[22px] leading-tight tracking-[-0.02em] text-neutral-950 sm:text-[26px]">
@@ -205,7 +205,7 @@ export const RippleCalculatorSurface: React.FC<{
             Enter values within the shown ranges.
           </span>
         ) : (
-          <output className="font-serif text-[26px] tabular-nums tracking-tight text-[#161616]">
+          <output className="font-serif text-[26px] tabular-nums tracking-tight text-[var(--text-strong,#161616)]">
             {formatCalculatorResult(result)}
           </output>
         )}
@@ -262,7 +262,7 @@ export const RippleCalculatorSurface: React.FC<{
           onClick={() => {
             openScenarioEditor({ kind: "save" }, nextScenarioName(savedScenarios));
           }}
-          className="inline-flex min-h-8 items-center rounded-full bg-[#f2f2f2] px-3 py-1 text-[12px] font-medium text-[#161616] transition-colors hover:bg-[#242424] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+          className="inline-flex min-h-8 items-center rounded-full bg-[var(--surface-inset,#f2f2f2)] px-3 py-1 text-[12px] font-medium text-[var(--text-strong,#161616)] transition-colors hover:bg-[#242424] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
         >
           Save scenario
         </button>
@@ -364,7 +364,7 @@ export const RippleCalculatorSurface: React.FC<{
                           <span className="text-[13px] text-neutral-600">{data.resultLabel}</span>
                           <output
                             aria-label={`${data.resultLabel} for ${scenario.name}`}
-                            className="font-serif text-[20px] tabular-nums text-[#161616]"
+                            className="font-serif text-[20px] tabular-nums text-[var(--text-strong,#161616)]"
                           >
                             {formatCalculatorResult(scenarioResult)}
                           </output>
@@ -448,7 +448,7 @@ export const RippleCalculatorSurface: React.FC<{
                         setValues({ ...scenario.values });
                         setStatusMessage(`Restored scenario ${scenario.name}.`);
                       }}
-                      className="min-h-11 rounded-full bg-[#f2f2f2] px-3 py-2 text-xs font-medium text-[#161616] transition-colors hover:bg-[#242424] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] sm:min-h-8 sm:px-2.5 sm:py-1"
+                      className="min-h-11 rounded-full bg-[var(--surface-inset,#f2f2f2)] px-3 py-2 text-xs font-medium text-[var(--text-strong,#161616)] transition-colors hover:bg-[#242424] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] sm:min-h-8 sm:px-2.5 sm:py-1"
                     >
                       Restore
                     </button>

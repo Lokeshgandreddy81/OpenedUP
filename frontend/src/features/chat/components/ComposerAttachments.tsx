@@ -136,7 +136,7 @@ const AttachmentSidePreviewPanel: React.FC<AttachmentSidePreviewPanelProps> = ({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto bg-[#fafafa]">
+      <div className="min-h-0 flex-1 overflow-auto bg-[var(--surface-raised,#fafafa)]">
         {showPdfFrame ? (
           <iframe
             src={file.previewUrl}
@@ -203,7 +203,7 @@ export const ComposerAttachments: React.FC<ComposerAttachmentsProps> = ({
           return (
             <div
               key={file.id}
-              className="group/chip relative inline-flex w-[184px] max-w-full shrink-0 flex-col rounded-lg border border-[#e5e5e5] bg-[#f5f5f5] px-3 py-2 text-left transition-colors hover:bg-[#eeeeee]"
+              className="group/chip relative inline-flex w-[184px] max-w-full shrink-0 flex-col rounded-lg border border-[var(--border-weak,#e5e5e5)] bg-[var(--surface-inset,#f5f5f5)] px-3 py-2 text-left transition-colors hover:bg-[#eeeeee]"
             >
               <button
                 type="button"
@@ -256,7 +256,7 @@ export const ComposerAttachments: React.FC<ComposerAttachmentsProps> = ({
 
         {isReadingFiles && (
           <div
-            className="inline-flex items-center gap-2 rounded-lg border border-[#e5e5e5] bg-[#f5f5f5] px-3 py-2 text-[12px] text-neutral-600 tabular-nums"
+            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-weak,#e5e5e5)] bg-[var(--surface-inset,#f5f5f5)] px-3 py-2 text-[12px] text-neutral-600 tabular-nums"
             role="status"
           >
             <LoaderCircle size={13} className="animate-spin text-neutral-500" />

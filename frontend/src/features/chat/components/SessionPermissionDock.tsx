@@ -94,42 +94,42 @@ export const SessionPermissionDock: React.FC<SessionPermissionDockProps> = ({
       >
         <div className="flex flex-col gap-1">
           <div className="flex min-h-[24px] flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[13px] font-[440] text-[#5c5c5c]">
+            <div className="flex items-center gap-1.5 text-[13px] font-[440] text-[var(--text-weak,#5c5c5c)]">
               <ShieldAlert
                 size={14}
                 strokeWidth={1.8}
-                className="shrink-0 text-[#808080]"
+                className="shrink-0 text-[var(--text-muted,#808080)]"
                 aria-hidden="true"
               />
               <span>Permission required</span>
             </div>
             {metaParts && (
-              <span className="text-[12px] font-[440] text-[#808080] tabular-nums">
+              <span className="text-[12px] font-[440] text-[var(--text-muted,#808080)] tabular-nums">
                 {metaParts}
               </span>
             )}
           </div>
 
           <div className="flex flex-wrap items-baseline gap-2 pt-0.5">
-            <h4 className="text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[#161616]">
+            <h4 className="text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[var(--text-strong,#161616)]">
               {request.title}
             </h4>
             {request.target ? (
-              <code className="rounded-[5px] bg-[#fafafa] px-1.5 py-0.5 font-mono text-[12px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] [overflow-wrap:anywhere]">
+              <code className="rounded-[5px] bg-[var(--surface-raised,#fafafa)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--text-strong,#161616)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] [overflow-wrap:anywhere]">
                 {request.target}
               </code>
             ) : null}
           </div>
 
           {request.summary ? (
-            <p className="text-[13px] font-[440] leading-[1.5] text-[#5c5c5c] [overflow-wrap:anywhere]">
+            <p className="text-[13px] font-[440] leading-[1.5] text-[var(--text-weak,#5c5c5c)] [overflow-wrap:anywhere]">
               {request.summary}
             </p>
           ) : null}
         </div>
 
         {request.details && request.details.length > 0 && (
-          <div className="flex flex-col gap-1 rounded-[6px] bg-[#fafafa] px-2.5 py-2 text-[12px] font-[440] leading-[1.4] text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
+          <div className="flex flex-col gap-1 rounded-[6px] bg-[var(--surface-raised,#fafafa)] px-2.5 py-2 text-[12px] font-[440] leading-[1.4] text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
             {request.details.map((detail, idx) => (
               <div key={`${detail}-${idx}`} className="[overflow-wrap:anywhere]">
                 {detail}

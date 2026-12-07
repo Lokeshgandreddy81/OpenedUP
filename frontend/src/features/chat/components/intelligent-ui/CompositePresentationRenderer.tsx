@@ -366,7 +366,9 @@ const QuestionnaireBlockView: React.FC<{
       <OpenCodeQuestionCard
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2 px-1">
-            <span className="text-[12px] font-[440] text-[#808080]">Select one answer</span>
+            <span className="text-[12px] font-[440] text-[var(--text-muted,#808080)]">
+              Select one answer
+            </span>
             <button
               type="button"
               disabled={!selectedChoice || !onSelectSuggestion}
@@ -383,13 +385,15 @@ const QuestionnaireBlockView: React.FC<{
       >
         <div className="flex flex-col gap-1">
           <div className="flex min-h-[24px] items-center justify-between gap-3">
-            <p className="text-[13px] font-[440] text-[#5c5c5c]">A quick question</p>
+            <p className="text-[13px] font-[440] text-[var(--text-weak,#5c5c5c)]">
+              A quick question
+            </p>
           </div>
-          <h3 className="text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[#161616]">
+          <h3 className="text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[var(--text-strong,#161616)]">
             {block.question}
           </h3>
           {block.description && (
-            <p className="text-[13px] font-[440] leading-[1.45] text-[#808080]">
+            <p className="text-[13px] font-[440] leading-[1.45] text-[var(--text-muted,#808080)]">
               {block.description}
             </p>
           )}
@@ -466,7 +470,7 @@ const InteractivePlanBlock: React.FC<{
                 // Ignore clipboard errors in restricted contexts.
               }
             }}
-            className="inline-flex min-h-7 items-center gap-1 rounded-full border-0 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-[#e7e7e7] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+            className="inline-flex min-h-7 items-center gap-1 rounded-full border-0 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-[var(--surface-inset,#e7e7e7)] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
           >
             {copiedPlan ? (
               <Check size={12} strokeWidth={2} aria-hidden="true" />
@@ -517,7 +521,7 @@ const InteractivePlanBlock: React.FC<{
                       );
                     }}
                     aria-label={`Ask Sara to break down ${step.title}`}
-                    className="rounded-full border-0 bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-[#f2f2f2] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+                    className="rounded-full border-0 bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-[var(--surface-inset,#f2f2f2)] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
                   >
                     Break down
                   </button>

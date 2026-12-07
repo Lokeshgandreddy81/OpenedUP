@@ -5,12 +5,15 @@ import { ChartVisualRenderer } from "./ChartVisualRenderer";
 import { CompositePresentationRenderer } from "./CompositePresentationRenderer";
 import { ExecutionPipelineRenderer } from "./ExecutionPipelineRenderer";
 import { GanttChartRenderer } from "./GanttChartRenderer";
-import { MermaidRenderer } from "./MermaidRenderer";
 import { ProcessLifecycleRenderer } from "./ProcessLifecycleRenderer";
 import { RippleCalculatorSurface } from "./RippleCalculatorSurface";
 import { ComparisonTableSurface } from "../../comparison-workspace/ComparisonTableSurface";
 import { resolveIntelligentUi, type VisualIssue } from "./intelligentUiResolution";
 import { createInteractiveUiStateKey, type InteractiveUiMessageScope } from "./interactiveUiState";
+
+const MermaidRenderer = React.lazy(() =>
+  import("./MermaidRenderer").then((m) => ({ default: m.MermaidRenderer }))
+);
 
 interface IntelligentUiDispatcherProps {
   payload: unknown;
@@ -67,7 +70,15 @@ const IntelligentUiDispatcherContent: React.FC<IntelligentUiDispatcherProps> = (
   );
   return (
     <>
-      {visual}
+      <React.Suspense
+        fallback={
+          <p className="my-3 text-center text-sm text-[var(--text-muted,#808080)]">
+            Rendering diagram...
+          </p>
+        }
+      >
+        {visual}
+      </React.Suspense>
       {resolution.warnings.length > 0 && resolution.payload.type !== "gantt" && (
         <ValidationNotice issues={resolution.warnings} />
       )}

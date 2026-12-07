@@ -30,7 +30,7 @@ export function SubagentProgressIndicator({ testId }: SubagentProgressIndicatorP
       height="16"
       viewBox="0 0 16 16"
       fill="currentColor"
-      className="opencode-radar-spinner shrink-0 text-[#808080]"
+      className="opencode-radar-spinner shrink-0 text-[var(--text-muted,#808080)]"
     >
       {RADAR_DOTS.map((dot) => (
         <rect

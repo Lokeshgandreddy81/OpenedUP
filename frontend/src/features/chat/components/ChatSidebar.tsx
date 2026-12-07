@@ -20,6 +20,9 @@ import {
   CircleStop,
   Download,
   X,
+  ChevronRight,
+  ChevronDown,
+  Folder,
 } from "lucide-react";
 import type { ConversationSearchHit } from "@charan-interiors/contracts";
 import type { ChatConversation } from "./chatTypes";
@@ -50,7 +53,7 @@ function renderHighlightedSegments(
 const ProjectsIcon: React.FC<{ size?: number; strokeWidth?: number; className?: string }> = ({
   size = 14,
   strokeWidth = 1.6,
-  className = "text-[#737373] shrink-0",
+  className = "text-[var(--text-muted,#737373)] shrink-0",
 }) => (
   <svg
     width={size}
@@ -88,6 +91,12 @@ interface ChatSidebarProps {
   onStopRun?: (runKey: string) => void;
   onOpenScheduledTasks?: () => void;
   onOpenQuickSwitcher?: () => void;
+  projectGroups?: ReadonlyArray<{
+    id: string;
+    name: string;
+    colorTag?: string;
+    sessions: ReadonlyArray<{ id: string; title: string }>;
+  }>;
   remoteSearchResults?: readonly ConversationSearchHit[];
   isSearchingRemote?: boolean;
   onSearchQueryChange?: (query: string) => void;
@@ -157,8 +166,8 @@ export const ActiveRunsTray: React.FC<{
               key={run.runKey}
               className={`group relative flex min-h-11 md:min-h-0 md:h-[30px] min-w-0 items-center justify-between rounded-[7px] px-2 text-[13px] leading-[18px] transition-colors duration-150 ${
                 run.runKey === activeRunKey
-                  ? "bg-[#e7e7e7] text-[#171717] font-medium"
-                  : "text-[#737373] hover:bg-[#f0f0f0] hover:text-[#171717]"
+                  ? "bg-[var(--surface-inset,#e7e7e7)] text-[var(--text-strong,#171717)] font-medium"
+                  : "text-[var(--text-muted,#737373)] hover:bg-[var(--surface-inset,#f0f0f0)] hover:text-[var(--text-strong,#171717)]"
               }`}
             >
               <button
@@ -220,6 +229,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     onStopRun,
     onOpenScheduledTasks,
     onOpenQuickSwitcher,
+    projectGroups = [],
     remoteSearchResults,
     isSearchingRemote = false,
     onSearchQueryChange,
@@ -239,6 +249,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
     const [searchQuery, setSearchQuery] = useState("");
     const [pinnedExpanded, setPinnedExpanded] = useState(true);
     const [recentExpanded, setRecentExpanded] = useState(true);
+    const [workspacesExpanded, setWorkspacesExpanded] = useState(true);
+    const [expandedProjectIds, setExpandedProjectIds] = useState<Record<string, boolean>>({});
     const onSearchQueryChangeRef = useRef(onSearchQueryChange);
     onSearchQueryChangeRef.current = onSearchQueryChange;
 
@@ -384,17 +396,19 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           aria-haspopup="menu"
           aria-expanded={accountMenuOpen}
           aria-label={`Account menu for ${accountLabel}`}
-          className={`flex items-center border-0 bg-transparent transition-colors hover:bg-[#f0f0f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
+          className={`flex items-center border-0 bg-transparent transition-colors hover:bg-[var(--surface-inset,#f0f0f0)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer ${
             placement === "rail"
               ? "h-[30px] w-[30px] justify-center rounded-[7px] p-0"
               : "h-10 w-full justify-start gap-2.5 rounded-[7px] px-2 text-left"
           }`}
         >
-          <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[#e7e7e7] text-[11px] font-medium tracking-wide text-[#262626] ring-1 ring-black/[0.06]">
+          <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--surface-inset,#e7e7e7)] text-[11px] font-medium tracking-wide text-[#262626] ring-1 ring-black/[0.06]">
             {accountInitial}
           </span>
           {placement === "mobile" && (
-            <span className="truncate text-[13px] font-normal text-[#737373]">Account</span>
+            <span className="truncate text-[13px] font-normal text-[var(--text-muted,#737373)]">
+              Account
+            </span>
           )}
         </button>
         {accountMenuOpen && (
@@ -513,7 +527,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
         {/* ─── PERMANENT PRIMARY RAIL (46px) — Unified #fafafa OpenCode surface ─── */}
         <div
           data-testid="primary-navigation-rail"
-          className="hidden md:flex h-full w-[46px] shrink-0 flex-col items-center gap-1 border-r border-[#efefef] bg-[#fafafa] py-3 select-none z-[100]"
+          className="hidden md:flex h-full w-[46px] shrink-0 flex-col items-center gap-1 border-r border-[#efefef] bg-[var(--surface-raised,#fafafa)] py-3 select-none z-[100]"
         >
           {railItems.map((item) => {
             const Icon = item.icon;
@@ -527,8 +541,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                 data-tooltip={item.label}
                 className={`group relative flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/40 ${
                   isActiveRail
-                    ? "bg-[#e7e7e7] text-[#171717]"
-                    : "text-[#737373] hover:bg-[#f0f0f0] hover:text-[#171717]"
+                    ? "bg-[var(--surface-inset,#e7e7e7)] text-[var(--text-strong,#171717)]"
+                    : "text-[var(--text-muted,#737373)] hover:bg-[var(--surface-inset,#f0f0f0)] hover:text-[var(--text-strong,#171717)]"
                 }`}
               >
                 <Icon size={15} strokeWidth={1.6} />
@@ -549,7 +563,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
           <aside
             ref={sidebarRef}
             aria-label="Chat history"
-            className="absolute inset-y-0 left-0 z-40 flex h-full w-[248px] min-w-[248px] max-w-[248px] shrink-0 flex-col border-r border-[#ebebeb] bg-[#fafafa] py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 md:static md:w-[248px] md:border-r-0 md:bg-[#fafafa] md:shadow-none"
+            className="absolute inset-y-0 left-0 z-40 flex h-full w-[248px] min-w-[248px] max-w-[248px] shrink-0 flex-col border-r border-[var(--border-weak,#ebebeb)] bg-[var(--surface-raised,#fafafa)] py-3 select-none shadow-[12px_0_36px_-28px_rgba(0,0,0,0.12)] transition-all duration-150 md:static md:w-[248px] md:border-r-0 md:bg-[var(--surface-raised,#fafafa)] md:shadow-none"
           >
             {/* Workspace navigation matching OpenCode flat icon+label stack with Collapse aligned on row 1 */}
             <nav aria-label="Workspace navigation" className="px-2 flex flex-col gap-0.5 shrink-0">
@@ -560,12 +574,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     onSelectView?.("chat");
                     onNewChat();
                   }}
-                  className="group min-w-0 flex-1 min-h-11 md:min-h-0 md:h-[30px] flex items-center gap-2.5 px-2 rounded-[7px] text-[13px] leading-[18px] font-normal text-[#737373] hover:text-[#171717] hover:bg-[#f0f0f0] transition-colors cursor-pointer border-0 text-left"
+                  className="group min-w-0 flex-1 min-h-11 md:min-h-0 md:h-[30px] flex items-center gap-2.5 px-2 rounded-[7px] text-[13px] leading-[18px] font-normal text-[var(--text-muted,#737373)] hover:text-[var(--text-strong,#171717)] hover:bg-[var(--surface-inset,#f0f0f0)] transition-colors cursor-pointer border-0 text-left"
                 >
                   <SquarePen
                     size={14.5}
                     strokeWidth={1.6}
-                    className="text-[#737373] group-hover:text-[#171717] transition-colors shrink-0"
+                    className="text-[var(--text-muted,#737373)] group-hover:text-[var(--text-strong,#171717)] transition-colors shrink-0"
                   />
                   <span className="truncate">New chat</span>
                 </button>
@@ -575,15 +589,19 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                   onClick={onToggleOpen}
                   title="Collapse sidebar"
                   aria-label="Collapse sidebar"
-                  className="flex min-h-11 min-w-11 md:min-h-0 md:min-w-0 md:h-[30px] md:w-[30px] shrink-0 items-center justify-center rounded-[7px] border-0 text-[#737373] transition-colors hover:bg-[#f0f0f0] hover:text-[#171717] cursor-pointer"
+                  className="flex min-h-11 min-w-11 md:min-h-0 md:min-w-0 md:h-[30px] md:w-[30px] shrink-0 items-center justify-center rounded-[7px] border-0 text-[var(--text-muted,#737373)] transition-colors hover:bg-[var(--surface-inset,#f0f0f0)] hover:text-[var(--text-strong,#171717)] cursor-pointer"
                 >
                   <PanelLeft size={15} strokeWidth={1.6} />
                 </button>
               </div>
 
               {isSearchOpen ? (
-                <div className="flex min-h-11 md:min-h-0 md:h-[30px] items-center gap-2 rounded-[7px] border border-[#e5e5e5] bg-white px-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus-within:border-[#d4d4d4]">
-                  <Search size={14} strokeWidth={1.6} className="text-[#8c8c8c] shrink-0" />
+                <div className="flex min-h-11 md:min-h-0 md:h-[30px] items-center gap-2 rounded-[7px] border border-[var(--border-weak,#e5e5e5)] bg-white px-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus-within:border-[var(--border-weak,#d4d4d4)]">
+                  <Search
+                    size={14}
+                    strokeWidth={1.6}
+                    className="text-[var(--text-muted,#8c8c8c)] shrink-0"
+                  />
                   <input
                     type="text"
                     autoFocus
@@ -598,7 +616,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                         setSearchQuery("");
                       }
                     }}
-                    className="w-full border-0 bg-transparent p-0 text-[13px] text-[#171717] placeholder:text-[#8c8c8c] outline-none"
+                    className="w-full border-0 bg-transparent p-0 text-[13px] text-[var(--text-strong,#171717)] placeholder:text-[var(--text-muted,#8c8c8c)] outline-none"
                   />
                   <button
                     type="button"
@@ -611,7 +629,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                       }
                     }}
                     aria-label={searchQuery ? "Clear search" : "Close search"}
-                    className="flex h-5 w-5 items-center justify-center rounded text-[#8c8c8c] hover:text-[#171717] cursor-pointer border-0 bg-transparent p-0"
+                    className="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted,#8c8c8c)] hover:text-[var(--text-strong,#171717)] cursor-pointer border-0 bg-transparent p-0"
                   >
                     <X size={13} strokeWidth={1.7} />
                   </button>
@@ -622,12 +640,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                   onClick={() => setIsSearchOpen(true)}
                   title="Search chats (⌘K)"
                   aria-label="Search chats"
-                  className="group w-full min-h-11 md:min-h-0 md:h-[30px] flex items-center gap-2.5 px-2 rounded-[7px] text-[13px] leading-[18px] font-normal text-[#737373] hover:text-[#171717] hover:bg-[#f0f0f0] transition-colors cursor-pointer border-0 text-left"
+                  className="group w-full min-h-11 md:min-h-0 md:h-[30px] flex items-center gap-2.5 px-2 rounded-[7px] text-[13px] leading-[18px] font-normal text-[var(--text-muted,#737373)] hover:text-[var(--text-strong,#171717)] hover:bg-[var(--surface-inset,#f0f0f0)] transition-colors cursor-pointer border-0 text-left"
                 >
                   <Search
                     size={14.5}
                     strokeWidth={1.6}
-                    className="text-[#737373] group-hover:text-[#171717] transition-colors shrink-0"
+                    className="text-[var(--text-muted,#737373)] group-hover:text-[var(--text-strong,#171717)] transition-colors shrink-0"
                   />
                   <span className="flex-1 truncate">Search chats</span>
                   {onOpenQuickSwitcher && (
@@ -657,15 +675,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     onClick={() => onSelectView?.(item.key)}
                     className={`group w-full min-h-11 md:min-h-0 md:h-[30px] flex items-center gap-2.5 px-2 rounded-[7px] text-[13px] leading-[18px] transition-colors cursor-pointer border-0 text-left ${
                       isNavActive
-                        ? "bg-[#e7e7e7] text-[#171717] font-medium"
-                        : "text-[#737373] hover:text-[#171717] hover:bg-[#f0f0f0] font-normal"
+                        ? "bg-[var(--surface-inset,#e7e7e7)] text-[var(--text-strong,#171717)] font-medium"
+                        : "text-[var(--text-muted,#737373)] hover:text-[var(--text-strong,#171717)] hover:bg-[var(--surface-inset,#f0f0f0)] font-normal"
                     }`}
                   >
                     <Icon
                       size={14.5}
                       strokeWidth={1.6}
                       className={`transition-colors shrink-0 ${
-                        isNavActive ? "text-[#171717]" : "text-[#737373] group-hover:text-[#171717]"
+                        isNavActive
+                          ? "text-[var(--text-strong,#171717)]"
+                          : "text-[var(--text-muted,#737373)] group-hover:text-[var(--text-strong,#171717)]"
                       }`}
                     />
                     <span>{item.label}</span>
@@ -685,7 +705,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
               <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-medium text-[#a3a3a3] select-none">
                 <span>{trimmedSearchQuery ? "Search results" : "Recents"}</span>
                 {trimmedSearchQuery && isSearchingRemote && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-normal text-[#8c8c8c]">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-normal text-[var(--text-muted,#8c8c8c)]">
                     <Loader2
                       size={11}
                       className="animate-spin motion-reduce:animate-none text-neutral-400 shrink-0"
@@ -700,7 +720,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                 {trimmedSearchQuery ? (
                   searchEntries.length === 0 ? (
                     <div
-                      className="px-2 py-2.5 text-[12.5px] text-[#737373] font-normal select-none"
+                      className="px-2 py-2.5 text-[12.5px] text-[var(--text-muted,#737373)] font-normal select-none"
                       role="status"
                     >
                       {isSearchingRemote
@@ -727,38 +747,38 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                           }}
                           className={`group w-full flex flex-col items-start gap-0.5 rounded-[7px] px-2 py-1.5 text-left transition-colors cursor-pointer border-0 outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-1 ${
                             isActive
-                              ? "bg-[#e7e7e7] text-[#171717]"
-                              : "text-[#525252] hover:bg-[#f0f0f0] hover:text-[#171717]"
+                              ? "bg-[var(--surface-inset,#e7e7e7)] text-[var(--text-strong,#171717)]"
+                              : "text-[var(--text-weak,#525252)] hover:bg-[var(--surface-inset,#f0f0f0)] hover:text-[var(--text-strong,#171717)]"
                           }`}
                         >
                           <div className="flex w-full min-w-0 items-center justify-between gap-1.5">
-                            <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-[18px] text-[#171717]">
+                            <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-[18px] text-[var(--text-strong,#171717)]">
                               {renderHighlightedSegments(
                                 entry.title,
                                 trimmedSearchQuery,
-                                "rounded-[2px] bg-black/[0.07] font-semibold text-[#171717]"
+                                "rounded-[2px] bg-black/[0.07] font-semibold text-[var(--text-strong,#171717)]"
                               )}
                             </span>
                             {entry.isPinned && (
                               <Pin
                                 size={11}
                                 strokeWidth={1.7}
-                                className="shrink-0 text-[#737373] fill-[#a3a3a3]/60"
+                                className="shrink-0 text-[var(--text-muted,#737373)] fill-[#a3a3a3]/60"
                                 aria-hidden="true"
                               />
                             )}
                           </div>
                           {entry.matchType === "message" && entry.snippet && (
-                            <p className="line-clamp-2 w-full break-words text-[11.5px] leading-[15px] text-[#737373]">
+                            <p className="line-clamp-2 w-full break-words text-[11.5px] leading-[15px] text-[var(--text-muted,#737373)]">
                               {entry.messageRole && (
-                                <span className="text-[#8c8c8c]">
+                                <span className="text-[var(--text-muted,#8c8c8c)]">
                                   {entry.messageRole === "user" ? "You: " : "Sara: "}
                                 </span>
                               )}
                               {renderHighlightedSegments(
                                 entry.snippet,
                                 trimmedSearchQuery,
-                                "font-medium text-[#171717]"
+                                "font-medium text-[var(--text-strong,#171717)]"
                               )}
                             </p>
                           )}
@@ -767,7 +787,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                     })
                   )
                 ) : conversations.every((conversation) => conversation.isArchived) ? (
-                  <div className="px-2 py-2.5 text-[12.5px] text-[#8c8c8c] font-normal select-none">
+                  <div className="px-2 py-2.5 text-[12.5px] text-[var(--text-muted,#8c8c8c)] font-normal select-none">
                     No recent chats
                   </div>
                 ) : (
@@ -783,8 +803,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                           aria-label={`Conversation: ${conv.title}`}
                           className={`group relative flex min-h-11 md:min-h-0 md:h-[30px] items-center justify-between rounded-[7px] px-2 text-[13px] leading-[18px] transition-colors select-none ${
                             isActive
-                              ? "bg-[#e7e7e7] text-[#171717] font-medium"
-                              : "text-[#737373] hover:text-[#171717] hover:bg-[#f0f0f0] font-normal"
+                              ? "bg-[var(--surface-inset,#e7e7e7)] text-[var(--text-strong,#171717)] font-medium"
+                              : "text-[var(--text-muted,#737373)] hover:text-[var(--text-strong,#171717)] hover:bg-[var(--surface-inset,#f0f0f0)] font-normal"
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1 pr-1">
@@ -862,7 +882,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                               <Pin
                                 size={11}
                                 strokeWidth={1.7}
-                                className="hidden sm:block text-[#737373] fill-[#a3a3a3]/60 shrink-0 sm:group-hover:hidden sm:group-focus-within:hidden"
+                                className="hidden sm:block text-[var(--text-muted,#737373)] fill-[#a3a3a3]/60 shrink-0 sm:group-hover:hidden sm:group-focus-within:hidden"
                                 aria-hidden="true"
                               />
                             )}
@@ -870,7 +890,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                             {/* Three dots (...) and Pin actions */}
                             <div
                               className={`chat-sidebar-conversation-actions flex items-center gap-0.5 transition-opacity sm:absolute sm:inset-y-0 sm:right-1 sm:rounded-r-[7px] sm:pr-0.5 sm:flex sm:items-center ${
-                                isActive ? "sm:bg-[#e7e7e7]" : "sm:bg-[#f0f0f0]"
+                                isActive
+                                  ? "sm:bg-[var(--surface-inset,#e7e7e7)]"
+                                  : "sm:bg-[var(--surface-inset,#f0f0f0)]"
                               } ${
                                 isMenuOpen
                                   ? "opacity-100 sm:pointer-events-auto"
@@ -912,7 +934,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                                 }}
                                 title="More options"
                                 aria-label="More options"
-                                className="w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-[#737373] hover:text-[#171717] hover:bg-black/[0.06] transition-colors cursor-pointer border-0"
+                                className="w-7 h-7 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-[var(--text-muted,#737373)] hover:text-[var(--text-strong,#171717)] hover:bg-black/[0.06] transition-colors cursor-pointer border-0"
                               >
                                 <MoreHorizontal size={14} />
                               </button>
@@ -927,8 +949,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
                                 aria-label={conv.isPinned ? "Unpin chat" : "Pin chat"}
                                 className={`w-7 h-7 sm:w-6 sm:h-6 rounded-md items-center justify-center transition-colors cursor-pointer border-0 ${
                                   conv.isPinned
-                                    ? "flex text-[#171717] hover:bg-black/[0.06]"
-                                    : "hidden sm:flex text-[#737373] hover:text-[#171717] hover:bg-black/[0.06]"
+                                    ? "flex text-[var(--text-strong,#171717)] hover:bg-black/[0.06]"
+                                    : "hidden sm:flex text-[var(--text-muted,#737373)] hover:text-[var(--text-strong,#171717)] hover:bg-black/[0.06]"
                                 }`}
                               >
                                 <Pin
@@ -945,25 +967,111 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = React.memo(
 
                     const pinnedConvs = visibleConversations.filter((c) => c.isPinned);
                     const recentConvs = visibleConversations.filter((c) => !c.isPinned);
-                    if (pinnedConvs.length === 0) {
+                    const activeProjects = projectGroups.filter(
+                      (group) => group.sessions.length > 0 || group.name.trim().length > 0
+                    );
+                    if (pinnedConvs.length === 0 && activeProjects.length === 0) {
                       return recentConvs.map(renderConvRow);
                     }
                     return (
                       <div className="space-y-2">
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => setPinnedExpanded((prev) => !prev)}
-                            aria-expanded={pinnedExpanded}
-                            className="flex w-full items-center justify-between px-2 py-1 text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--text-muted,#808080)] hover:text-[var(--text-strong,#161616)] border-0 bg-transparent cursor-pointer"
-                          >
-                            <span>Pinned ({pinnedConvs.length})</span>
-                            <span>{pinnedExpanded ? "−" : "+"}</span>
-                          </button>
-                          {pinnedExpanded && (
-                            <div className="space-y-0.5">{pinnedConvs.map(renderConvRow)}</div>
-                          )}
-                        </div>
+                        {pinnedConvs.length > 0 && (
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => setPinnedExpanded((prev) => !prev)}
+                              aria-expanded={pinnedExpanded}
+                              className="flex w-full items-center justify-between px-2 py-1 text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--text-muted,#808080)] hover:text-[var(--text-strong,#161616)] border-0 bg-transparent cursor-pointer"
+                            >
+                              <span>Pinned ({pinnedConvs.length})</span>
+                              <span>{pinnedExpanded ? "−" : "+"}</span>
+                            </button>
+                            {pinnedExpanded && (
+                              <div className="space-y-0.5">{pinnedConvs.map(renderConvRow)}</div>
+                            )}
+                          </div>
+                        )}
+                        {activeProjects.length > 0 && (
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => setWorkspacesExpanded((prev) => !prev)}
+                              aria-expanded={workspacesExpanded}
+                              className="flex w-full items-center justify-between px-2 py-1 text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--text-muted,#808080)] hover:text-[var(--text-strong,#161616)] border-0 bg-transparent cursor-pointer"
+                            >
+                              <span>Workspaces ({activeProjects.length})</span>
+                              <span>{workspacesExpanded ? "−" : "+"}</span>
+                            </button>
+                            {workspacesExpanded && (
+                              <div className="space-y-0.5">
+                                {activeProjects.map((project) => {
+                                  const isExpanded = Boolean(expandedProjectIds[project.id]);
+                                  return (
+                                    <div key={project.id} className="space-y-0.5">
+                                      <button
+                                        type="button"
+                                        aria-expanded={isExpanded}
+                                        onClick={() => {
+                                          if (project.sessions.length > 0) {
+                                            setExpandedProjectIds((prev) => ({
+                                              ...prev,
+                                              [project.id]: !prev[project.id],
+                                            }));
+                                          } else {
+                                            onSelectView?.("projects");
+                                          }
+                                        }}
+                                        className="group flex min-h-9 md:min-h-0 md:h-[28px] w-full items-center gap-1.5 rounded-[7px] border-0 bg-transparent px-2 text-left text-[12.5px] text-[var(--text-weak,#5c5c5c)] transition-colors hover:bg-[var(--surface-inset,#f0f0f0)] hover:text-[var(--text-strong,#171717)] cursor-pointer"
+                                      >
+                                        {project.sessions.length > 0 ? (
+                                          isExpanded ? (
+                                            <ChevronDown
+                                              size={12}
+                                              className="shrink-0 text-[var(--text-muted,#808080)]"
+                                            />
+                                          ) : (
+                                            <ChevronRight
+                                              size={12}
+                                              className="shrink-0 text-[var(--text-muted,#808080)]"
+                                            />
+                                          )
+                                        ) : (
+                                          <Folder
+                                            size={12}
+                                            className="shrink-0 text-[var(--text-muted,#808080)]"
+                                          />
+                                        )}
+                                        <span className="min-w-0 flex-1 truncate font-medium">
+                                          {project.name}
+                                        </span>
+                                        {project.sessions.length > 0 && (
+                                          <span className="shrink-0 font-mono text-[10.5px] text-[var(--text-muted,#808080)] tabular-nums">
+                                            {project.sessions.length}
+                                          </span>
+                                        )}
+                                      </button>
+                                      {isExpanded && project.sessions.length > 0 && (
+                                        <div className="ml-3.5 border-l border-[var(--border-weak,rgba(0,0,0,0.08))] pl-2 space-y-0.5">
+                                          {project.sessions.map((session) => (
+                                            <button
+                                              key={session.id}
+                                              type="button"
+                                              onClick={() => onSelectView?.("projects")}
+                                              className="flex h-[26px] w-full items-center rounded-[6px] border-0 bg-transparent px-2 text-left text-[12px] text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-inset,#f0f0f0)] hover:text-[var(--text-strong,#171717)] truncate cursor-pointer"
+                                              title={session.title}
+                                            >
+                                              <span className="truncate">{session.title}</span>
+                                            </button>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         {recentConvs.length > 0 && (
                           <div>
                             <button

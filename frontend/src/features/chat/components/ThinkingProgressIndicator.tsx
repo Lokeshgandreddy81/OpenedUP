@@ -50,7 +50,7 @@ export function ThinkingProgressIndicator({
           )}
           <span
             className={`min-w-0 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] ${
-              collapseAfterResponse ? "text-[#808080]" : "opencode-text-shimmer"
+              collapseAfterResponse ? "text-[var(--text-muted,#808080)]" : "opencode-text-shimmer"
             }`}
           >
             {collapseAfterResponse
@@ -124,16 +124,18 @@ export function ThinkingProgressIndicator({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="inline-flex items-center gap-1 rounded-full border-0 bg-[#f2f2f2] px-2.5 py-1 text-[11px] font-medium text-[#5c5c5c] tabular-nums">
-            <span className="font-semibold text-[#161616]">{completedCount}</span>
-            <span className="text-[#808080]">of</span>
+          <span className="inline-flex items-center gap-1 rounded-full border-0 bg-[var(--surface-inset,#f2f2f2)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-weak,#5c5c5c)] tabular-nums">
+            <span className="font-semibold text-[var(--text-strong,#161616)]">
+              {completedCount}
+            </span>
+            <span className="text-[var(--text-muted,#808080)]">of</span>
             <span>{totalCount} steps</span>
           </span>
           {!isArchived && (
             <span
               role="timer"
               aria-label={`Elapsed time ${Math.floor(displaySeconds / 60)} minutes ${displaySeconds % 60} seconds`}
-              className="font-mono text-[11px] tabular-nums text-[#808080]"
+              className="font-mono text-[11px] tabular-nums text-[var(--text-muted,#808080)]"
             >
               {elapsed}
             </span>
@@ -141,7 +143,7 @@ export function ThinkingProgressIndicator({
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
-            className="flex h-8 w-8 items-center justify-center rounded-full border-0 bg-[#f2f2f2] text-[#5c5c5c] transition-colors hover:bg-[#e8e8e8] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full border-0 bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-weak,#5c5c5c)] transition-colors hover:bg-[#e8e8e8] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 cursor-pointer"
             aria-expanded={isExpanded}
             aria-label={isExpanded ? "Collapse tasks" : "Expand tasks"}
             title={isExpanded ? "Collapse tasks" : "Expand tasks"}
@@ -187,16 +189,16 @@ export function ThinkingProgressIndicator({
                   aria-current={isCurrent ? "step" : undefined}
                   className={`flex min-h-9 items-center gap-3 border-b border-black/[0.05] px-2 py-1.5 transition-colors ${
                     isCurrent
-                      ? "border-l-2 border-l-[#161616] text-[#161616] font-[530]"
+                      ? "border-l-2 border-l-[#161616] text-[var(--text-strong,#161616)] font-[530]"
                       : isDone
-                        ? "text-[#808080] font-[440]"
-                        : "text-[#5c5c5c] font-[440]"
+                        ? "text-[var(--text-muted,#808080)] font-[440]"
+                        : "text-[var(--text-weak,#5c5c5c)] font-[440]"
                   }`}
                 >
                   {/* Status Indicator Icon */}
                   <div className="flex h-4 w-4 shrink-0 items-center justify-center">
                     {isDone ? (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full border-0 bg-[#f2f2f2] text-[#161616]">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full border-0 bg-[var(--surface-inset,#f2f2f2)] text-[var(--text-strong,#161616)]">
                         <Check size={11} strokeWidth={2.5} />
                       </span>
                     ) : isCurrent ? (
@@ -205,7 +207,7 @@ export function ThinkingProgressIndicator({
                         aria-label="In progress"
                       />
                     ) : (
-                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border-0 bg-[#f2f2f2] text-[9px] font-mono text-[#808080] tabular-nums">
+                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border-0 bg-[var(--surface-inset,#f2f2f2)] text-[9px] font-mono text-[var(--text-muted,#808080)] tabular-nums">
                         {index + 1}
                       </span>
                     )}
@@ -213,14 +215,16 @@ export function ThinkingProgressIndicator({
 
                   <span
                     className={`min-w-0 flex-1 text-[13px] leading-5 tracking-[-0.04px] ${
-                      isDone ? "line-through text-[#808080] decoration-[#c9c9c9]" : ""
+                      isDone
+                        ? "line-through text-[var(--text-muted,#808080)] decoration-[#c9c9c9]"
+                        : ""
                     }`}
                   >
                     {task.title}
                   </span>
 
                   {isCurrent && (
-                    <span className="shrink-0 rounded-[5px] border-0 bg-[#fafafa] px-2 py-0.5 text-[11px] font-[440] text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
+                    <span className="shrink-0 rounded-[5px] border-0 bg-[var(--surface-raised,#fafafa)] px-2 py-0.5 text-[11px] font-[440] text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
                       In progress
                     </span>
                   )}

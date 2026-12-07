@@ -70,15 +70,15 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
               <Archive size={14} strokeWidth={1.8} aria-hidden="true" />
               Chat history
             </div>
-            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[#161616]">
+            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-strong,#161616)]">
               Archived chats
             </h1>
-            <p className="mt-1.5 text-[13px] leading-5 text-[#5c5c5c]">
+            <p className="mt-1.5 text-[13px] leading-5 text-[var(--text-weak,#5c5c5c)]">
               Your archived conversations are kept here until you restore them.
             </p>
           </div>
           {archivedConversations.length > 0 && (
-            <span className="mb-0.5 shrink-0 rounded-[5px] bg-[#fafafa] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
+            <span className="mb-0.5 shrink-0 rounded-[5px] bg-[var(--surface-raised,#fafafa)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
               {archivedConversations.length}
             </span>
           )}
@@ -87,18 +87,18 @@ export const ArchivedChatsScreen: React.FC<ArchivedChatsScreenProps> = ({
         {error && (
           <p
             role="alert"
-            className="mb-4 rounded-[8px] border-0 bg-[#fafafa] px-4 py-3 text-[12px] font-medium text-[#b42318] shadow-[inset_0_0_0_0.5px_rgba(180,35,24,0.22)]"
+            className="mb-4 rounded-[8px] border-0 bg-[var(--surface-raised,#fafafa)] px-4 py-3 text-[12px] font-medium text-[#b42318] shadow-[inset_0_0_0_0.5px_rgba(180,35,24,0.22)]"
           >
             {error}
           </p>
         )}
 
         {archivedConversations.length === 0 ? (
-          <div className="flex min-h-[240px] flex-col items-center justify-center rounded-[10px] border-0 bg-[#fafafa] px-6 text-center shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
-            <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-[8px] bg-white text-[#5c5c5c] shadow-[0_0_0_0.5px_rgba(0,0,0,0.10)]">
+          <div className="flex min-h-[240px] flex-col items-center justify-center rounded-[10px] border-0 bg-[var(--surface-raised,#fafafa)] px-6 text-center shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
+            <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-[8px] bg-white text-[var(--text-weak,#5c5c5c)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.10)]">
               <Archive size={18} strokeWidth={1.7} aria-hidden="true" />
             </span>
-            <h2 className="text-[14px] font-medium tracking-[-0.01em] text-[#161616]">
+            <h2 className="text-[14px] font-medium tracking-[-0.01em] text-[var(--text-strong,#161616)]">
               No archived chats yet
             </h2>
             <p className="mt-1.5 max-w-sm text-[12px] leading-5 text-neutral-500">

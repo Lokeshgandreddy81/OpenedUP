@@ -600,7 +600,7 @@ export function AgentInspectorDrawer({
                 {agent.scratchFiles.slice(0, 8).map((file) => (
                   <li
                     key={file}
-                    className="inline-flex items-center rounded-md bg-[#fafafa] px-2 py-1 font-mono text-[12px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                    className="inline-flex items-center rounded-md bg-[var(--surface-raised,#fafafa)] px-2 py-1 font-mono text-[12px] text-[var(--text-strong,#161616)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
                   >
                     {file}
                   </li>
@@ -620,7 +620,7 @@ export function AgentInspectorDrawer({
                   return (
                     <li
                       key={event.id}
-                      className="flex items-start justify-between gap-3 py-2.5 text-[13px] leading-5 text-[#161616]"
+                      className="flex items-start justify-between gap-3 py-2.5 text-[13px] leading-5 text-[var(--text-strong,#161616)]"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 items-center gap-2">
@@ -637,13 +637,13 @@ export function AgentInspectorDrawer({
                           </span>
                         </div>
                         {event.summary ? (
-                          <p className="mt-0.5 break-words pl-3.5 text-[12px] leading-4 text-[#5c5c5c]">
+                          <p className="mt-0.5 break-words pl-3.5 text-[12px] leading-4 text-[var(--text-weak,#5c5c5c)]">
                             {event.summary}
                           </p>
                         ) : null}
                       </div>
                       {durationLabel ? (
-                        <span className="shrink-0 text-[11px] leading-5 tabular-nums text-[#808080]">
+                        <span className="shrink-0 text-[11px] leading-5 tabular-nums text-[var(--text-muted,#808080)]">
                           {durationLabel}
                         </span>
                       ) : null}
@@ -662,17 +662,17 @@ export function AgentInspectorDrawer({
                 {coordinationNotes.map((note) => (
                   <li
                     key={note.id}
-                    className="rounded-lg bg-[#fafafa] px-3 py-1.5 text-[13px] leading-5 text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                    className="rounded-lg bg-[var(--surface-raised,#fafafa)] px-3 py-1.5 text-[13px] leading-5 text-[var(--text-strong,#161616)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
                   >
                     <span className="font-medium">
                       {resolveAgentDisplayName(note.from)} → {resolveAgentDisplayName(note.to)}
                     </span>
                     {note.kind ? (
-                      <span className="ml-1.5 text-[11px] uppercase tracking-[0.06em] text-[#808080]">
+                      <span className="ml-1.5 text-[11px] uppercase tracking-[0.06em] text-[var(--text-muted,#808080)]">
                         {note.kind}
                       </span>
                     ) : null}
-                    <p className="mt-0.5 text-[#5c5c5c]">{note.content}</p>
+                    <p className="mt-0.5 text-[var(--text-weak,#5c5c5c)]">{note.content}</p>
                   </li>
                 ))}
               </ul>
@@ -683,10 +683,12 @@ export function AgentInspectorDrawer({
               <h3 className="font-medium text-neutral-950 dark:text-neutral-950">
                 Agreed constraints
               </h3>
-              <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[#5c5c5c]">
+              <ul className="list-disc space-y-1 pl-5 text-[13px] leading-5 text-[var(--text-weak,#5c5c5c)]">
                 {agreedDecisions.map((item) => (
                   <li key={`${item.topic}-${item.decision}`}>
-                    <span className="font-medium text-[#161616]">{item.topic}:</span>{" "}
+                    <span className="font-medium text-[var(--text-strong,#161616)]">
+                      {item.topic}:
+                    </span>{" "}
                     {item.decision}
                   </li>
                 ))}
@@ -733,7 +735,7 @@ export function AgentInspectorDrawer({
             {followUpError ? (
               <p
                 role="alert"
-                className="mb-2 rounded-[8px] bg-[#fafafa] px-3 py-2 text-[12px] font-[530] text-[#b42318] shadow-[inset_0_0_0_0.5px_rgba(180,35,24,0.22)]"
+                className="mb-2 rounded-[8px] bg-[var(--surface-raised,#fafafa)] px-3 py-2 text-[12px] font-[530] text-[#b42318] shadow-[inset_0_0_0_0.5px_rgba(180,35,24,0.22)]"
               >
                 {followUpError}
               </p>
@@ -766,7 +768,7 @@ export function AgentInspectorDrawer({
                   }
                   aria-label={`Message ${agent.name}`}
                   rows={1}
-                  className="chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[#161616] text-left outline-none placeholder:font-[440] placeholder:text-[#8c8c8c] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto"
+                  className="chat-composer-input w-full resize-none select-text bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[var(--text-strong,#161616)] text-left outline-none placeholder:font-[440] placeholder:text-[var(--text-muted,#8c8c8c)] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto"
                 />
                 <div className="chat-composer-actions mt-auto flex min-h-11 sm:h-11 shrink-0 items-center justify-between gap-2 select-none px-0.5 sm:px-2 pb-1 sm:pb-0">
                   <div className="flex min-w-0 items-center gap-2 ps-3.5 sm:ps-2 pe-2">
@@ -871,7 +873,7 @@ export function AgentInspectorDrawer({
             ) : (
               <div
                 data-testid="agent-composer-shell"
-                className="relative flex flex-col gap-0 rounded-[10px] bg-[#fafafa] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] sm:min-h-[88px]"
+                className="relative flex flex-col gap-0 rounded-[10px] bg-[var(--surface-raised,#fafafa)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] sm:min-h-[88px]"
               >
                 <textarea
                   aria-label="Subagent composer is locked"
@@ -879,7 +881,7 @@ export function AgentInspectorDrawer({
                   value="This agent is working independently…"
                   readOnly
                   rows={1}
-                  className="chat-composer-input w-full resize-none bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] text-[#8c8c8c] outline-none disabled:cursor-not-allowed disabled:opacity-100 min-h-11"
+                  className="chat-composer-input w-full resize-none bg-transparent ps-4 pe-[12px] pt-4 pb-2 text-[13px] font-[440] leading-[20px] text-[var(--text-muted,#8c8c8c)] outline-none disabled:cursor-not-allowed disabled:opacity-100 min-h-11"
                 />
                 {canCancel && onCancelAgent ? (
                   <div className="chat-composer-actions mt-auto flex min-h-11 sm:h-11 shrink-0 items-center justify-end gap-2 select-none px-0.5 sm:px-2 pb-1 sm:pb-0">
@@ -904,8 +906,8 @@ export function AgentInspectorDrawer({
         </footer>
       ) : (
         <footer className="relative z-10 w-full min-w-0 shrink-0 bg-gradient-to-t from-white from-70% via-white/95 to-transparent px-5 pt-3 pb-2 dark:from-white dark:via-white/95 sm:px-7 sm:pb-2.5">
-          <div className="mx-auto max-w-3xl rounded-[10px] bg-[#fafafa] px-4 py-3 shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
-            <p className="text-[13px] font-[440] leading-[20px] text-[#8c8c8c]">
+          <div className="mx-auto max-w-3xl rounded-[10px] bg-[var(--surface-raised,#fafafa)] px-4 py-3 shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
+            <p className="text-[13px] font-[440] leading-[20px] text-[var(--text-muted,#8c8c8c)]">
               This agent&apos;s preview is read-only.
             </p>
           </div>

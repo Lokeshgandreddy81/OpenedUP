@@ -19,9 +19,8 @@ import {
 } from "./AgentWorkspaceLayoutMenu";
 import { SessionReviewDrawer } from "./SessionReviewDrawer";
 import { SourcesPanel } from "./SourcesPanel";
-import { SessionQuickSwitcherModal } from "./SessionQuickSwitcherModal";
-import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { ChatToastStack, type ChatToastItem } from "./ChatToastStack";
+import { ChatWindowModals } from "./ChatWindowModals";
 import { formatContextMeterSummary } from "../state/contextCompaction";
 import {
   buildArtifactApprovalPrompt,
@@ -35,7 +34,11 @@ import { ContextCompactionControls } from "./ContextCompactionControls";
 import { ChatClarificationPanel } from "./ChatClarificationPanel";
 import { SessionPermissionDock } from "./SessionPermissionDock";
 import { DiagramPreviewContext, type DiagramPreview } from "./intelligent-ui/DiagramPreviewContext";
-import { DiagramPreviewTools } from "./intelligent-ui/DiagramPreviewTools";
+const LazyDiagramPreviewTools = React.lazy(() =>
+  import("./intelligent-ui/DiagramPreviewTools").then((m) => ({
+    default: m.DiagramPreviewTools,
+  }))
+);
 import {
   Archive,
   Check,
@@ -111,16 +114,19 @@ import {
   type PermissionDecision,
   type SandboxPolicyMode,
 } from "../state/permissionGate";
-import { getConversationSkills, SkillsMenuModal, type SkillItem } from "../../skills";
+import { getConversationSkills, type SkillItem } from "../../skills";
 import { getStoredArtifacts, type ArtifactItem } from "../../artifacts";
 import { getLocalProjects, type ProjectItem } from "../../projects";
-import { WelcomeCinematicModal } from "./WelcomeCinematicModal";
-import { CustomInstructionsModal } from "./CustomInstructionsModal";
-import { QuickScheduleModal } from "./QuickScheduleModal";
 import { SubagentLifecycleDock } from "./SubagentLifecycleDock";
 import { chatRunStore, MAX_QUEUED_FOLLOW_UPS } from "../state/chatRunStore";
 import { chatConversationStore } from "../state/chatConversationStore";
 import { chatRunUiStore } from "../state/chatRunUiStore";
+import {
+  loadPersistedSessionMeta,
+  savePersistedSessionMeta,
+  type ForkLineageEntry,
+  type SessionRevertStack,
+} from "../state/sessionMetaStorage";
 import { createQueuedRunRequest, pendingUserMessageSaves } from "../state/chatRunStore";
 import { useFeatureIntroModal } from "../../../app/hooks/useFeatureIntroModal";
 import {
@@ -526,19 +532,33 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const titleMenuRef = useRef<HTMLDivElement | null>(null);
   const [isRenamingTitle, setIsRenamingTitle] = useState(false);
   const [renameTitleDraft, setRenameTitleDraft] = useState("");
-  const [sharedConversationIds, setSharedConversationIds] = useState<Record<string, boolean>>({});
-  const [forkLineageById, setForkLineageById] = useState<
-    Record<string, { parentId: string; parentTitle: string }>
-  >({});
+  const [sharedConversationIds, setSharedConversationIds] = useState<Record<string, boolean>>(
+    () => loadPersistedSessionMeta(currentUserId).sharedConversationIds
+  );
+  const [forkLineageById, setForkLineageById] = useState<Record<string, ForkLineageEntry>>(
+    () => loadPersistedSessionMeta(currentUserId).forkLineageById
+  );
   const [revertStackBySession, setRevertStackBySession] = useState<
-    Record<
-      string,
-      {
-        undo: Array<{ messages: ChatMessage[]; prompt: string }>;
-        redo: Array<{ messages: ChatMessage[]; prompt: string }>;
-      }
-    >
-  >({});
+    Record<string, SessionRevertStack>
+  >(() => loadPersistedSessionMeta(currentUserId).revertStackBySession);
+  const loadedMetaUserIdRef = useRef<string | null | undefined>(currentUserId);
+
+  useEffect(() => {
+    if (loadedMetaUserIdRef.current === currentUserId) return;
+    loadedMetaUserIdRef.current = currentUserId;
+    const nextMeta = loadPersistedSessionMeta(currentUserId);
+    setSharedConversationIds(nextMeta.sharedConversationIds);
+    setForkLineageById(nextMeta.forkLineageById);
+    setRevertStackBySession(nextMeta.revertStackBySession);
+  }, [currentUserId]);
+
+  useEffect(() => {
+    savePersistedSessionMeta(currentUserId, {
+      forkLineageById,
+      sharedConversationIds,
+      revertStackBySession,
+    });
+  }, [currentUserId, forkLineageById, revertStackBySession, sharedConversationIds]);
   const [toasts, setToasts] = useState<ChatToastItem[]>([]);
 
   const dismissToast = useCallback((id: string) => {
@@ -1141,6 +1161,44 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const activeConversation = useMemo(() => {
     return visibleConversations.find((c) => c.id === activeConversationId) || null;
   }, [visibleConversations, activeConversationId]);
+
+  const commitPendingRevertToServer = useCallback(
+    async (sessionKey: string) => {
+      const stack = revertStackBySession[sessionKey];
+      const oldestUndo = stack?.undo[0];
+      const targetMsgId = oldestUndo?.revertedMessageId;
+      if (
+        !user ||
+        isTemporaryChat ||
+        !activeConversation ||
+        isDraftConversationId(activeConversation.id) ||
+        activeConversation.id !== sessionKey ||
+        !targetMsgId
+      ) {
+        return;
+      }
+      let persistedMessageId: string | undefined = targetMsgId;
+      if (persistedMessageId.startsWith("msg-u-")) {
+        const pendingSave = pendingUserMessageSaves.get(persistedMessageId);
+        if (pendingSave && pendingSave.conversationId === activeConversation.id) {
+          persistedMessageId = (await pendingSave.persistedId) ?? undefined;
+        } else {
+          persistedMessageId = undefined;
+        }
+      }
+      if (!persistedMessageId) return;
+      try {
+        await authenticatedChatFetch(
+          `/api/conversations/${encodeURIComponent(activeConversation.id)}/messages/${encodeURIComponent(persistedMessageId)}`,
+          { method: "DELETE" },
+          user.uid
+        );
+      } catch {
+        /* ignore background revert sync failure */
+      }
+    },
+    [activeConversation, isTemporaryChat, revertStackBySession, user]
+  );
 
   const loadAttachmentPreview = useCallback(
     (messageId: string, attachmentIndex: number, storagePath: string, mimeType: string) => {
@@ -2535,7 +2593,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     <div
       ref={chatRootRef}
       data-chat-surface="opencode"
-      className="fixed inset-0 z-50 bg-white md:bg-[#fafafa] flex font-sans select-none overflow-hidden text-[#161616] animate-in fade-in duration-150 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-0 z-50 bg-white md:bg-[var(--surface-raised,#fafafa)] flex font-sans select-none overflow-hidden text-[var(--text-strong,#161616)] animate-in fade-in duration-150 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       {/* Left history and navigation drawer */}
       <ChatSidebar
@@ -2577,6 +2635,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         onExportConversation={(id, format) => void handleExportConversation(id, format)}
         onOpenScheduledTasks={handleOpenScheduledTasks}
         onOpenQuickSwitcher={() => setIsQuickSwitcherOpen(true)}
+        projectGroups={mentionProjects.map((project) => ({
+          id: project.id,
+          name: project.name,
+          colorTag: project.colorTag,
+          sessions: (project.sessions ?? []).map((s) => ({ id: s.id, title: s.title })),
+        }))}
         activeRuns={activeRunItems}
         activeRunKey={currentRunKey}
         onSelectRun={handleSelectRun}
@@ -2628,7 +2692,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           onClick={() => setIsSidebarOpen(true)}
           title="Open sidebar"
           aria-label="Open sidebar"
-          className="fixed top-2.5 left-3 sm:left-[54px] z-30 h-11 w-11 md:h-7 md:w-7 rounded-[7px] flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-[#ededed] transition-colors cursor-pointer border-0 bg-transparent shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+          className="fixed top-2.5 left-3 sm:left-[54px] z-30 h-11 w-11 md:h-7 md:w-7 rounded-[7px] flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-[var(--surface-inset,#ededed)] transition-colors cursor-pointer border-0 bg-transparent shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
         >
           <PanelLeft size={16} strokeWidth={1.75} />
         </button>
@@ -2647,7 +2711,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 } as React.CSSProperties)
               : undefined
           }
-          className={`relative flex h-full min-w-0 flex-1 flex-col justify-between bg-white md:my-2 md:mr-2 md:h-[calc(100%-1rem)] md:rounded-xl md:border md:border-[#ededed] ${
+          className={`relative flex h-full min-w-0 flex-1 flex-col justify-between bg-white md:my-2 md:mr-2 md:h-[calc(100%-1rem)] md:rounded-xl md:border md:border-[var(--border-weak,#ededed)] ${
             !isSidebarOpen ? "md:ml-2" : ""
           } ${openAgentEntries.length > 0 ? "has-agent-preview" : ""} ${diagramPreviewFullscreen ? "!z-[150] !overflow-visible" : "overflow-hidden"}`}
         >
@@ -2661,7 +2725,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   onClick={() => setIsSidebarOpen(true)}
                   title="Open sidebar"
                   aria-label="Open sidebar"
-                  className="h-11 w-11 md:h-7 md:w-7 rounded-[7px] flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-[#ededed] transition-colors cursor-pointer border-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  className="h-11 w-11 md:h-7 md:w-7 rounded-[7px] flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-[var(--surface-inset,#ededed)] transition-colors cursor-pointer border-0 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                 >
                   <PanelLeft size={16} strokeWidth={1.75} />
                 </button>
@@ -2709,13 +2773,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       className="flex items-center gap-1.5 min-w-0 rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-left transition-colors hover:bg-[var(--surface-raised,#fafafa)] cursor-pointer"
                     >
                       <span
-                        className="truncate text-[13px] font-[530] tracking-[-0.04px] text-[#161616] max-w-[200px] sm:max-w-[340px] md:max-w-[460px]"
+                        className="truncate text-[13px] font-[530] tracking-[-0.04px] text-[var(--text-strong,#161616)] max-w-[200px] sm:max-w-[340px] md:max-w-[460px]"
                         title={isTemporaryChat ? "Temporary chat" : activeConversation?.title || ""}
                       >
                         {isTemporaryChat ? "Temporary chat" : activeConversation?.title}
                       </span>
                       {!isTemporaryChat && (
-                        <ChevronDown size={13} className="text-[#808080] shrink-0" />
+                        <ChevronDown
+                          size={13}
+                          className="text-[var(--text-muted,#808080)] shrink-0"
+                        />
                       )}
                     </button>
                   )}
@@ -3396,7 +3463,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                             [sessionKey]: {
                               undo: [
                                 ...entry.undo,
-                                { messages: currentMessages, prompt: targetMessage.content },
+                                {
+                                  messages: currentMessages,
+                                  prompt: targetMessage.content,
+                                  revertedMessageId: targetMessage.id,
+                                },
                               ],
                               redo: [],
                             },
@@ -3849,13 +3920,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                                 <button
                                   type="button"
                                   aria-label="Dismiss revert history"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    void commitPendingRevertToServer(sessionKey);
                                     setRevertStackBySession((prev) => {
                                       const next = { ...prev };
                                       delete next[sessionKey];
                                       return next;
-                                    })
-                                  }
+                                    });
+                                  }}
                                   className="flex h-5 w-5 items-center justify-center rounded border-0 bg-transparent text-[var(--text-muted,#808080)] hover:text-[var(--text-strong,#161616)] cursor-pointer"
                                 >
                                   <X size={12} />
@@ -3882,6 +3954,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                             const sessionKey = isTemporaryChat
                               ? "__temporary__"
                               : activeConversation?.id || "__temporary__";
+                            if (revertStackBySession[sessionKey]?.undo.length) {
+                              void commitPendingRevertToServer(sessionKey);
+                            }
                             setRevertStackBySession((prev) => {
                               if (!prev[sessionKey]) return prev;
                               const next = { ...prev };
@@ -4114,33 +4189,41 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                           <X size={17} />
                         </button>
                       </header>
-                      <DiagramPreviewTools
-                        key={diagramPreview.id}
-                        preview={diagramPreview}
-                        zoom={diagramPreviewZoom}
-                        viewportRef={previewViewportRef}
-                        contentRef={previewGraphicRef}
-                        onCanvasPointerDown={(event) => {
-                          if (diagramPreviewZoom <= 1 || event.button !== 0) return;
-                          previewPanRef.current = {
-                            x: event.clientX,
-                            y: event.clientY,
-                            left: event.currentTarget.scrollLeft,
-                            top: event.currentTarget.scrollTop,
-                          };
-                          event.currentTarget.setPointerCapture(event.pointerId);
-                        }}
-                        onCanvasPointerMove={(event) => {
-                          const start = previewPanRef.current;
-                          if (!start) return;
-                          event.currentTarget.scrollLeft = start.left - (event.clientX - start.x);
-                          event.currentTarget.scrollTop = start.top - (event.clientY - start.y);
-                        }}
-                        onCanvasPointerEnd={() => {
-                          previewPanRef.current = null;
-                        }}
-                        onSourceChange={updateDiagramPreviewSource}
-                      />
+                      <React.Suspense
+                        fallback={
+                          <div className="flex flex-1 items-center justify-center text-[13px] text-[var(--text-muted,#808080)]">
+                            Loading diagram tools…
+                          </div>
+                        }
+                      >
+                        <LazyDiagramPreviewTools
+                          key={diagramPreview.id}
+                          preview={diagramPreview}
+                          zoom={diagramPreviewZoom}
+                          viewportRef={previewViewportRef}
+                          contentRef={previewGraphicRef}
+                          onCanvasPointerDown={(event) => {
+                            if (diagramPreviewZoom <= 1 || event.button !== 0) return;
+                            previewPanRef.current = {
+                              x: event.clientX,
+                              y: event.clientY,
+                              left: event.currentTarget.scrollLeft,
+                              top: event.currentTarget.scrollTop,
+                            };
+                            event.currentTarget.setPointerCapture(event.pointerId);
+                          }}
+                          onCanvasPointerMove={(event) => {
+                            const start = previewPanRef.current;
+                            if (!start) return;
+                            event.currentTarget.scrollLeft = start.left - (event.clientX - start.x);
+                            event.currentTarget.scrollTop = start.top - (event.clientY - start.y);
+                          }}
+                          onCanvasPointerEnd={() => {
+                            previewPanRef.current = null;
+                          }}
+                          onSourceChange={updateDiagramPreviewSource}
+                        />
+                      </React.Suspense>
                     </aside>
                   </>
                 )}
@@ -4298,55 +4381,41 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         </main>
       ) : null}
 
-      <SkillsMenuModal
-        isOpen={isSkillsModalOpen}
-        onClose={() => setIsSkillsModalOpen(false)}
-        conversationId={activeConversationId}
+      <ChatWindowModals
+        isSkillsModalOpen={isSkillsModalOpen}
+        onCloseSkillsModal={() => setIsSkillsModalOpen(false)}
+        activeConversationId={activeConversationId}
         userId={user?.uid}
         enabledSkills={enabledSkills}
         onSkillsChange={setEnabledSkills}
-      />
-
-      <CustomInstructionsModal
-        isOpen={isCustomInstructionsOpen}
-        onClose={() => setIsCustomInstructionsOpen(false)}
-        userId={user?.uid}
-      />
-
-      <QuickScheduleModal
-        isOpen={scheduleModalOpen}
-        onClose={() => setScheduleModalOpen(false)}
-        userId={user?.uid}
-        initialPrompt={scheduleInitialPrompt}
+        isCustomInstructionsOpen={isCustomInstructionsOpen}
+        onCloseCustomInstructions={() => setIsCustomInstructionsOpen(false)}
+        scheduleModalOpen={scheduleModalOpen}
+        onCloseScheduleModal={() => setScheduleModalOpen(false)}
+        scheduleInitialPrompt={scheduleInitialPrompt}
         selectedModel={selectedModel}
         onOpenScheduledTab={() => handleSelectView("scheduled")}
-      />
-
-      <WelcomeCinematicModal
-        isOpen={isWelcomeIntroOpen && activeView === "chat"}
-        onClose={handleCloseWelcomeIntro}
-      />
-
-      <SessionQuickSwitcherModal
-        isOpen={isQuickSwitcherOpen}
-        onClose={() => setIsQuickSwitcherOpen(false)}
+        isWelcomeIntroOpen={isWelcomeIntroOpen && activeView === "chat"}
+        onCloseWelcomeIntro={handleCloseWelcomeIntro}
+        isQuickSwitcherOpen={isQuickSwitcherOpen}
+        onCloseQuickSwitcher={() => setIsQuickSwitcherOpen(false)}
         conversations={conversationsWithRunStatus}
-        activeConversationId={isTemporaryChat ? "" : activeConversationId}
-        onSelectConversation={(id) => {
+        quickSwitcherActiveId={isTemporaryChat ? "" : activeConversationId}
+        onSelectQuickSwitcherConversation={(id) => {
           setIsTemporaryChat(false);
           chatRunStore.clearUnread(id);
           setActiveConversationId(id);
           handleSelectView("chat");
         }}
-        onNewChat={() => {
+        onQuickSwitcherNewChat={() => {
           setIsTemporaryChat(false);
           handleSelectView("chat");
           void handleNewChat();
         }}
-        onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
+        onQuickSwitcherToggleSidebar={() => setIsSidebarOpen((v) => !v)}
+        isShortcutsOpen={isShortcutsOpen}
+        onCloseShortcuts={() => setIsShortcutsOpen(false)}
       />
-
-      <KeyboardShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
 
       <ChatToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
