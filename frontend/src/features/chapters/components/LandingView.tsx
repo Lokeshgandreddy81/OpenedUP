@@ -10,7 +10,8 @@ export interface LandingViewProps {
 }
 
 const agentSections = [
-  { id: "top", label: "Vision" },
+  { id: "top", label: "SARA V5" },
+  { id: "agent-mission-vision", label: "Mission & Vision" },
   { id: "agent-capabilities", label: "What it can do" },
   { id: "agent-principles", label: "How we’re building it" },
 ];
@@ -92,32 +93,203 @@ const SaraImageCarousel: React.FC<SaraImageCarouselProps> = ({
       ))}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 border-[5px] border-[#0562ef]/10"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040917]/75 via-transparent to-transparent"
       />
+      <div className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-4 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="shrink-0 whitespace-nowrap font-mono text-[10px] tabular-nums tracking-[0.14em] text-white/80">
+            {String(activeImage + 1).padStart(2, "0")} /{" "}
+            {String(agentImages.length).padStart(2, "0")}
+          </span>
+          <span
+            aria-hidden="true"
+            className="hidden sm:inline-block h-2.5 w-px shrink-0 bg-white/25"
+          />
+          <span className="hidden sm:inline truncate text-[11px] tracking-[-0.005em] text-white/70">
+            {agentImages[activeImage]?.alt}
+          </span>
+        </div>
+        <div
+          className="flex shrink-0 items-center gap-1"
+          role="tablist"
+          aria-label="Select preview slide"
+        >
+          {agentImages.map((image, index) => {
+            const isCurrent = index === activeImage;
+            return (
+              <button
+                key={image.src}
+                type="button"
+                role="tab"
+                aria-selected={isCurrent}
+                aria-label={`Show slide ${index + 1}: ${image.alt}`}
+                onClick={() => setActiveImage(index)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    setActiveImage((activeImage + 1) % agentImages.length);
+                  } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    setActiveImage((activeImage - 1 + agentImages.length) % agentImages.length);
+                  }
+                }}
+                style={{ minWidth: 0, minHeight: 0 }}
+                className="flex h-6 items-center justify-center bg-transparent px-1 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#60a5fa]"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`block h-1.5 rounded-full transition-all duration-300 ${
+                    isCurrent ? "w-5 bg-[#60a5fa]" : "w-1.5 bg-white/40 hover:bg-white/70"
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {!reducedMotion && (
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/10">
+          <div
+            key={activeImage}
+            className="agent-carousel-progress h-full w-full bg-[#60a5fa]"
+            style={{ animationPlayState: isPaused ? "paused" : "running" }}
+          />
+        </div>
+      )}
     </div>
   );
 };
 
+const capabilities = [
+  {
+    number: "01",
+    tag: "Reasoning",
+    title: "Learn with grounded context",
+    description:
+      "Break down dense chapters, connect concepts across your materials, and trace every claim back to its exact source.",
+    pills: ["Source Citations", "First Principles"],
+    sampleInput: "Explain entropy from Ch. 4 with equations",
+    sampleOutput: "3 source-pinned derivations · 2 intuition checks",
+  },
+  {
+    number: "02",
+    tag: "Engineering",
+    title: "Build and ship with code",
+    description:
+      "Plan multi-file changes, inspect live diffs, run checks, and understand every line before you accept it.",
+    pills: ["Multi-File Edits", "Verified Diffs"],
+    sampleInput: "Refactor auth state & add session tests",
+    sampleOutput: "2 files updated · typecheck & tests passing",
+  },
+  {
+    number: "03",
+    tag: "Synthesis",
+    title: "Create in richer forms",
+    description:
+      "Transform raw notes and ideas into structured writing, diagrams, visuals, and interactive interfaces.",
+    pills: ["Diagrams", "Interactive UI"],
+    sampleInput: "Turn lecture notes into a system diagram",
+    sampleOutput: "Interactive architecture map · exportable artifact",
+  },
+  {
+    number: "04",
+    tag: "Assurance",
+    title: "Review before you rely",
+    description:
+      "See what informed each step, surface open uncertainty, and approve consequential actions on your terms.",
+    pills: ["Step Audits", "Explicit Approval"],
+    sampleInput: "Audit migration before applying to DB",
+    sampleOutput: "Diff preview · 0 destructive ops · awaiting approval",
+  },
+];
+
+const executionSteps = [
+  {
+    step: "01",
+    label: "Understand",
+    detail: "Ground in sources",
+    summary:
+      "Reads your chapters, files, and constraints first—mapping key concepts and open questions before taking action.",
+    checkpoint: "Source map & context summary",
+  },
+  {
+    step: "02",
+    label: "Plan",
+    detail: "Decompose steps",
+    summary:
+      "Breaks complex study or engineering goals into small, inspectable steps with clear scope and dependencies.",
+    checkpoint: "Reviewable step-by-step plan",
+  },
+  {
+    step: "03",
+    label: "Execute",
+    detail: "Build & synthesize",
+    summary:
+      "Works across code, diagrams, and structured explanations while keeping every intermediate change visible.",
+    checkpoint: "Live diffs & generated artifacts",
+  },
+  {
+    step: "04",
+    label: "Verify",
+    detail: "Review & approve",
+    summary:
+      "Runs checks, cites sources, and surfaces uncertainty so you decide what gets kept, refined, or shipped.",
+    checkpoint: "Explicit user approval",
+  },
+];
+
 const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) => {
+  const [activeLoopStep, setActiveLoopStep] = useState(0);
+  const [activeCapability, setActiveCapability] = useState(0);
+  const currentLoop = executionSteps[activeLoopStep];
+  const currentCapability = capabilities[activeCapability];
   return (
     <div className="w-full">
-      <section id="top" className="scroll-mt-16 border-b border-neutral-200 pb-9 sm:pb-10">
-        <div className="mb-6 flex flex-wrap items-center gap-3 font-mono text-[10px] font-medium uppercase tracking-[0.13em]">
-          <span className="inline-flex items-center gap-2 text-[#0562ef]">Sara Agent</span>
-          <span aria-hidden="true" className="h-3 w-px bg-neutral-300" />
-          <span className="text-[#737981]">Coming soon</span>
+      <section id="top" className="scroll-mt-16 border-b border-white/10 pb-12 sm:pb-14">
+        <div className="mb-6 flex flex-wrap items-center gap-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em]">
+          <span className="inline-flex items-center gap-2 text-[#60a5fa]">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#60a5fa]" />
+            SARA V5
+          </span>
+          <span aria-hidden="true" className="h-3 w-px bg-white/20" />
+          <span className="text-[#8fa3c4] tabular-nums">Dec 7 · 7:00 PM – 8:30 PM IST</span>
         </div>
-        <h1 className="m-0 max-w-[15ch] text-[36px] font-normal leading-[1.08] tracking-[-0.04em] text-[#0b1015] sm:text-[44px]">
-          An agent built for how students learn, solve, and create.
+        <h1 className="m-0 max-w-[15ch] text-[38px] font-normal leading-[1.04] tracking-[-0.04em] text-[#f4f7fc] sm:text-[48px]">
+          Today, we introduce SARA V5.
         </h1>
-        <p className="mb-0 mt-5 max-w-[34em] text-[17px] leading-[1.6] tracking-[-0.008em] text-[#5f6368] sm:text-[18px]">
-          From a difficult concept to working code, a visual explanation, or a finished project,
-          Sara Agent is being designed to carry the work forward—with clear steps and the student in
-          control.
+        <p className="mb-0 mt-5 max-w-[36em] text-[17px] leading-[1.6] tracking-[-0.01em] text-[#a6b7d4] sm:text-[18px]">
+          From deep learning and source-grounded reasoning to building code, creating visual
+          explanations, and shipping finished projects—SARA V5 carries the work forward with clear
+          steps and you in control.
         </p>
-        <figure className="mt-8 w-full overflow-hidden border border-[#0562ef]/25 bg-[#071b3f]">
+
+        {/* Architectural Summary Strip */}
+        <dl className="m-0 mt-7 grid grid-cols-1 gap-4 border-y border-white/10 py-4 sm:grid-cols-3 sm:gap-6">
+          <div>
+            <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#7d93b8]">
+              Architecture
+            </dt>
+            <dd className="m-0 mt-1 text-[13.5px] font-medium text-[#e5edf9]">Agentic Workspace</dd>
+          </div>
+          <div>
+            <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#7d93b8]">
+              Scope
+            </dt>
+            <dd className="m-0 mt-1 text-[13.5px] font-medium text-[#e5edf9]">
+              Learn · Build · Create
+            </dd>
+          </div>
+          <div>
+            <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#7d93b8]">
+              Agency
+            </dt>
+            <dd className="m-0 mt-1 text-[13.5px] font-medium text-[#e5edf9]">Human-in-the-Loop</dd>
+          </div>
+        </dl>
+
+        <figure className="relative mt-8 w-full overflow-hidden border border-[#60a5fa]/25 bg-[#071b3f] shadow-[0_32px_80px_-20px_rgba(2,10,32,0.92),0_0_52px_-14px_rgba(5,98,239,0.28)] ring-1 ring-inset ring-white/10">
           <SaraImageCarousel
-            ariaLabel="Sara Agent visual preview"
+            ariaLabel="Sara V5 Agent visual preview"
             aspectClassName="aspect-[16/9]"
             reducedMotion={reducedMotion}
           />
@@ -125,119 +297,312 @@ const AgentPreview: React.FC<{ reducedMotion: boolean }> = ({ reducedMotion }) =
       </section>
 
       <section
+        id="agent-mission-vision"
+        className="scroll-mt-16 border-b border-white/10 py-12 sm:py-16"
+        aria-labelledby="agent-mission-vision-heading"
+      >
+        <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#60a5fa]">
+          Mission &amp; Vision
+        </p>
+        <h2
+          id="agent-mission-vision-heading"
+          className="m-0 max-w-[24ch] text-[28px] font-normal leading-[1.15] tracking-[-0.03em] text-[#f4f7fc] sm:text-[32px]"
+        >
+          The next chapter isn’t just an update. It’s a new direction.
+        </h2>
+
+        <div className="mt-9 divide-y divide-white/10 border-y border-white/10">
+          <article className="group grid grid-cols-1 gap-3 py-7 transition-colors duration-200 hover:bg-white/[0.015] sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-8 sm:py-8">
+            <div className="flex items-baseline gap-3 sm:block">
+              <span className="font-mono text-[10px] tabular-nums tracking-[0.14em] text-[#60a5fa] transition-colors group-hover:text-[#93c5fd]">
+                01
+              </span>
+              <p className="m-0 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#7d93b8] sm:mt-1.5">
+                Our Mission
+              </p>
+            </div>
+            <div>
+              <h3 className="m-0 text-[19px] font-normal leading-[1.35] tracking-[-0.02em] text-[#f4f7fc] sm:text-[21px]">
+                Make AI a catalyst for human capability, not a replacement for human thought.
+              </h3>
+              <p className="mb-0 mt-3 max-w-[44ch] text-[14.5px] leading-[1.65] text-[#9fb0ca]">
+                Most tools optimize for the fastest answer and leave the learner behind. Our mission
+                is to put an active thinking partner in every student’s hands—one that sharpens how
+                they reason, deepens what they understand, and strengthens what they can build on
+                their own.
+              </p>
+            </div>
+          </article>
+
+          <article className="group grid grid-cols-1 gap-3 py-7 transition-colors duration-200 hover:bg-white/[0.015] sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-8 sm:py-8">
+            <div className="flex items-baseline gap-3 sm:block">
+              <span className="font-mono text-[10px] tabular-nums tracking-[0.14em] text-[#60a5fa] transition-colors group-hover:text-[#93c5fd]">
+                02
+              </span>
+              <p className="m-0 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#7d93b8] sm:mt-1.5">
+                Our Vision
+              </p>
+            </div>
+            <div>
+              <h3 className="m-0 text-[19px] font-normal leading-[1.35] tracking-[-0.02em] text-[#f4f7fc] sm:text-[21px]">
+                A world where every curious mind can turn understanding into creation.
+              </h3>
+              <p className="mb-0 mt-3 max-w-[44ch] text-[14.5px] leading-[1.65] text-[#9fb0ca]">
+                We’re building toward a future where learning and making are no longer
+                separated—where anyone with a question has the agency, clarity, and momentum to
+                carry an idea from first principles to reality.
+              </p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section
         id="agent-capabilities"
-        className="scroll-mt-16 border-b border-neutral-200 py-10 sm:py-12"
+        className="scroll-mt-16 border-b border-white/10 py-12 sm:py-16"
         aria-labelledby="agent-capabilities-heading"
       >
-        <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#0562ef]">
-          What it can do
+        <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#60a5fa]">
+          What we’re building towards
         </p>
         <h2
           id="agent-capabilities-heading"
-          className="m-0 max-w-[25ch] text-[25px] font-normal leading-[1.2] tracking-[-0.025em] text-[#111418] sm:text-[28px]"
+          className="m-0 max-w-[24ch] text-[28px] font-normal leading-[1.15] tracking-[-0.03em] text-[#f4f7fc] sm:text-[32px]"
         >
           One task, carried from question to result.
         </h2>
-        <p className="mb-0 mt-3 max-w-[34em] text-[15px] leading-[1.6] text-[#5f6368] sm:text-[16px]">
-          The vision is an agent that adapts to what you’re trying to learn or make, instead of
-          forcing every task into the same chat.
+        <p className="mb-0 mt-3 max-w-[38em] text-[15px] leading-[1.65] text-[#9fb0ca] sm:text-[16px]">
+          SARA V5 moves beyond static Q&amp;A—adapting to what you’re studying, engineering, or
+          designing so every step stays connected.
         </p>
-        <div className="mt-7 grid grid-cols-1 gap-0 border-y border-neutral-200 sm:grid-cols-2 sm:gap-x-8">
-          {[
-            {
-              number: "01",
-              title: "Learn with context",
-              description:
-                "Explore a difficult chapter, connect ideas across material, and trace answers back to their sources.",
-            },
-            {
-              number: "02",
-              title: "Build with code",
-              description:
-                "Plan a change, work with project files, and understand what changed before you keep it.",
-            },
-            {
-              number: "03",
-              title: "Create in new forms",
-              description:
-                "Shape an idea into writing, images, diagrams, or an interface that makes it easier to understand.",
-            },
-            {
-              number: "04",
-              title: "Review before you rely",
-              description:
-                "See what informed an answer, where uncertainty remains, and which actions need your approval.",
-            },
-          ].map(({ number, title, description }) => (
-            <article
-              key={title}
-              className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-3 border-b border-neutral-200 py-5 last:border-b-0 sm:gap-x-4 sm:py-6 [&:nth-last-child(-n+2)]:sm:border-b-0"
-            >
-              <span className="pt-0.5 font-mono text-[10px] tracking-[0.08em] text-[#8a9097]">
-                {number}
-              </span>
-              <div>
-                <h3 className="m-0 text-[15px] font-medium tracking-[-0.01em] text-[#111418]">
-                  {title}
-                </h3>
-                <p className="mb-0 mt-2 text-[14px] leading-[1.6] text-[#5f6368]">{description}</p>
-              </div>
-            </article>
-          ))}
+
+        <div
+          role="tablist"
+          aria-label="SARA V5 capabilities"
+          className="mt-9 grid grid-cols-1 border-y border-white/10 sm:grid-cols-2"
+        >
+          {capabilities.map(({ number, tag, title, description, pills }, idx) => {
+            const isSelected = idx === activeCapability;
+            return (
+              <button
+                key={title}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveCapability(idx)}
+                className={`group relative flex flex-col justify-between border-white/10 py-6 text-left transition-colors duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#60a5fa] sm:py-7 ${
+                  isSelected ? "bg-white/[0.04]" : "hover:bg-white/[0.02]"
+                } ${idx % 2 === 0 ? "sm:pr-7 sm:border-r" : "sm:pl-7"} ${
+                  idx < 2 ? "border-b" : idx === 2 ? "border-b sm:border-b-0" : ""
+                }`}
+              >
+                {isSelected && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#0562ef] via-[#60a5fa] to-transparent"
+                  />
+                )}
+                <div>
+                  <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em]">
+                    <span className={isSelected ? "text-[#93c5fd]" : "text-[#60a5fa]"}>{tag}</span>
+                    <span className="tabular-nums text-[#5b7094]">{number}</span>
+                  </div>
+                  <h3 className="m-0 text-[16.5px] font-medium tracking-[-0.015em] text-[#f4f7fc]">
+                    {title}
+                  </h3>
+                  <p className="mb-0 mt-2 text-[14px] leading-[1.6] text-[#9fb0ca]">
+                    {description}
+                  </p>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {pills.map((pill) => (
+                    <span
+                      key={pill}
+                      className="rounded-full bg-[#0562ef]/15 px-2.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-[#93c5fd]"
+                    >
+                      {pill}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Live Capability Trace Bar */}
+        <div
+          role="tabpanel"
+          aria-label={`${currentCapability.tag} capability example`}
+          className="mt-4 flex flex-col gap-2 border border-white/10 bg-[#08132d]/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+        >
+          <div className="flex min-w-0 items-center gap-2.5 text-[13px]">
+            <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-[#60a5fa]">
+              {currentCapability.number} · {currentCapability.tag}
+            </span>
+            <span aria-hidden="true" className="text-white/25">
+              /
+            </span>
+            <span className="truncate text-[#cbd5e1]">“{currentCapability.sampleInput}”</span>
+          </div>
+          <span className="shrink-0 font-mono text-[10.5px] tracking-[0.03em] text-[#93c5fd]">
+            → {currentCapability.sampleOutput}
+          </span>
         </div>
       </section>
 
       <section
         id="agent-principles"
-        className="scroll-mt-16 py-10 sm:py-12"
+        className="scroll-mt-16 py-12 sm:py-16"
         aria-labelledby="agent-principles-heading"
       >
-        <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#0562ef]">
+        <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#60a5fa]">
           How we’re building it
         </p>
         <h2
           id="agent-principles-heading"
-          className="m-0 max-w-[25ch] text-[25px] font-normal leading-[1.2] tracking-[-0.025em] text-[#111418] sm:text-[28px]"
+          className="m-0 max-w-[24ch] text-[28px] font-normal leading-[1.15] tracking-[-0.03em] text-[#f4f7fc] sm:text-[32px]"
         >
           Student agency comes first.
         </h2>
-        <p className="mb-0 mt-3 max-w-[34em] text-[15px] leading-[1.6] text-[#5f6368] sm:text-[16px]">
-          We want Sara Agent to help students grow into stronger learners and makers—not simply do
-          more on their behalf.
+        <p className="mb-0 mt-3 max-w-[38em] text-[15px] leading-[1.65] text-[#9fb0ca] sm:text-[16px]">
+          SARA V5 is engineered to help students grow into stronger thinkers and makers—not simply
+          automate work on their behalf.
         </p>
-        <div className="mt-7 grid grid-cols-1 border-y border-neutral-200 sm:grid-cols-2 sm:gap-x-8">
+
+        {/* Interactive Execution Track */}
+        <div aria-label="SARA V5 execution loop" className="relative mt-9">
+          <div className="relative">
+            <div
+              aria-hidden="true"
+              className="hidden sm:block absolute left-2 right-2 top-[7px] h-px bg-white/10"
+            />
+            <div
+              aria-hidden="true"
+              className="hidden sm:block absolute left-2 top-[7px] h-px bg-gradient-to-r from-[#0562ef] to-[#60a5fa] transition-all duration-300"
+              style={{ width: `${(activeLoopStep / (executionSteps.length - 1)) * 75}%` }}
+            />
+            <div
+              role="tablist"
+              aria-label="SARA V5 execution stages"
+              className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-4"
+            >
+              {executionSteps.map(({ step, label, detail }, idx) => {
+                const isActive = idx === activeLoopStep;
+                const isPassed = idx <= activeLoopStep;
+                return (
+                  <button
+                    key={step}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveLoopStep(idx)}
+                    className="group relative text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#60a5fa]"
+                  >
+                    <div className="mb-3 flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={`h-3.5 w-3.5 rounded-full border flex items-center justify-center transition-colors duration-200 bg-[#060e22] ${
+                          isPassed
+                            ? "border-[#60a5fa]"
+                            : "border-white/25 group-hover:border-white/50"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full transition-all duration-200 ${
+                            isActive
+                              ? "bg-[#60a5fa] scale-110 shadow-[0_0_8px_#60a5fa]"
+                              : isPassed
+                                ? "bg-[#60a5fa]/70"
+                                : "bg-white/25 group-hover:bg-white/50"
+                          }`}
+                        />
+                      </span>
+                      <span
+                        className={`font-mono text-[10px] tabular-nums tracking-[0.12em] transition-colors ${
+                          isActive
+                            ? "text-[#93c5fd]"
+                            : "text-[#60a5fa]/75 group-hover:text-[#93c5fd]"
+                        }`}
+                      >
+                        {step}
+                      </span>
+                    </div>
+                    <span
+                      className={`block text-[14.5px] font-medium transition-colors ${
+                        isActive ? "text-white" : "text-[#cbd5e1] group-hover:text-white"
+                      }`}
+                    >
+                      {label}
+                    </span>
+                    <span className="mt-0.5 block text-[12.5px] text-[#7d93b8]">{detail}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            role="tabpanel"
+            aria-label={`${currentLoop.label} stage details`}
+            className="mt-5 flex flex-col gap-2 border border-white/10 bg-white/[0.025] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+          >
+            <p className="m-0 text-[13.5px] leading-[1.55] text-[#cbd5e1]">
+              <span className="font-medium text-[#f4f7fc]">{currentLoop.label}:</span>{" "}
+              {currentLoop.summary}
+            </p>
+            <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.1em] text-[#60a5fa]">
+              Output · {currentLoop.checkpoint}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 border-y border-white/10 sm:grid-cols-2">
           {[
             [
+              "01",
               "Learning first",
-              "Make the steps understandable so students can build skill, not just collect answers.",
+              "Reasoning steps stay legible so students build real intuition, not just collect answers.",
             ],
             [
-              "Connected work",
-              "Keep sources, plans, projects, and finished artifacts close to the task.",
+              "02",
+              "Connected context",
+              "Sources, plans, codebases, and finished artifacts live together in one continuous workspace.",
             ],
             [
-              "Student control",
-              "Make actions visible and results reviewable, with the student deciding what happens next.",
+              "03",
+              "Human-in-the-loop control",
+              "Every action is visible and every result is reviewable, with you deciding what happens next.",
             ],
             [
-              "Privacy by design",
-              "Build toward no data retention and clear control over what Sara can access.",
+              "04",
+              "Privacy by architecture",
+              "Zero training on student work, strict boundary isolation, and clear control over data access.",
             ],
-          ].map(([title, description]) => (
+          ].map(([num, title, description], idx) => (
             <article
               key={title}
-              className="border-b border-neutral-200 py-5 last:border-b-0 sm:py-6 [&:nth-last-child(2)]:sm:border-b-0"
+              className={`grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 border-white/10 py-6 sm:py-7 ${
+                idx % 2 === 0 ? "sm:pr-7 sm:border-r" : "sm:pl-7"
+              } ${idx < 2 ? "border-b" : idx === 2 ? "border-b sm:border-b-0" : ""}`}
             >
-              <h3 className="m-0 text-[15px] font-medium text-[#111418]">{title}</h3>
-              <p className="mb-0 mt-2 text-[14px] leading-[1.6] text-[#5f6368]">{description}</p>
+              <span className="pt-0.5 font-mono text-[10px] tabular-nums tracking-[0.08em] text-[#60a5fa]">
+                {num}
+              </span>
+              <div>
+                <h3 className="m-0 text-[15.5px] font-medium text-[#f4f7fc]">{title}</h3>
+                <p className="mb-0 mt-2 text-[14px] leading-[1.6] text-[#9fb0ca]">{description}</p>
+              </div>
             </article>
           ))}
         </div>
-        <div className="mt-6 flex items-start gap-3 border-l-2 border-[#0562ef] bg-[#f5f8ff] px-4 py-3 text-[13px] leading-[1.6] text-[#374151]">
-          <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-[#0562ef]" />
+
+        <div className="mt-8 flex items-start gap-3 border-l-2 border-[#3b82f6] bg-[#0b1836]/75 px-4 py-3.5 text-[13px] leading-[1.6] text-[#cbd5e1]">
+          <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 bg-[#60a5fa]" />
           <p className="m-0">
-            <span className="font-medium text-[#111418]">Sara Agent is coming soon.</span> These are
-            the principles and capabilities we’re working toward, not features available today.
+            <span className="font-medium text-white">
+              SARA V5 · Built for capability, designed for agency.
+            </span>{" "}
+            A new foundation for how students learn, reason, and create.
           </p>
         </div>
       </section>
@@ -328,23 +693,49 @@ export const LandingView: React.FC<LandingViewProps> = ({ onGetStarted }) => {
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="openedup-home h-dvh w-full overflow-y-auto overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-neutral-900 selection:text-white"
+      className={`openedup-home relative h-dvh w-full overflow-y-auto overflow-x-hidden font-sans transition-colors duration-500 motion-reduce:transition-none ${
+        viewMode === "agent"
+          ? "bg-[#060e22] text-[#edf2fa] selection:bg-[#0562ef] selection:text-white"
+          : "bg-white text-neutral-900 selection:bg-neutral-900 selection:text-white"
+      }`}
       style={{
         scrollBehavior: reducedMotion ? "auto" : "smooth",
         fontFamily: 'Inter, "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
       }}
     >
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 z-0 transition-opacity duration-700 ease-out motion-reduce:transition-none ${
+          viewMode === "agent" ? "opacity-100" : "opacity-0"
+        }`}
+        style={{
+          background:
+            "radial-gradient(ellipse 90% 52% at 58% 0%, rgba(11, 79, 214, 0.24), rgba(7, 27, 63, 0.08) 55%, transparent 82%)",
+        }}
+      />
+
       {/* Mobile Top Navbar (visible on mobile / tablet, hidden on desktop where left rail is present) */}
       <div className="lg:hidden">
-        <LandingNavbar isScrolled={isScrolled} onGetStarted={handleStart} />
+        <LandingNavbar
+          isScrolled={isScrolled}
+          onGetStarted={handleStart}
+          viewMode={viewMode}
+          onViewModeChange={(mode) => {
+            setViewMode(mode);
+            setActiveSection("top");
+            containerRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+          }}
+        />
       </div>
 
       {/* Two-column home layout */}
-      <div className="relative mx-auto flex w-full max-w-[956px] justify-center px-4 sm:px-6 lg:px-0 lg:grid lg:grid-cols-[208px_minmax(0,640px)] lg:gap-x-[108px] items-start">
+      <div className="relative z-10 mx-auto flex w-full max-w-[956px] justify-center px-4 sm:px-6 lg:px-0 lg:grid lg:grid-cols-[208px_minmax(0,640px)] lg:gap-x-[108px] items-start">
         {/* Column divider */}
         <div
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none absolute inset-y-0 left-[264px] w-px bg-[#0b10151a]"
+          className={`hidden lg:block pointer-events-none absolute inset-y-0 left-[264px] w-px transition-colors duration-500 ${
+            viewMode === "agent" ? "bg-white/10" : "bg-[#0b10151a]"
+          }`}
         />
 
         {/* Page navigation */}
