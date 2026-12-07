@@ -37,7 +37,7 @@ export const ExecutionTraceSummary: React.FC<ExecutionTraceSummaryProps> = ({
             type="button"
             onClick={() => setExpanded((open) => !open)}
             aria-expanded={expanded}
-            className="chat-thinking-complete inline-flex items-center gap-1.5 rounded-full py-0.5 text-[13px] font-[440] text-[#808080] hover:text-neutral-900 select-none leading-5 tabular-nums border-0 bg-transparent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            className="chat-thinking-complete inline-flex items-center gap-1.5 rounded-full py-0.5 text-[13px] font-[440] text-[var(--text-muted,#808080)] hover:text-neutral-900 select-none leading-5 tabular-nums border-0 bg-transparent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
             <span className="leading-5">{trace.headline}</span>
             <ChevronDown
@@ -49,7 +49,7 @@ export const ExecutionTraceSummary: React.FC<ExecutionTraceSummaryProps> = ({
             />
           </button>
         ) : (
-          <div className="chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[13px] font-[440] text-[#808080] select-none leading-5 tabular-nums">
+          <div className="chat-thinking-complete inline-flex items-center gap-1.5 py-0.5 text-[13px] font-[440] text-[var(--text-muted,#808080)] select-none leading-5 tabular-nums">
             <span className="leading-5">{trace.headline}</span>
           </div>
         )}
@@ -57,7 +57,7 @@ export const ExecutionTraceSummary: React.FC<ExecutionTraceSummaryProps> = ({
 
       {expanded && hasDetails && (
         <div
-          className="mt-1.5 space-y-1.5 rounded-[8px] bg-[#fafafa] px-3 py-2 text-[12px] text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+          className="mt-1.5 space-y-1.5 rounded-[8px] bg-[var(--surface-raised,#fafafa)] px-3 py-2 text-[12px] text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
           aria-label="Execution trace details"
         >
           {reasoningText && (

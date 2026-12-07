@@ -151,7 +151,7 @@ export function SubagentLifecycleDock({
             {cancelError && (
               <p
                 role="alert"
-                className="col-span-4 mb-1 rounded-[6px] bg-[#fafafa] px-2 py-1 text-[11.5px] font-medium text-[#b42318] shadow-[inset_0_0_0_0.5px_rgba(180,35,24,0.2)]"
+                className="col-span-4 mb-1 rounded-[6px] bg-[var(--surface-raised,#fafafa)] px-2 py-1 text-[11.5px] font-medium text-[#b42318] shadow-[inset_0_0_0_0.5px_rgba(180,35,24,0.2)]"
               >
                 {cancelError}
               </p>
@@ -167,13 +167,13 @@ export function SubagentLifecycleDock({
                   <li
                     key={agent.id}
                     data-agent-id={agent.id}
-                    className="group col-span-4 grid min-h-8 min-w-0 grid-cols-subgrid items-center rounded-[6px] px-1.5 py-1 hover:bg-[#f2f2f2] focus-within:bg-[#f2f2f2] [@media(hover:none)]:min-h-11"
+                    className="group col-span-4 grid min-h-8 min-w-0 grid-cols-subgrid items-center rounded-[6px] px-1.5 py-1 hover:bg-[var(--surface-inset,#f2f2f2)] focus-within:bg-[var(--surface-inset,#f2f2f2)] [@media(hover:none)]:min-h-11"
                   >
                     <SubagentProgressIndicator testId="subagent-dock-spinner" />
                     <button
                       type="button"
                       data-slot="session-activity-select"
-                      className="col-span-2 grid min-w-0 grid-cols-subgrid items-center text-left text-[13px] leading-5 tracking-[-0.04px] text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                      className="col-span-2 grid min-w-0 grid-cols-subgrid items-center text-left text-[13px] leading-5 tracking-[-0.04px] text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
                       aria-label={`Open ${agent.name} activity`}
                       onClick={() => {
                         setIsOpen(false);
@@ -181,10 +181,10 @@ export function SubagentLifecycleDock({
                         onInspectAgent?.(swarmId, agent.id);
                       }}
                     >
-                      <span className="truncate font-[530] leading-5 text-[#161616]">
+                      <span className="truncate font-[530] leading-5 text-[var(--text-strong,#161616)]">
                         {archetype}
                       </span>
-                      <span className="min-w-0 truncate font-[440] leading-5 text-[#5c5c5c]">
+                      <span className="min-w-0 truncate font-[440] leading-5 text-[var(--text-weak,#5c5c5c)]">
                         {agent.name}
                       </span>
                     </button>
@@ -195,7 +195,7 @@ export function SubagentLifecycleDock({
                       <span
                         data-slot="session-activity-elapsed"
                         aria-label={age === "—" ? "Run duration unavailable" : `Running for ${age}`}
-                        className="col-start-1 row-start-1 inline-flex items-center whitespace-nowrap text-[11px] leading-5 tabular-nums text-[#808080] group-hover:invisible group-focus-within:invisible [@media(hover:none)]:visible"
+                        className="col-start-1 row-start-1 inline-flex items-center whitespace-nowrap text-[11px] leading-5 tabular-nums text-[var(--text-muted,#808080)] group-hover:invisible group-focus-within:invisible [@media(hover:none)]:visible"
                       >
                         {age}
                       </span>
@@ -208,7 +208,7 @@ export function SubagentLifecycleDock({
                         disabled={isStopping}
                         onClick={() => void stopAgent(agent.id)}
                         data-slot="session-activity-stop"
-                        className="invisible col-start-1 row-start-1 inline-flex h-7 w-7 items-center justify-center rounded-md border-0 text-[#5c5c5c] opacity-0 transition-[opacity,visibility] hover:bg-red-50 hover:text-red-700 focus-visible:visible focus-visible:opacity-100 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 [@media(hover:none)]:visible [@media(hover:none)]:h-11 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100"
+                        className="invisible col-start-1 row-start-1 inline-flex h-7 w-7 items-center justify-center rounded-md border-0 text-[var(--text-weak,#5c5c5c)] opacity-0 transition-[opacity,visibility] hover:bg-red-50 hover:text-red-700 focus-visible:visible focus-visible:opacity-100 focus-visible:outline-none disabled:cursor-wait disabled:opacity-60 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 [@media(hover:none)]:visible [@media(hover:none)]:h-11 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100"
                       >
                         {isStopping ? (
                           <LoaderCircle
@@ -238,7 +238,7 @@ export function SubagentLifecycleDock({
           onClick={() => setIsOpen((open) => !open)}
           data-component="session-activity-chip"
           data-composer-pill
-          className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-[8px] border-0 bg-[#fafafa] px-2.5 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#f2f2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] [@media(hover:none)]:min-h-11"
+          className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-[8px] border-0 bg-[var(--surface-raised,#fafafa)] px-2.5 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[var(--text-strong,#161616)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[var(--surface-inset,#f2f2f2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] [@media(hover:none)]:min-h-11"
         >
           <span
             data-composer-pill-icon

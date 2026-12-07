@@ -1222,6 +1222,24 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       }
     }
 
+    if (
+      e.key === "Tab" &&
+      !e.shiftKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.nativeEvent.isComposing &&
+      showSwarmSelector &&
+      onChangeSwarmMode
+    ) {
+      e.preventDefault();
+      const currentIndex = SWARM_MODE_OPTIONS.findIndex((option) => option.mode === swarmMode);
+      const nextOption =
+        SWARM_MODE_OPTIONS[(currentIndex + 1) % SWARM_MODE_OPTIONS.length] ?? SWARM_MODE_OPTIONS[0];
+      onChangeSwarmMode(nextOption.mode);
+      return;
+    }
+
     if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.nativeEvent.isComposing) {
       const el = e.currentTarget;
       const selectionStart = el.selectionStart ?? text.length;
@@ -1768,7 +1786,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               visibleAttachments.length > 0 || visibleIsReadingFiles || quotes.length > 0
                 ? "pt-2.5"
                 : "pt-4"
-            } pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[#161616] text-left outline-none placeholder:font-[440] placeholder:text-[#8c8c8c] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto`}
+            } pb-2 text-[13px] font-[440] leading-[20px] tracking-normal text-[var(--text-strong,#161616)] text-left outline-none placeholder:font-[440] placeholder:text-[var(--text-muted,#8c8c8c)] placeholder:text-[13px] min-h-11 max-h-[180px] overflow-y-auto`}
           />
 
           {/* Bottom action row: Plus on left, Model selector + Stop/Send on right */}
@@ -1999,7 +2017,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     aria-haspopup="menu"
                     aria-expanded={isSwarmMenuOpen}
                     aria-label={`Routing mode: ${activeSwarmOption.label}`}
-                    title={activeSwarmOption.label}
+                    title={`Routing mode: ${activeSwarmOption.label} (Tab to cycle)`}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (isSwarmMenuOpen) {
@@ -2035,9 +2053,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         ? "shrink-0 -translate-y-[0.5px] animate-lock-snap"
                         : "shrink-0"
                     )}
-                    <span className={swarmMode === "auto" ? "hidden sm:inline" : ""}>
-                      {activeSwarmOption.label}
-                    </span>
+                    <span>{activeSwarmOption.label}</span>
+                    <kbd className="hidden md:inline-flex items-center rounded-[4px] border border-[var(--border-weak,rgba(0,0,0,0.1))] bg-[var(--surface-base,#ffffff)] px-1 py-0 font-mono text-[9.5px] leading-[14px] text-[var(--text-muted,#808080)]">
+                      Tab
+                    </kbd>
                   </button>
 
                   {isSwarmMenuOpen && (

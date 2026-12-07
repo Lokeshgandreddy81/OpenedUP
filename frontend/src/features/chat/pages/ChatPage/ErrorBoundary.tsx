@@ -39,13 +39,13 @@ export class ChatPageErrorBoundary extends Component<Props, State> {
           role="alert"
           className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center"
         >
-          <div className="w-11 h-11 rounded-[10px] bg-[#fafafa] text-[#161616] flex items-center justify-center mb-4 shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)]">
+          <div className="w-11 h-11 rounded-[10px] bg-[var(--surface-raised,#fafafa)] text-[var(--text-strong,#161616)] flex items-center justify-center mb-4 shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)]">
             <AlertCircle size={22} strokeWidth={1.8} />
           </div>
-          <h2 className="text-[16px] font-semibold text-[#161616] tracking-[-0.01em] mb-1.5">
+          <h2 className="text-[16px] font-semibold text-[var(--text-strong,#161616)] tracking-[-0.01em] mb-1.5">
             Failed to render Chat interface
           </h2>
-          <p className="text-[13px] text-[#5c5c5c] max-w-md mb-5 leading-relaxed">
+          <p className="text-[13px] text-[var(--text-weak,#5c5c5c)] max-w-md mb-5 leading-relaxed">
             {this.state.error?.message || "An unexpected error occurred while loading chat."}
           </p>
           <button

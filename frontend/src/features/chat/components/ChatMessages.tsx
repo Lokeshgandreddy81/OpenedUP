@@ -97,7 +97,7 @@ const CheckpointDivider: React.FC<{
         }
       />
       {expanded && checkpoint?.summary && (
-        <p className="mx-auto mt-1 max-w-2xl rounded-[8px] bg-[#fafafa] px-3 py-2 text-[12px] leading-relaxed text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] whitespace-pre-wrap">
+        <p className="mx-auto mt-1 max-w-2xl rounded-[8px] bg-[var(--surface-raised,#fafafa)] px-3 py-2 text-[12px] leading-relaxed text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] whitespace-pre-wrap">
           {checkpoint.summary}
         </p>
       )}
@@ -333,394 +333,734 @@ interface ChatMessagesProps {
   interactiveUiStateConversationId?: string;
 }
 
-export const ChatMessages: React.FC<ChatMessagesProps> = ({
-  messages,
-  checkpoint = null,
-  isCompacting = false,
-  compactionStatus = "",
-  onCancelCompaction,
-  isThinking,
-  isResponding,
-  thinkingElapsedSeconds,
-  thinkingProgress = null,
-  navigationHighlightId = null,
-  findMatchedMessageIds,
-  activeFindMessageId = null,
-  visualRepairStatus = null,
-  thinkingLabel = "Thinking",
-  imageUploadProgress,
-  onSelectActionChip,
-  onSaveRecommendationAsTask,
-  onContinueFromSelection,
-  onAnnotateCodeLines,
-  onEditMessage,
-  onRevertMessage,
-  onRetryMessage,
-  onRegenerateMessage,
-  onSelectResponseVersion,
-  onMessageFeedback,
-  onOpenReviewPane,
-  onOpenSourcesPane,
-  onApproveArtifact,
-  onRequestArtifactChanges,
-  retryState = null,
-  onStopRetry,
-  onForkFromMessage,
-  forkingMessageId = null,
-  onLoadAttachmentPreview,
-  onSaveArtifact,
-  onInspectAgent,
-  inspectorAgentId,
-  inspectorSwarmId,
-  onCloseInspector,
-  onCancelAgent,
-  onResizeAgentPreview,
-  showInlineAgentPreview = true,
-  renderMessageSupplement,
-  interactiveUiStateUserId,
-  interactiveUiStateConversationId,
-}) => {
-  const checkpointBoundaryMessageId = checkpoint
-    ? messages.find((message) => (message.sequence ?? -1) > checkpoint.coveredThroughSequence)?.id
-    : undefined;
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
-  const [expandedSourcesId, setExpandedSourcesId] = useState<string | null>(null);
-  const [expandedDiffTurnIds, setExpandedDiffTurnIds] = useState<Record<string, boolean>>({});
-  const [showAllDiffTurnIds, setShowAllDiffTurnIds] = useState<Record<string, boolean>>({});
-  const [openMoreMenuId, setOpenMoreMenuId] = useState<string | null>(null);
-  const [feedbackDraftMessageId, setFeedbackDraftMessageId] = useState<string | null>(null);
-  const [feedbackDraftText, setFeedbackDraftText] = useState("");
+export const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
+  ({
+    messages,
+    checkpoint = null,
+    isCompacting = false,
+    compactionStatus = "",
+    onCancelCompaction,
+    isThinking,
+    isResponding,
+    thinkingElapsedSeconds,
+    thinkingProgress = null,
+    navigationHighlightId = null,
+    findMatchedMessageIds,
+    activeFindMessageId = null,
+    visualRepairStatus = null,
+    thinkingLabel = "Thinking",
+    imageUploadProgress,
+    onSelectActionChip,
+    onSaveRecommendationAsTask,
+    onContinueFromSelection,
+    onAnnotateCodeLines,
+    onEditMessage,
+    onRevertMessage,
+    onRetryMessage,
+    onRegenerateMessage,
+    onSelectResponseVersion,
+    onMessageFeedback,
+    onOpenReviewPane,
+    onOpenSourcesPane,
+    onApproveArtifact,
+    onRequestArtifactChanges,
+    retryState = null,
+    onStopRetry,
+    onForkFromMessage,
+    forkingMessageId = null,
+    onLoadAttachmentPreview,
+    onSaveArtifact,
+    onInspectAgent,
+    inspectorAgentId,
+    inspectorSwarmId,
+    onCloseInspector,
+    onCancelAgent,
+    onResizeAgentPreview,
+    showInlineAgentPreview = true,
+    renderMessageSupplement,
+    interactiveUiStateUserId,
+    interactiveUiStateConversationId,
+  }) => {
+    const checkpointBoundaryMessageId = checkpoint
+      ? messages.find((message) => (message.sequence ?? -1) > checkpoint.coveredThroughSequence)?.id
+      : undefined;
+    const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
+    const [expandedSourcesId, setExpandedSourcesId] = useState<string | null>(null);
+    const [expandedDiffTurnIds, setExpandedDiffTurnIds] = useState<Record<string, boolean>>({});
+    const [showAllDiffTurnIds, setShowAllDiffTurnIds] = useState<Record<string, boolean>>({});
+    const [openMoreMenuId, setOpenMoreMenuId] = useState<string | null>(null);
+    const [feedbackDraftMessageId, setFeedbackDraftMessageId] = useState<string | null>(null);
+    const [feedbackDraftText, setFeedbackDraftText] = useState("");
 
-  React.useEffect(() => {
-    if (!openMoreMenuId) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("[data-assistant-more-menu]")) return;
-      setOpenMoreMenuId(null);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenMoreMenuId(null);
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [openMoreMenuId]);
-  const [selectionCopied, setSelectionCopied] = useState(false);
-  const [selectionCopyFailed, setSelectionCopyFailed] = useState(false);
-  const [selectedResponse, setSelectedResponse] = useState<{
-    text: string;
-    messageId: string;
-    left: number;
-    top: number;
-  } | null>(null);
-  const copyFeedbackTimerRef = React.useRef<number | null>(null);
-  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [editingText, setEditingText] = useState<string>("");
-  const editTextareaRef = React.useRef<HTMLTextAreaElement>(null);
-  const scrollContainerRef = React.useRef<HTMLDivElement>(null);
-  const contentColumnRef = React.useRef<HTMLDivElement>(null);
-  const manualScrollAnchorRef = React.useRef<ScrollAnchor | null>(null);
-  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
-  const [savingArtifactId, setSavingArtifactId] = useState<string | null>(null);
-  const [savedArtifactIds, setSavedArtifactIds] = useState<Set<string>>(() => new Set());
-  const [artifactSaveErrorId, setArtifactSaveErrorId] = useState<string | null>(null);
-  const [activeLightboxImage, setActiveLightboxImage] = useState<{
-    src: string;
-    alt: string;
-    fileName?: string;
-    fileSize?: string;
-  } | null>(null);
-  const [visibleModelIds, setVisibleModelIds] = useState<Set<string>>(() => new Set());
-  const streamingAssistantIdsRef = React.useRef<Set<string>>(new Set());
-  const transientModelTimersRef = React.useRef<Map<string, number>>(new Map());
+    React.useEffect(() => {
+      if (!openMoreMenuId) return;
+      const handlePointerDown = (event: PointerEvent) => {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest("[data-assistant-more-menu]")) return;
+        setOpenMoreMenuId(null);
+      };
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") setOpenMoreMenuId(null);
+      };
+      document.addEventListener("pointerdown", handlePointerDown);
+      document.addEventListener("keydown", handleKeyDown);
+      return () => {
+        document.removeEventListener("pointerdown", handlePointerDown);
+        document.removeEventListener("keydown", handleKeyDown);
+      };
+    }, [openMoreMenuId]);
+    const [selectionCopied, setSelectionCopied] = useState(false);
+    const [selectionCopyFailed, setSelectionCopyFailed] = useState(false);
+    const [selectedResponse, setSelectedResponse] = useState<{
+      text: string;
+      messageId: string;
+      left: number;
+      top: number;
+    } | null>(null);
+    const copyFeedbackTimerRef = React.useRef<number | null>(null);
+    const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+    const [editingText, setEditingText] = useState<string>("");
+    const editTextareaRef = React.useRef<HTMLTextAreaElement>(null);
+    const scrollContainerRef = React.useRef<HTMLDivElement>(null);
+    const contentColumnRef = React.useRef<HTMLDivElement>(null);
+    const manualScrollAnchorRef = React.useRef<ScrollAnchor | null>(null);
+    const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+    const [savingArtifactId, setSavingArtifactId] = useState<string | null>(null);
+    const [savedArtifactIds, setSavedArtifactIds] = useState<Set<string>>(() => new Set());
+    const [artifactSaveErrorId, setArtifactSaveErrorId] = useState<string | null>(null);
+    const [activeLightboxImage, setActiveLightboxImage] = useState<{
+      src: string;
+      alt: string;
+      fileName?: string;
+      fileSize?: string;
+    } | null>(null);
+    const [visibleModelIds, setVisibleModelIds] = useState<Set<string>>(() => new Set());
+    const streamingAssistantIdsRef = React.useRef<Set<string>>(new Set());
+    const transientModelTimersRef = React.useRef<Map<string, number>>(new Map());
 
-  React.useEffect(() => {
-    for (const message of messages) {
-      if (message.role !== "assistant") continue;
-      if (message.isStreaming) {
-        streamingAssistantIdsRef.current.add(message.id);
-      } else if (message.model && streamingAssistantIdsRef.current.has(message.id)) {
-        streamingAssistantIdsRef.current.delete(message.id);
-        setVisibleModelIds((prev) => {
-          const next = new Set(prev);
-          next.add(message.id);
-          return next;
-        });
-        const existingTimer = transientModelTimersRef.current.get(message.id);
-        if (existingTimer !== undefined) {
-          window.clearTimeout(existingTimer);
-        }
-        const timerId = window.setTimeout(() => {
-          transientModelTimersRef.current.delete(message.id);
+    React.useEffect(() => {
+      for (const message of messages) {
+        if (message.role !== "assistant") continue;
+        if (message.isStreaming) {
+          streamingAssistantIdsRef.current.add(message.id);
+        } else if (message.model && streamingAssistantIdsRef.current.has(message.id)) {
+          streamingAssistantIdsRef.current.delete(message.id);
           setVisibleModelIds((prev) => {
-            if (!prev.has(message.id)) return prev;
             const next = new Set(prev);
-            next.delete(message.id);
+            next.add(message.id);
             return next;
           });
-        }, 2800);
-        transientModelTimersRef.current.set(message.id, timerId);
+          const existingTimer = transientModelTimersRef.current.get(message.id);
+          if (existingTimer !== undefined) {
+            window.clearTimeout(existingTimer);
+          }
+          const timerId = window.setTimeout(() => {
+            transientModelTimersRef.current.delete(message.id);
+            setVisibleModelIds((prev) => {
+              if (!prev.has(message.id)) return prev;
+              const next = new Set(prev);
+              next.delete(message.id);
+              return next;
+            });
+          }, 2800);
+          transientModelTimersRef.current.set(message.id, timerId);
+        }
       }
-    }
-  }, [messages]);
+    }, [messages]);
 
-  React.useEffect(
-    () => () => {
-      for (const t of transientModelTimersRef.current.values()) {
-        window.clearTimeout(t);
+    React.useEffect(
+      () => () => {
+        for (const t of transientModelTimersRef.current.values()) {
+          window.clearTimeout(t);
+        }
+        transientModelTimersRef.current.clear();
+      },
+      []
+    );
+
+    const lastAssistantMessageId = [...messages]
+      .reverse()
+      .find((message) => message.role === "assistant")?.id;
+    const latestUserMessageId = [...messages]
+      .reverse()
+      .find((message) => message.role === "user")?.id;
+    const latestMessage = messages[messages.length - 1];
+    const isGeneratingLatest = isThinking || Boolean(latestMessage?.isStreaming);
+    const followLatestRef = React.useRef<FollowLatestState>({
+      shouldFollow: true,
+      observedUserMessageId: latestUserMessageId,
+    });
+
+    React.useEffect(() => {
+      const scrollContainer = scrollContainerRef.current;
+      if (!scrollContainer) return;
+      const nextFollow = rearmFollowForNewUserTurn(followLatestRef.current, latestUserMessageId);
+      if (nextFollow !== followLatestRef.current) {
+        followLatestRef.current = nextFollow;
+        manualScrollAnchorRef.current = null;
       }
-      transientModelTimersRef.current.clear();
-    },
-    []
-  );
-
-  const lastAssistantMessageId = [...messages]
-    .reverse()
-    .find((message) => message.role === "assistant")?.id;
-  const latestUserMessageId = [...messages]
-    .reverse()
-    .find((message) => message.role === "user")?.id;
-  const latestMessage = messages[messages.length - 1];
-  const isGeneratingLatest = isThinking || Boolean(latestMessage?.isStreaming);
-  const followLatestRef = React.useRef<FollowLatestState>({
-    shouldFollow: true,
-    observedUserMessageId: latestUserMessageId,
-  });
-
-  React.useEffect(() => {
-    const scrollContainer = scrollContainerRef.current;
-    if (!scrollContainer) return;
-    const nextFollow = rearmFollowForNewUserTurn(followLatestRef.current, latestUserMessageId);
-    if (nextFollow !== followLatestRef.current) {
-      followLatestRef.current = nextFollow;
-      manualScrollAnchorRef.current = null;
-    }
-    if (followLatestRef.current.shouldFollow) {
-      if (isThinking || latestMessage?.isStreaming) {
-        scrollContainer.scrollTop = scrollContainer.scrollHeight;
-      } else {
-        scrollContainer.scrollTo({
-          top: scrollContainer.scrollHeight,
-          behavior: "smooth",
-        });
-      }
-      setShowJumpToLatest(false);
-    }
-  }, [
-    messages.length,
-    latestUserMessageId,
-    latestMessage?.id,
-    latestMessage?.content,
-    latestMessage?.isStreaming,
-    isThinking,
-  ]);
-
-  React.useEffect(() => {
-    const contentColumn = contentColumnRef.current;
-    const scrollContainer = scrollContainerRef.current;
-    if (!contentColumn || !scrollContainer || typeof ResizeObserver === "undefined") return;
-
-    const resizeObserver = new ResizeObserver(() => {
       if (followLatestRef.current.shouldFollow) {
-        scrollContainer.scrollTop = scrollContainer.scrollHeight;
+        if (isThinking || latestMessage?.isStreaming) {
+          scrollContainer.scrollTop = scrollContainer.scrollHeight;
+        } else {
+          scrollContainer.scrollTo({
+            top: scrollContainer.scrollHeight,
+            behavior: "smooth",
+          });
+        }
         setShowJumpToLatest(false);
+      }
+    }, [
+      messages.length,
+      latestUserMessageId,
+      latestMessage?.id,
+      latestMessage?.content,
+      latestMessage?.isStreaming,
+      isThinking,
+    ]);
+
+    React.useEffect(() => {
+      const contentColumn = contentColumnRef.current;
+      const scrollContainer = scrollContainerRef.current;
+      if (!contentColumn || !scrollContainer || typeof ResizeObserver === "undefined") return;
+
+      const resizeObserver = new ResizeObserver(() => {
+        if (followLatestRef.current.shouldFollow) {
+          scrollContainer.scrollTop = scrollContainer.scrollHeight;
+          setShowJumpToLatest(false);
+          return;
+        }
+
+        const anchor = manualScrollAnchorRef.current;
+        if (!anchor) return;
+        const adjustment = preserveScrollAnchor(scrollContainer, anchor);
+        if (adjustment !== 0) {
+          manualScrollAnchorRef.current = anchor;
+        }
+      });
+      resizeObserver.observe(contentColumn);
+      return () => resizeObserver.disconnect();
+    }, []);
+
+    const handleMessagesScroll = () => {
+      const scrollContainer = scrollContainerRef.current;
+      const contentColumn = contentColumnRef.current;
+      if (!scrollContainer || !contentColumn) return;
+      followLatestRef.current = applyManualScrollFollow(followLatestRef.current, scrollContainer);
+      const isFollowing = followLatestRef.current.shouldFollow;
+      manualScrollAnchorRef.current = isFollowing
+        ? null
+        : captureVisibleScrollAnchor(scrollContainer, contentColumn);
+      setShowJumpToLatest(!isFollowing);
+      updateSelectedResponse();
+    };
+
+    const jumpToLatest = () => {
+      const scrollContainer = scrollContainerRef.current;
+      if (!scrollContainer) return;
+      followLatestRef.current = { ...followLatestRef.current, shouldFollow: true };
+      manualScrollAnchorRef.current = null;
+      scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior: "smooth" });
+      setShowJumpToLatest(false);
+    };
+
+    React.useEffect(
+      () => () => {
+        if (copyFeedbackTimerRef.current !== null) {
+          window.clearTimeout(copyFeedbackTimerRef.current);
+        }
+      },
+      []
+    );
+
+    const updateSelectedResponse = () => {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !selection.toString().trim()) {
+        setSelectedResponse(null);
         return;
       }
-
-      const anchor = manualScrollAnchorRef.current;
-      if (!anchor) return;
-      const adjustment = preserveScrollAnchor(scrollContainer, anchor);
-      if (adjustment !== 0) {
-        manualScrollAnchorRef.current = anchor;
+      const range = selection.getRangeAt(0);
+      const node = range.commonAncestorContainer;
+      const element = node instanceof Element ? node : node.parentElement;
+      const response = element?.closest(".assistant-response-content");
+      const message = response?.closest<HTMLElement>("[data-message-id]");
+      const rect = range.getBoundingClientRect();
+      if (!response || !message?.dataset.messageId || rect.width === 0 || rect.height === 0) {
+        setSelectedResponse(null);
+        return;
       }
-    });
-    resizeObserver.observe(contentColumn);
-    return () => resizeObserver.disconnect();
-  }, []);
+      const toolbarWidth = 240;
+      setSelectedResponse({
+        text: selection.toString().trim(),
+        messageId: message.dataset.messageId,
+        left: Math.min(
+          Math.max(rect.left + rect.width / 2 - toolbarWidth / 2, 12),
+          Math.max(12, window.innerWidth - toolbarWidth - 12)
+        ),
+        top: Math.max(rect.top - 50, 8),
+      });
+    };
 
-  const handleMessagesScroll = () => {
-    const scrollContainer = scrollContainerRef.current;
-    const contentColumn = contentColumnRef.current;
-    if (!scrollContainer || !contentColumn) return;
-    followLatestRef.current = applyManualScrollFollow(followLatestRef.current, scrollContainer);
-    const isFollowing = followLatestRef.current.shouldFollow;
-    manualScrollAnchorRef.current = isFollowing
-      ? null
-      : captureVisibleScrollAnchor(scrollContainer, contentColumn);
-    setShowJumpToLatest(!isFollowing);
-    updateSelectedResponse();
-  };
+    const userModelSwitchNames = React.useMemo(() => {
+      const prevAssistantModels: Array<string | undefined> = new Array(messages.length);
+      const nextAssistantModels: Array<string | undefined> = new Array(messages.length);
+      let lastModel: string | undefined;
+      for (let i = 0; i < messages.length; i += 1) {
+        prevAssistantModels[i] = lastModel;
+        if (messages[i]?.role === "assistant" && messages[i]?.model) {
+          lastModel = messages[i]!.model;
+        }
+      }
+      let nextModel: string | undefined;
+      for (let i = messages.length - 1; i >= 0; i -= 1) {
+        nextAssistantModels[i] = nextModel;
+        if (messages[i]?.role === "assistant" && messages[i]?.model) {
+          nextModel = messages[i]!.model;
+        }
+      }
+      return messages.map((msg, i) => {
+        if (msg.role !== "user" || messages[i - 1]?.role === "user") return undefined;
+        const prevM = prevAssistantModels[i];
+        const nextM = nextAssistantModels[i];
+        if (!prevM || !nextM || prevM === nextM) return undefined;
+        return getModelMeta(nextM).name;
+      });
+    }, [messages]);
 
-  const jumpToLatest = () => {
-    const scrollContainer = scrollContainerRef.current;
-    if (!scrollContainer) return;
-    followLatestRef.current = { ...followLatestRef.current, shouldFollow: true };
-    manualScrollAnchorRef.current = null;
-    scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior: "smooth" });
-    setShowJumpToLatest(false);
-  };
+    const clearSelectedResponse = () => {
+      window.getSelection()?.removeAllRanges();
+      setSelectedResponse(null);
+      setSelectionCopied(false);
+      setSelectionCopyFailed(false);
+    };
 
-  React.useEffect(
-    () => () => {
+    const handleCopy = async (id: string, text: string) => {
+      try {
+        await writeTextToClipboard(text);
+        setCopiedId(id);
+        setCopyFailedId(null);
+      } catch {
+        setCopiedId(null);
+        setCopyFailedId(id);
+      }
       if (copyFeedbackTimerRef.current !== null) {
         window.clearTimeout(copyFeedbackTimerRef.current);
       }
-    },
-    []
-  );
+      copyFeedbackTimerRef.current = window.setTimeout(() => {
+        setCopiedId(null);
+        setCopyFailedId(null);
+        setSelectionCopied(false);
+        setSelectionCopyFailed(false);
+        copyFeedbackTimerRef.current = null;
+      }, 2000);
+    };
 
-  const updateSelectedResponse = () => {
-    const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || !selection.toString().trim()) {
-      setSelectedResponse(null);
-      return;
-    }
-    const range = selection.getRangeAt(0);
-    const node = range.commonAncestorContainer;
-    const element = node instanceof Element ? node : node.parentElement;
-    const response = element?.closest(".assistant-response-content");
-    const message = response?.closest<HTMLElement>("[data-message-id]");
-    const rect = range.getBoundingClientRect();
-    if (!response || !message?.dataset.messageId || rect.width === 0 || rect.height === 0) {
-      setSelectedResponse(null);
-      return;
-    }
-    const toolbarWidth = 240;
-    setSelectedResponse({
-      text: selection.toString().trim(),
-      messageId: message.dataset.messageId,
-      left: Math.min(
-        Math.max(rect.left + rect.width / 2 - toolbarWidth / 2, 12),
-        Math.max(12, window.innerWidth - toolbarWidth - 12)
-      ),
-      top: Math.max(rect.top - 50, 8),
-    });
-  };
+    const handleCopySelection = async () => {
+      if (!selectedResponse) return;
+      try {
+        await writeTextToClipboard(selectedResponse.text);
+        setSelectionCopied(true);
+        setSelectionCopyFailed(false);
+      } catch {
+        setSelectionCopied(false);
+        setSelectionCopyFailed(true);
+      }
+      if (copyFeedbackTimerRef.current !== null) {
+        window.clearTimeout(copyFeedbackTimerRef.current);
+      }
+      copyFeedbackTimerRef.current = window.setTimeout(() => {
+        setSelectionCopied(false);
+        setSelectionCopyFailed(false);
+        copyFeedbackTimerRef.current = null;
+      }, 2000);
+    };
 
-  const clearSelectedResponse = () => {
-    window.getSelection()?.removeAllRanges();
-    setSelectedResponse(null);
-    setSelectionCopied(false);
-    setSelectionCopyFailed(false);
-  };
+    const handleContinueFromSelection = () => {
+      if (!selectedResponse) return;
+      onContinueFromSelection?.(selectedResponse.text, selectedResponse.messageId);
+      clearSelectedResponse();
+    };
 
-  const handleCopy = async (id: string, text: string) => {
-    try {
-      await writeTextToClipboard(text);
-      setCopiedId(id);
-      setCopyFailedId(null);
-    } catch {
-      setCopiedId(null);
-      setCopyFailedId(id);
-    }
-    if (copyFeedbackTimerRef.current !== null) {
-      window.clearTimeout(copyFeedbackTimerRef.current);
-    }
-    copyFeedbackTimerRef.current = window.setTimeout(() => {
-      setCopiedId(null);
-      setCopyFailedId(null);
-      setSelectionCopied(false);
-      setSelectionCopyFailed(false);
-      copyFeedbackTimerRef.current = null;
-    }, 2000);
-  };
-
-  const handleCopySelection = async () => {
-    if (!selectedResponse) return;
-    try {
-      await writeTextToClipboard(selectedResponse.text);
-      setSelectionCopied(true);
-      setSelectionCopyFailed(false);
-    } catch {
-      setSelectionCopied(false);
-      setSelectionCopyFailed(true);
-    }
-    if (copyFeedbackTimerRef.current !== null) {
-      window.clearTimeout(copyFeedbackTimerRef.current);
-    }
-    copyFeedbackTimerRef.current = window.setTimeout(() => {
-      setSelectionCopied(false);
-      setSelectionCopyFailed(false);
-      copyFeedbackTimerRef.current = null;
-    }, 2000);
-  };
-
-  const handleContinueFromSelection = () => {
-    if (!selectedResponse) return;
-    onContinueFromSelection?.(selectedResponse.text, selectedResponse.messageId);
-    clearSelectedResponse();
-  };
-
-  return (
-    <div className="relative z-10 flex-1 min-h-0">
-      <div
-        ref={scrollContainerRef}
-        data-testid="chat-message-scroll-container"
-        onScroll={handleMessagesScroll}
-        onMouseUp={updateSelectedResponse}
-        onKeyUp={updateSelectedResponse}
-        role="log"
-        aria-live="off"
-        aria-label="Chat messages"
-        className="absolute inset-0 overflow-y-auto pt-2 pb-8 md:pt-3 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
-      >
+    return (
+      <div className="relative z-10 flex-1 min-h-0">
         <div
-          ref={contentColumnRef}
-          data-testid="chat-message-content"
-          className="chat-content-column flex flex-1 flex-col gap-4 pb-10"
+          ref={scrollContainerRef}
+          data-testid="chat-message-scroll-container"
+          onScroll={handleMessagesScroll}
+          onMouseUp={updateSelectedResponse}
+          onKeyUp={updateSelectedResponse}
+          role="log"
+          aria-live="off"
+          aria-label="Chat messages"
+          className="absolute inset-0 overflow-y-auto pt-2 pb-8 md:pt-3 select-text flex flex-col justify-start no-native-scrollbar no-scrollbar"
         >
-          {messages.map((message, messageIndex) => {
-            if (message.role === "user") {
-              // Keep user prompts visually distinct while preserving a compact conversation rhythm.
-              const prevIsUser = messages[messageIndex - 1]?.role === "user";
-              const nextIsUser = messages[messageIndex + 1]?.role === "user";
-              const previousAssistantModel = !prevIsUser
-                ? messages
-                    .slice(0, messageIndex)
-                    .reverse()
-                    .find((item) => item.role === "assistant")?.model
-                : undefined;
-              const nextAssistantModel = !prevIsUser
-                ? messages.slice(messageIndex + 1).find((item) => item.role === "assistant")?.model
-                : undefined;
-              const showModelSwitchDivider =
-                Boolean(previousAssistantModel) &&
-                Boolean(nextAssistantModel) &&
-                previousAssistantModel !== nextAssistantModel;
-              const nextModelDisplayName = nextAssistantModel
-                ? getModelMeta(nextAssistantModel).name
-                : undefined;
-              const isCopied = copiedId === message.id;
-              const isEditing = editingMessageId === message.id;
+          <div
+            ref={contentColumnRef}
+            data-testid="chat-message-content"
+            className="chat-content-column flex flex-1 flex-col gap-4 pb-10"
+          >
+            {messages.map((message, messageIndex) => {
+              if (message.role === "user") {
+                // Keep user prompts visually distinct while preserving a compact conversation rhythm.
+                const prevIsUser = messages[messageIndex - 1]?.role === "user";
+                const nextIsUser = messages[messageIndex + 1]?.role === "user";
+                const nextModelDisplayName = userModelSwitchNames[messageIndex];
+                const showModelSwitchDivider = Boolean(nextModelDisplayName);
+                const isCopied = copiedId === message.id;
+                const isEditing = editingMessageId === message.id;
+                const isFindMatch = findMatchedMessageIds?.has(message.id) ?? false;
+                const isActiveFind = activeFindMessageId === message.id;
+                const isNavigationHighlight = navigationHighlightId === message.id;
+                const canVirtualize = !isEditing && !isActiveFind && !isNavigationHighlight;
+                const highlightClass = getMessageHighlightClass(
+                  "rounded-2xl",
+                  isActiveFind || isNavigationHighlight,
+                  isFindMatch
+                );
+
+                return (
+                  <React.Fragment key={message.id}>
+                    {checkpointBoundaryMessageId === message.id && (
+                      <CheckpointDivider checkpoint={checkpoint} />
+                    )}
+                    {showModelSwitchDivider && nextModelDisplayName && (
+                      <TimelineSeparator
+                        icon={
+                          <Cpu
+                            size={13}
+                            strokeWidth={1.75}
+                            className="shrink-0 text-[var(--text-muted,#808080)]"
+                            aria-hidden="true"
+                          />
+                        }
+                        label={`Switched to ${nextModelDisplayName}`}
+                        testId="chat-turn-model-divider"
+                      />
+                    )}
+                    <div
+                      data-message-id={message.id}
+                      data-message-role={message.role}
+                      data-navigation-highlight={isNavigationHighlight ? "true" : undefined}
+                      data-find-match={isFindMatch ? "true" : undefined}
+                      data-find-active={isActiveFind ? "true" : undefined}
+                      className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${prevIsUser ? "-mt-3" : ""} ${canVirtualize ? "[content-visibility:auto] [contain-intrinsic-size:auto_96px]" : ""} ${highlightClass}`}
+                    >
+                      <div className="relative flex flex-col items-end max-w-[min(82%,64ch)] w-full">
+                        {isEditing ? (
+                          /* ─── Inline edit mode: textarea with Cancel / Send ─── */
+                          <div className="w-full rounded-[10px] border-0 bg-[var(--surface-inset,#f2f2f2)] shadow-none overflow-hidden">
+                            <textarea
+                              ref={editTextareaRef}
+                              value={editingText}
+                              onChange={(e) => {
+                                setEditingText(e.target.value);
+                                e.target.style.height = "auto";
+                                e.target.style.height = `${Math.min(220, e.target.scrollHeight)}px`;
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" && !e.shiftKey) {
+                                  e.preventDefault();
+                                  const trimmed = editingText.trim();
+                                  if (trimmed) {
+                                    onEditMessage?.(message.id, trimmed);
+                                    setEditingMessageId(null);
+                                    setEditingText("");
+                                  }
+                                }
+                                if (e.key === "Escape") {
+                                  setEditingMessageId(null);
+                                  setEditingText("");
+                                }
+                              }}
+                              className="w-full bg-transparent text-[14px] text-[var(--text-strong,#161616)] leading-[1.5] font-[440] resize-none outline-none px-3 py-2 min-h-[44px] max-h-[220px]"
+                              autoFocus
+                            />
+                            <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMessageId(null);
+                                  setEditingText("");
+                                }}
+                                className="px-3.5 py-1.5 text-[12px] font-medium text-neutral-600 hover:text-neutral-900 rounded-full hover:bg-neutral-200 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const trimmed = editingText.trim();
+                                  if (trimmed) {
+                                    onEditMessage?.(message.id, trimmed);
+                                    setEditingMessageId(null);
+                                    setEditingText("");
+                                  }
+                                }}
+                                disabled={!editingText.trim()}
+                                className="px-4 py-1.5 text-[12px] font-medium text-neutral-800 bg-neutral-100 hover:bg-neutral-200 disabled:opacity-40 disabled:cursor-not-allowed rounded-full transition-colors cursor-pointer border-0 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                              >
+                                Send
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          /* ─── Normal display mode ─── */
+                          <>
+                            <CollapsibleMessageContent enabled forceExpanded={isActiveFind}>
+                              <div
+                                className={`max-w-full rounded-[8px] ${prevIsUser ? "rounded-tr-[4px]" : ""} ${nextIsUser ? "rounded-br-[4px]" : ""} border border-[var(--border-weak,rgba(0,0,0,0.06))] bg-[var(--surface-inset,#f2f2f2)] px-3.5 py-2.5 text-[14px] font-normal leading-[1.55] text-[var(--text-strong,#161616)] shadow-none select-text break-words whitespace-pre-wrap`}
+                              >
+                                {message.attachments && message.attachments.length > 0 && (
+                                  <div className="mb-2.5 flex flex-wrap gap-2.5">
+                                    {message.attachments.map((file, index) => {
+                                      const mimeType =
+                                        file.mimeType || file.type || "application/octet-stream";
+                                      const previewUrl =
+                                        file.previewUrl ||
+                                        (file.base64Data
+                                          ? `data:${mimeType};base64,${file.base64Data}`
+                                          : undefined);
+                                      const isImg =
+                                        mimeType.startsWith("image/") ||
+                                        /\.(png|jpe?g|webp|gif|avif|heic)$/i.test(file.name);
+
+                                      if (isImg && (previewUrl || file.storagePath)) {
+                                        return (
+                                          <ChatImageAttachmentPreview
+                                            key={file.id ?? `${file.name}-${index}`}
+                                            file={file}
+                                            messageId={message.id}
+                                            attachmentIndex={index}
+                                            previewUrl={previewUrl}
+                                            onLoad={onLoadAttachmentPreview}
+                                            onOpen={(src) =>
+                                              setActiveLightboxImage({
+                                                src,
+                                                alt: file.name,
+                                                fileName: file.name,
+                                                fileSize: formatFileSize(file.size),
+                                              })
+                                            }
+                                          />
+                                        );
+                                      }
+                                      return (
+                                        <ChatFileAttachment
+                                          key={file.id ?? `${file.name}-${index}`}
+                                          file={file}
+                                          mimeType={mimeType}
+                                          previewUrl={previewUrl}
+                                          messageId={message.id}
+                                          attachmentIndex={index}
+                                          onLoad={onLoadAttachmentPreview}
+                                          isImage={isImg}
+                                        />
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                                {message.quotes && message.quotes.length > 0 && (
+                                  <div className="mb-2 space-y-1.5" aria-label="Quoted passages">
+                                    {message.quotes.map((quote) => {
+                                      const locationLabel = formatQuoteLocationLabel(quote);
+                                      return (
+                                        <div
+                                          key={quote.id}
+                                          className="flex flex-col gap-1 rounded-lg border border-neutral-200/80 bg-white/80 px-2.5 py-1.5 text-xs text-neutral-600"
+                                        >
+                                          {locationLabel && (
+                                            <span className="inline-flex w-fit items-center rounded-full bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-neutral-600 tabular-nums">
+                                              {locationLabel}
+                                            </span>
+                                          )}
+                                          <div className="flex items-start gap-2">
+                                            <span
+                                              className="mt-0.5 h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400"
+                                              aria-hidden="true"
+                                            />
+                                            <span className="line-clamp-3 whitespace-pre-wrap">
+                                              {quote.text}
+                                            </span>
+                                          </div>
+                                          {quote.note && (
+                                            <p className="text-[11px] font-medium text-neutral-800">
+                                              {quote.note}
+                                            </p>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                                {message.content}
+                              </div>
+                            </CollapsibleMessageContent>
+                            {/* Action buttons down below the input text: edit & copy */}
+                            <div className="mt-1.5 flex h-6 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:absolute sm:right-0 sm:top-full sm:mt-0 sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMessageId(message.id);
+                                  setEditingText(message.content);
+                                  // Auto-resize textarea on next tick after render
+                                  setTimeout(() => {
+                                    if (editTextareaRef.current) {
+                                      editTextareaRef.current.style.height = "auto";
+                                      editTextareaRef.current.style.height = `${Math.min(220, editTextareaRef.current.scrollHeight)}px`;
+                                      editTextareaRef.current.focus();
+                                      // Place cursor at end
+                                      const len = editTextareaRef.current.value.length;
+                                      editTextareaRef.current.setSelectionRange(len, len);
+                                    }
+                                  }, 0);
+                                }}
+                                title="Edit input"
+                                aria-label="Edit input"
+                                className="p-1 rounded-full hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                              >
+                                <Pencil size={13} strokeWidth={1.75} />
+                              </button>
+                              {onRevertMessage && (
+                                <button
+                                  type="button"
+                                  onClick={() => onRevertMessage(message.id)}
+                                  disabled={isThinking}
+                                  title="Revert turn into composer"
+                                  aria-label="Revert turn into composer"
+                                  className="p-1 rounded-full hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  <Undo2 size={13} strokeWidth={1.75} />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(message.id, message.content)}
+                                title={
+                                  isCopied
+                                    ? "Copied!"
+                                    : copyFailedId === message.id
+                                      ? "Copy failed"
+                                      : "Copy input"
+                                }
+                                aria-label={
+                                  isCopied
+                                    ? "Copied input"
+                                    : copyFailedId === message.id
+                                      ? "Copy failed"
+                                      : "Copy input"
+                                }
+                                className="p-1 rounded-full hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                              >
+                                {isCopied ? (
+                                  <Check size={12} className="text-neutral-900" strokeWidth={2} />
+                                ) : copyFailedId === message.id ? (
+                                  <CircleAlert
+                                    size={13}
+                                    className="text-neutral-900"
+                                    strokeWidth={1.75}
+                                  />
+                                ) : (
+                                  <Copy size={13} strokeWidth={1.75} />
+                                )}
+                              </button>
+                              {copyFailedId === message.id && (
+                                <span
+                                  role="status"
+                                  className="text-[11px] text-neutral-900 font-medium"
+                                >
+                                  Copy failed
+                                </span>
+                              )}
+                              <MessageTimestamp timestamp={message.timestamp} />
+                            </div>
+                          </>
+                        )}
+                        {imageUploadProgress?.messageId === message.id && (
+                          <div
+                            className="mt-2 flex w-full max-w-56 items-center gap-2 text-[11px] text-neutral-500"
+                            role="status"
+                            aria-label={`Uploading images: ${imageUploadProgress.completed} of ${imageUploadProgress.total} ready`}
+                          >
+                            <span className="truncate">
+                              Uploading images · {imageUploadProgress.completed}/
+                              {imageUploadProgress.total}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </React.Fragment>
+                );
+              }
+
+              // Assistant responses use readable prose and structured Markdown.
+              const hasCompletedResponse =
+                !message.isStreaming && message.content.trim().length > 0;
+              const thinkingDuration = message.thinkingTime?.replace(/^thinking\s*/i, "").trim();
+              const isThinkingOnThisResponse =
+                isThinking && message.isStreaming && (!isResponding || Boolean(thinkingProgress));
+              const isLiveTaskPlan =
+                isThinking &&
+                message.id === lastAssistantMessageId &&
+                thinkingProgress?.mode === "tasks";
+              const isLiveSwarm =
+                isThinking &&
+                message.id === lastAssistantMessageId &&
+                thinkingProgress?.mode === "swarm";
+              const responsePhaseLabel = thinkingLabel || "Thinking";
+              const isComparisonWorkspaceLoading =
+                isThinking &&
+                message.id === lastAssistantMessageId &&
+                isComparisonWorkspaceStage(thinkingProgress);
+              const isStopped = message.generationStatus === "stopped";
+              const isError = message.generationStatus === "error";
               const isFindMatch = findMatchedMessageIds?.has(message.id) ?? false;
               const isActiveFind = activeFindMessageId === message.id;
               const isNavigationHighlight = navigationHighlightId === message.id;
               const highlightClass = getMessageHighlightClass(
-                "rounded-2xl",
+                "rounded-xl",
                 isActiveFind || isNavigationHighlight,
                 isFindMatch
               );
+              const prevIsAssistant = messages[messageIndex - 1]?.role === "assistant";
+              const previousAssistantModel = prevIsAssistant
+                ? messages[messageIndex - 1]?.model
+                : undefined;
+              const showModelSwitchDivider =
+                messages[messageIndex - 1]?.role !== "user" &&
+                Boolean(previousAssistantModel) &&
+                Boolean(message.model) &&
+                previousAssistantModel !== message.model;
+              const modelDisplayName = message.model ? getModelMeta(message.model).name : undefined;
+              const showFooterModelName =
+                Boolean(modelDisplayName) && visibleModelIds.has(message.id);
+              const isLatestAssistant = message.id === lastAssistantMessageId;
+              const keepFooterVisible =
+                isLatestAssistant ||
+                openMoreMenuId === message.id ||
+                copiedId === message.id ||
+                copyFailedId === message.id ||
+                forkingMessageId === message.id ||
+                Boolean(retryState) ||
+                Boolean(message.retryPayload);
 
               return (
                 <React.Fragment key={message.id}>
                   {checkpointBoundaryMessageId === message.id && (
                     <CheckpointDivider checkpoint={checkpoint} />
                   )}
-                  {showModelSwitchDivider && nextModelDisplayName && (
+                  {showModelSwitchDivider && modelDisplayName && (
                     <TimelineSeparator
                       icon={
                         <Cpu
                           size={13}
                           strokeWidth={1.75}
-                          className="shrink-0 text-[#808080]"
+                          className="shrink-0 text-[var(--text-muted,#808080)]"
                           aria-hidden="true"
                         />
                       }
-                      label={`Switched to ${nextModelDisplayName}`}
+                      label={`Switched to ${modelDisplayName}`}
                       testId="chat-turn-model-divider"
                     />
                   )}
@@ -730,1074 +1070,755 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
                     data-navigation-highlight={isNavigationHighlight ? "true" : undefined}
                     data-find-match={isFindMatch ? "true" : undefined}
                     data-find-active={isActiveFind ? "true" : undefined}
-                    className={`scroll-mt-16 relative flex justify-end w-full group/user-msg ${prevIsUser ? "-mt-3" : ""} ${highlightClass}`}
+                    className={`scroll-mt-16 group/assistant flex items-start w-full max-w-full ${!message.isStreaming && !isActiveFind && !isNavigationHighlight ? "[content-visibility:auto] [contain-intrinsic-size:auto_180px]" : ""} ${highlightClass}`}
                   >
-                    <div className="relative flex flex-col items-end max-w-[min(82%,64ch)] w-full">
-                      {isEditing ? (
-                        /* ─── Inline edit mode: textarea with Cancel / Send ─── */
-                        <div className="w-full rounded-[10px] border-0 bg-[#f2f2f2] shadow-none overflow-hidden">
-                          <textarea
-                            ref={editTextareaRef}
-                            value={editingText}
-                            onChange={(e) => {
-                              setEditingText(e.target.value);
-                              e.target.style.height = "auto";
-                              e.target.style.height = `${Math.min(220, e.target.scrollHeight)}px`;
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" && !e.shiftKey) {
-                                e.preventDefault();
-                                const trimmed = editingText.trim();
-                                if (trimmed) {
-                                  onEditMessage?.(message.id, trimmed);
-                                  setEditingMessageId(null);
-                                  setEditingText("");
-                                }
-                              }
-                              if (e.key === "Escape") {
-                                setEditingMessageId(null);
-                                setEditingText("");
-                              }
-                            }}
-                            className="w-full bg-transparent text-[14px] text-[#161616] leading-[1.5] font-[440] resize-none outline-none px-3 py-2 min-h-[44px] max-h-[220px]"
-                            autoFocus
-                          />
-                          <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingMessageId(null);
-                                setEditingText("");
-                              }}
-                              className="px-3.5 py-1.5 text-[12px] font-medium text-neutral-600 hover:text-neutral-900 rounded-full hover:bg-neutral-200 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const trimmed = editingText.trim();
-                                if (trimmed) {
-                                  onEditMessage?.(message.id, trimmed);
-                                  setEditingMessageId(null);
-                                  setEditingText("");
-                                }
-                              }}
-                              disabled={!editingText.trim()}
-                              className="px-4 py-1.5 text-[12px] font-medium text-neutral-800 bg-neutral-100 hover:bg-neutral-200 disabled:opacity-40 disabled:cursor-not-allowed rounded-full transition-colors cursor-pointer border-0 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                            >
-                              Send
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        /* ─── Normal display mode ─── */
-                        <>
-                          <CollapsibleMessageContent enabled forceExpanded={isActiveFind}>
+                    <div className="min-w-0 flex-1">
+                      {((isThinkingOnThisResponse &&
+                        thinkingProgress?.mode !== "tasks" &&
+                        thinkingProgress?.mode !== "swarm") ||
+                        isStopped ||
+                        isError) && (
+                        <div className="mb-2.5">
+                          {isThinkingOnThisResponse ? (
+                            thinkingProgress?.mode === "status" ? (
+                              <ThinkingProgressIndicator
+                                progress={thinkingProgress}
+                                elapsedSeconds={thinkingElapsedSeconds}
+                                collapseAfterResponse={isResponding}
+                              />
+                            ) : (
+                              <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-[530] leading-5 tracking-[-0.04px]">
+                                <span className="opencode-spinner shrink-0" aria-hidden="true">
+                                  <span />
+                                  <span />
+                                  <span />
+                                </span>
+                                <span className="opencode-text-shimmer">{responsePhaseLabel}</span>
+                              </div>
+                            )
+                          ) : isError ? (
                             <div
-                              className={`max-w-full rounded-[8px] ${prevIsUser ? "rounded-tr-[4px]" : ""} ${nextIsUser ? "rounded-br-[4px]" : ""} border border-[var(--border-weak,rgba(0,0,0,0.06))] bg-[var(--surface-inset,#f2f2f2)] px-3.5 py-2.5 text-[14px] font-normal leading-[1.55] text-[var(--text-strong,#161616)] shadow-none select-text break-words whitespace-pre-wrap`}
+                              className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-900 font-medium"
+                              role="alert"
                             >
-                              {message.attachments && message.attachments.length > 0 && (
-                                <div className="mb-2.5 flex flex-wrap gap-2.5">
-                                  {message.attachments.map((file, index) => {
-                                    const mimeType =
-                                      file.mimeType || file.type || "application/octet-stream";
-                                    const previewUrl =
-                                      file.previewUrl ||
-                                      (file.base64Data
-                                        ? `data:${mimeType};base64,${file.base64Data}`
-                                        : undefined);
-                                    const isImg =
-                                      mimeType.startsWith("image/") ||
-                                      /\.(png|jpe?g|webp|gif|avif|heic)$/i.test(file.name);
-
-                                    if (isImg && (previewUrl || file.storagePath)) {
-                                      return (
-                                        <ChatImageAttachmentPreview
-                                          key={file.id ?? `${file.name}-${index}`}
-                                          file={file}
-                                          messageId={message.id}
-                                          attachmentIndex={index}
-                                          previewUrl={previewUrl}
-                                          onLoad={onLoadAttachmentPreview}
-                                          onOpen={(src) =>
-                                            setActiveLightboxImage({
-                                              src,
-                                              alt: file.name,
-                                              fileName: file.name,
-                                              fileSize: formatFileSize(file.size),
-                                            })
-                                          }
-                                        />
-                                      );
-                                    }
-                                    return (
-                                      <ChatFileAttachment
-                                        key={file.id ?? `${file.name}-${index}`}
-                                        file={file}
-                                        mimeType={mimeType}
-                                        previewUrl={previewUrl}
-                                        messageId={message.id}
-                                        attachmentIndex={index}
-                                        onLoad={onLoadAttachmentPreview}
-                                        isImage={isImg}
-                                      />
-                                    );
-                                  })}
-                                </div>
-                              )}
-                              {message.quotes && message.quotes.length > 0 && (
-                                <div className="mb-2 space-y-1.5" aria-label="Quoted passages">
-                                  {message.quotes.map((quote) => {
-                                    const locationLabel = formatQuoteLocationLabel(quote);
-                                    return (
-                                      <div
-                                        key={quote.id}
-                                        className="flex flex-col gap-1 rounded-lg border border-neutral-200/80 bg-white/80 px-2.5 py-1.5 text-xs text-neutral-600"
-                                      >
-                                        {locationLabel && (
-                                          <span className="inline-flex w-fit items-center rounded-full bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-neutral-600 tabular-nums">
-                                            {locationLabel}
-                                          </span>
-                                        )}
-                                        <div className="flex items-start gap-2">
-                                          <span
-                                            className="mt-0.5 h-3.5 w-0.5 shrink-0 rounded-full bg-neutral-400"
-                                            aria-hidden="true"
-                                          />
-                                          <span className="line-clamp-3 whitespace-pre-wrap">
-                                            {quote.text}
-                                          </span>
-                                        </div>
-                                        {quote.note && (
-                                          <p className="text-[11px] font-medium text-neutral-800">
-                                            {quote.note}
-                                          </p>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                              {message.content}
+                              <CircleAlert size={14} aria-hidden="true" />
+                              <span>Couldn’t complete this response</span>
                             </div>
-                          </CollapsibleMessageContent>
-                          {/* Action buttons down below the input text: edit & copy */}
-                          <div className="mt-1.5 flex h-6 items-center gap-1 select-none text-neutral-400 opacity-100 transition-opacity sm:absolute sm:right-0 sm:top-full sm:mt-0 sm:opacity-0 sm:group-hover/user-msg:opacity-100 sm:group-focus-within/user-msg:opacity-100">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingMessageId(message.id);
-                                setEditingText(message.content);
-                                // Auto-resize textarea on next tick after render
-                                setTimeout(() => {
-                                  if (editTextareaRef.current) {
-                                    editTextareaRef.current.style.height = "auto";
-                                    editTextareaRef.current.style.height = `${Math.min(220, editTextareaRef.current.scrollHeight)}px`;
-                                    editTextareaRef.current.focus();
-                                    // Place cursor at end
-                                    const len = editTextareaRef.current.value.length;
-                                    editTextareaRef.current.setSelectionRange(len, len);
+                          ) : (
+                            <div className="chat-thinking-status inline-flex items-center gap-1.5 text-[13px] font-[440] text-[var(--text-muted,#808080)]">
+                              <Square size={12} aria-hidden="true" />
+                              <span>Response stopped</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {isLiveSwarm && thinkingProgress?.mode === "swarm" && (
+                        <div className="mb-4">
+                          <AgentSwarmPanel
+                            swarm={thinkingProgress.swarm}
+                            elapsedSeconds={thinkingElapsedSeconds}
+                            collapseAfterResponse={isResponding}
+                            activities={thinkingProgress.activities}
+                            inspectorAgentId={inspectorAgentId}
+                            inspectorSwarmId={inspectorSwarmId}
+                            onInspectAgent={onInspectAgent}
+                            onCloseInspector={onCloseInspector}
+                            onCancelAgent={onCancelAgent}
+                            onResizeAgentPreview={onResizeAgentPreview}
+                            showInlineAgentPreview={showInlineAgentPreview}
+                          />
+                        </div>
+                      )}
+                      {!isLiveSwarm && message.swarmState && (
+                        <div className="mb-4">
+                          <AgentSwarmPanel
+                            swarm={message.swarmState}
+                            defaultExpanded={
+                              message.id === lastAssistantMessageId && Boolean(message.isStreaming)
+                            }
+                            showCompletionDuration={false}
+                            inspectorAgentId={inspectorAgentId}
+                            inspectorSwarmId={inspectorSwarmId}
+                            onInspectAgent={onInspectAgent}
+                            onCloseInspector={onCloseInspector}
+                            onCancelAgent={onCancelAgent}
+                            onResizeAgentPreview={onResizeAgentPreview}
+                            showInlineAgentPreview={showInlineAgentPreview}
+                          />
+                        </div>
+                      )}
+                      {isLiveTaskPlan && thinkingProgress?.mode === "tasks" && (
+                        <div className="mb-4">
+                          <ThinkingProgressIndicator
+                            progress={thinkingProgress}
+                            elapsedSeconds={thinkingElapsedSeconds}
+                            collapseAfterResponse={isResponding}
+                          />
+                        </div>
+                      )}
+                      {isComparisonWorkspaceLoading && <ComparisonWorkspaceSkeleton />}
+                      {!isLiveTaskPlan && message.taskPlan && (
+                        <div className="mb-4">
+                          <ThinkingProgressIndicator
+                            progress={{ mode: "tasks", tasks: message.taskPlan }}
+                            elapsedSeconds={0}
+                            isArchived
+                            defaultExpanded={message.id === lastAssistantMessageId}
+                          />
+                        </div>
+                      )}
+                      {/* Assistant prose and structured Markdown */}
+                      <div
+                        className={`w-full select-text ${isError ? "rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900" : ""}`}
+                      >
+                        <CollapsibleMessageContent
+                          enabled={!message.isStreaming && !hasStructuredMarkdown(message.content)}
+                          forceExpanded={isActiveFind}
+                        >
+                          <AssistantResponse
+                            content={message.content}
+                            isStreaming={Boolean(message.isStreaming)}
+                            isLatestResponse={message.id === lastAssistantMessageId}
+                            repairStatus={
+                              message.id === lastAssistantMessageId ? visualRepairStatus : null
+                            }
+                            onSelectSuggestion={(prompt) =>
+                              onSelectActionChip?.(prompt, message.id)
+                            }
+                            onSaveRecommendationAsTask={onSaveRecommendationAsTask}
+                            onAnnotateCodeLines={
+                              onAnnotateCodeLines
+                                ? (annotation) =>
+                                    onAnnotateCodeLines({
+                                      messageId: message.id,
+                                      ...annotation,
+                                    })
+                                : undefined
+                            }
+                            interactiveUiStateScope={
+                              interactiveUiStateUserId &&
+                              interactiveUiStateConversationId &&
+                              !interactiveUiStateConversationId.startsWith("chat-")
+                                ? {
+                                    userId: interactiveUiStateUserId,
+                                    conversationId: interactiveUiStateConversationId,
+                                    messageId: message.id,
                                   }
-                                }, 0);
-                              }}
-                              title="Edit input"
-                              aria-label="Edit input"
-                              className="p-1 rounded-full hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                : undefined
+                            }
+                          />
+                        </CollapsibleMessageContent>
+                      </div>
+                      {renderMessageSupplement?.(message)}
+
+                      {hasCompletedResponse &&
+                        !isError &&
+                        (() => {
+                          const turnDiffs = extractTurnDiffs(message);
+                          if (turnDiffs.length === 0) return null;
+                          const isDiffOpen = Boolean(expandedDiffTurnIds[message.id]);
+                          const showAll = Boolean(showAllDiffTurnIds[message.id]);
+                          const visibleDiffs = showAll
+                            ? turnDiffs
+                            : turnDiffs.slice(0, TURN_DIFF_ROW_LIMIT);
+                          return (
+                            <div className="mt-3 border-0 bg-transparent text-xs text-neutral-700">
+                              <div className="flex items-center justify-between gap-2 py-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedDiffTurnIds((prev) => ({
+                                      ...prev,
+                                      [message.id]: !isDiffOpen,
+                                    }))
+                                  }
+                                  aria-expanded={isDiffOpen}
+                                  className="flex min-w-0 flex-1 items-center gap-2 text-left border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded-md"
+                                >
+                                  <span className="font-medium text-neutral-900 tabular-nums">
+                                    {turnDiffs.length}{" "}
+                                    {turnDiffs.length === 1 ? "output" : "outputs"}
+                                  </span>
+                                  <span className="text-[11px] text-neutral-500">
+                                    Code, diagrams &amp; files
+                                  </span>
+                                  <ChevronDown
+                                    size={13}
+                                    className={`ml-auto shrink-0 text-neutral-400 transition-transform ${
+                                      isDiffOpen ? "rotate-180" : ""
+                                    }`}
+                                  />
+                                </button>
+                                {onOpenReviewPane && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenReviewPane(message.id)}
+                                    className="shrink-0 rounded-full border-0 bg-neutral-100/80 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-200/70 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                                  >
+                                    Review
+                                  </button>
+                                )}
+                              </div>
+                              {isDiffOpen && (
+                                <div className="pt-1.5 space-y-1">
+                                  {visibleDiffs.map((diff) => (
+                                    <button
+                                      key={diff.id}
+                                      type="button"
+                                      onClick={() => onOpenReviewPane?.(message.id)}
+                                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[11px] text-neutral-700 hover:bg-neutral-100/80 border-0 bg-transparent"
+                                    >
+                                      <span className="truncate font-medium text-neutral-800">
+                                        {diff.title}
+                                      </span>
+                                      <span className="shrink-0 font-mono text-[10px] text-emerald-700 tabular-nums">
+                                        +{diff.linesAdded}
+                                      </span>
+                                    </button>
+                                  ))}
+                                  {turnDiffs.length > TURN_DIFF_ROW_LIMIT && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setShowAllDiffTurnIds((prev) => ({
+                                          ...prev,
+                                          [message.id]: !showAll,
+                                        }))
+                                      }
+                                      className="px-2 pt-1 text-[11px] font-medium text-neutral-600 hover:text-neutral-950 border-0 bg-transparent"
+                                    >
+                                      {showAll
+                                        ? "Show fewer"
+                                        : `Show all ${turnDiffs.length} outputs`}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                      {hasCompletedResponse &&
+                        !isThinkingOnThisResponse &&
+                        !isError &&
+                        !isStopped &&
+                        Boolean(thinkingDuration || message.executionTrace || message.usage) && (
+                          <div className="mt-2.5">
+                            <ExecutionTraceSummary
+                              message={message}
+                              isLatest={message.id === lastAssistantMessageId}
+                              onOpenReviewPane={onOpenReviewPane}
+                            />
+                          </div>
+                        )}
+
+                      <div
+                        data-slot="text-part-copy-wrapper"
+                        className={`mt-2 -ml-1 flex min-h-5 flex-wrap items-center gap-1.5 text-[12px] font-[440] tracking-[0.05px] text-[var(--text-muted,#808080)] ${
+                          hasCompletedResponse
+                            ? keepFooterVisible
+                              ? "opacity-100"
+                              : "sm:opacity-0 sm:group-hover/assistant:opacity-100 sm:group-focus-within/assistant:opacity-100 transition-opacity duration-150"
+                            : "invisible"
+                        }`}
+                        aria-hidden={!hasCompletedResponse}
+                      >
+                        {!viewTurnPhase(
+                          deriveTurnPhase({
+                            isStreaming: Boolean(message.isStreaming),
+                            isThinking: Boolean(message.isThinking),
+                            hasVisibleText: Boolean(message.content.trim()),
+                            retry: message.id === lastAssistantMessageId ? retryState : null,
+                            generationStatus: message.generationStatus,
+                          })
+                        ).hideCopy && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(message.id, message.content)}
+                            title={
+                              copiedId === message.id
+                                ? "Copied!"
+                                : copyFailedId === message.id
+                                  ? "Copy failed"
+                                  : "Copy response"
+                            }
+                            aria-label={
+                              copiedId === message.id
+                                ? "Copied response"
+                                : copyFailedId === message.id
+                                  ? "Copy failed"
+                                  : "Copy response"
+                            }
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted,#808080)] transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                          >
+                            {copiedId === message.id ? (
+                              <Check size={13} className="text-neutral-900" strokeWidth={2} />
+                            ) : copyFailedId === message.id ? (
+                              <CircleAlert
+                                size={13}
+                                className="text-neutral-900"
+                                strokeWidth={1.75}
+                              />
+                            ) : (
+                              <Copy size={13} strokeWidth={1.75} />
+                            )}
+                          </button>
+                        )}
+                        {message.retryPayload ? (
+                          <button
+                            type="button"
+                            onClick={() => onRetryMessage?.(message.id, message.retryPayload!)}
+                            disabled={isThinking}
+                            title="Retry response"
+                            aria-label="Retry response"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <RotateCcw size={14} strokeWidth={1.75} />
+                            <span className="text-xs">Retry</span>
+                          </button>
+                        ) : null}
+                        {(() => {
+                          const versionMeta = getMessageVersionMeta(message);
+                          if (
+                            !versionMeta.hasMultiple ||
+                            Boolean(message.isStreaming) ||
+                            !onSelectResponseVersion
+                          ) {
+                            return null;
+                          }
+                          return (
+                            <div
+                              className="inline-flex items-center gap-0.5 rounded-full border border-neutral-200 bg-neutral-50/80 px-1 py-0.5 text-[11px] font-medium text-neutral-600 tabular-nums"
+                              role="group"
+                              aria-label="Response versions"
                             >
-                              <Pencil size={13} strokeWidth={1.75} />
-                            </button>
-                            {onRevertMessage && (
                               <button
                                 type="button"
-                                onClick={() => onRevertMessage(message.id)}
-                                disabled={isThinking}
-                                title="Revert turn into composer"
-                                aria-label="Revert turn into composer"
-                                className="p-1 rounded-full hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
+                                onClick={() =>
+                                  onSelectResponseVersion(message.id, versionMeta.currentIndex - 1)
+                                }
+                                disabled={!versionMeta.canPrev}
+                                aria-label="Previous response version"
+                                title="Previous version"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-35"
                               >
-                                <Undo2 size={13} strokeWidth={1.75} />
+                                <ChevronLeft size={12} strokeWidth={2} />
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(message.id, message.content)}
-                              title={
-                                isCopied
-                                  ? "Copied!"
-                                  : copyFailedId === message.id
-                                    ? "Copy failed"
-                                    : "Copy input"
-                              }
-                              aria-label={
-                                isCopied
-                                  ? "Copied input"
-                                  : copyFailedId === message.id
-                                    ? "Copy failed"
-                                    : "Copy input"
-                              }
-                              className="p-1 rounded-full hover:bg-neutral-200/60 hover:text-neutral-900 transition-colors cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                            >
-                              {isCopied ? (
-                                <Check size={12} className="text-neutral-900" strokeWidth={2} />
-                              ) : copyFailedId === message.id ? (
-                                <CircleAlert
-                                  size={13}
-                                  className="text-neutral-900"
-                                  strokeWidth={1.75}
-                                />
-                              ) : (
-                                <Copy size={13} strokeWidth={1.75} />
-                              )}
-                            </button>
-                            {copyFailedId === message.id && (
-                              <span
-                                role="status"
-                                className="text-[11px] text-neutral-900 font-medium"
-                              >
-                                Copy failed
+                              <span className="px-1 select-none">
+                                {versionMeta.currentIndex + 1}/{versionMeta.total}
                               </span>
-                            )}
-                            <MessageTimestamp timestamp={message.timestamp} />
-                          </div>
-                        </>
-                      )}
-                      {imageUploadProgress?.messageId === message.id && (
-                        <div
-                          className="mt-2 flex w-full max-w-56 items-center gap-2 text-[11px] text-neutral-500"
-                          role="status"
-                          aria-label={`Uploading images: ${imageUploadProgress.completed} of ${imageUploadProgress.total} ready`}
-                        >
-                          <span className="truncate">
-                            Uploading images · {imageUploadProgress.completed}/
-                            {imageUploadProgress.total}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onSelectResponseVersion(message.id, versionMeta.currentIndex + 1)
+                                }
+                                disabled={!versionMeta.canNext}
+                                aria-label="Next response version"
+                                title="Next version"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-35"
+                              >
+                                <ChevronRight size={12} strokeWidth={2} />
+                              </button>
+                            </div>
+                          );
+                        })()}
+                        {hasCompletedResponse &&
+                          !isError &&
+                          ((message.canSaveArtifact !== false && Boolean(onSaveArtifact)) ||
+                            Boolean(onForkFromMessage) ||
+                            Boolean(onMessageFeedback)) && (
+                            <div className="relative" data-assistant-more-menu>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOpenMoreMenuId((prev) =>
+                                    prev === message.id ? null : message.id
+                                  )
+                                }
+                                aria-haspopup="menu"
+                                aria-expanded={openMoreMenuId === message.id}
+                                aria-label="More response actions"
+                                title="More actions"
+                                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
+                                  openMoreMenuId === message.id || message.feedback
+                                    ? "bg-neutral-100 text-neutral-900"
+                                    : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                                }`}
+                              >
+                                <MoreHorizontal size={15} strokeWidth={1.75} />
+                              </button>
+                              {openMoreMenuId === message.id && (
+                                <div
+                                  role="menu"
+                                  aria-label="Response actions"
+                                  className="absolute left-0 bottom-full mb-1.5 z-40 w-48 rounded-[10px] bg-[var(--surface-base,#ffffff)] p-1 space-y-0.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] text-[12px] text-[var(--text-weak,#5c5c5c)] animate-in fade-in zoom-in-95 duration-100"
+                                >
+                                  {message.canSaveArtifact !== false && onSaveArtifact && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      disabled={
+                                        savingArtifactId === message.id ||
+                                        savedArtifactIds.has(message.id)
+                                      }
+                                      onClick={async () => {
+                                        setOpenMoreMenuId(null);
+                                        setSavingArtifactId(message.id);
+                                        setArtifactSaveErrorId(null);
+                                        try {
+                                          const saved = await onSaveArtifact(message);
+                                          if (saved !== false) {
+                                            setSavedArtifactIds((current) =>
+                                              new Set(current).add(message.id)
+                                            );
+                                          }
+                                        } catch {
+                                          setArtifactSaveErrorId(message.id);
+                                        } finally {
+                                          setSavingArtifactId(null);
+                                        }
+                                      }}
+                                      className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
+                                    >
+                                      <span className="flex items-center gap-2">
+                                        {savedArtifactIds.has(message.id) ? (
+                                          <Check
+                                            size={13}
+                                            className="text-[var(--text-strong,#161616)]"
+                                          />
+                                        ) : (
+                                          <BookmarkPlus size={13} />
+                                        )}
+                                        <span>
+                                          {savingArtifactId === message.id
+                                            ? "Saving…"
+                                            : savedArtifactIds.has(message.id)
+                                              ? "Saved to Artifacts"
+                                              : "Save to Artifacts"}
+                                        </span>
+                                      </span>
+                                    </button>
+                                  )}
+                                  {onForkFromMessage && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      disabled={isThinking || Boolean(forkingMessageId)}
+                                      onClick={() => {
+                                        setOpenMoreMenuId(null);
+                                        onForkFromMessage(message.id);
+                                      }}
+                                      className="w-full flex items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
+                                    >
+                                      <GitBranch size={13} strokeWidth={1.75} />
+                                      <span>
+                                        {forkingMessageId === message.id
+                                          ? "Branching…"
+                                          : "Branch from here"}
+                                      </span>
+                                    </button>
+                                  )}
+                                  {onMessageFeedback && (
+                                    <>
+                                      {((message.canSaveArtifact !== false &&
+                                        Boolean(onSaveArtifact)) ||
+                                        Boolean(onForkFromMessage)) && (
+                                        <div className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
+                                      )}
+                                      <button
+                                        type="button"
+                                        role="menuitemradio"
+                                        aria-checked={message.feedback === "up"}
+                                        onClick={() => {
+                                          onMessageFeedback(
+                                            message.id,
+                                            message.feedback === "up" ? null : "up"
+                                          );
+                                          setOpenMoreMenuId(null);
+                                        }}
+                                        className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
+                                      >
+                                        <span className="flex items-center gap-2">
+                                          <ThumbsUp size={13} strokeWidth={1.75} />
+                                          <span>Helpful</span>
+                                        </span>
+                                        {message.feedback === "up" && (
+                                          <Check
+                                            size={12}
+                                            className="text-[var(--text-strong,#161616)]"
+                                          />
+                                        )}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        role="menuitemradio"
+                                        aria-checked={message.feedback === "down"}
+                                        onClick={() => {
+                                          onMessageFeedback(
+                                            message.id,
+                                            message.feedback === "down" ? null : "down"
+                                          );
+                                          setOpenMoreMenuId(null);
+                                        }}
+                                        className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
+                                      >
+                                        <span className="flex items-center gap-2">
+                                          <ThumbsDown size={13} strokeWidth={1.75} />
+                                          <span>Not helpful</span>
+                                        </span>
+                                        {message.feedback === "down" && (
+                                          <Check
+                                            size={12}
+                                            className="text-[var(--text-strong,#161616)]"
+                                          />
+                                        )}
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        {forkingMessageId === message.id && (
+                          <span className="inline-flex items-center gap-1 px-1.5 text-xs text-neutral-500">
+                            <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+                            <span>Branching…</span>
                           </span>
+                        )}
+                        {message.id === lastAssistantMessageId && retryState && (
+                          <SessionRetryCard retry={retryState} onCancel={onStopRetry} />
+                        )}
+                        {copyFailedId === message.id && (
+                          <span role="status" className="text-[11px] text-neutral-900 font-medium">
+                            Copy failed
+                          </span>
+                        )}
+                        {message.sources && message.sources.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onOpenSourcesPane) {
+                                onOpenSourcesPane(message);
+                                return;
+                              }
+                              setExpandedSourcesId((prev) =>
+                                prev === message.id ? null : message.id
+                              );
+                            }}
+                            aria-expanded={
+                              onOpenSourcesPane ? undefined : expandedSourcesId === message.id
+                            }
+                            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 tabular-nums"
+                          >
+                            <span>Sources ({message.sources.length})</span>
+                          </button>
+                        )}
+                        <div className="hidden sm:inline-flex items-center gap-1 text-[12px] font-[440] text-[var(--text-muted,#808080)] tabular-nums select-none">
+                          {showFooterModelName && <span>{modelDisplayName}</span>}
+                          {showFooterModelName && thinkingDuration && (
+                            <span aria-hidden="true">·</span>
+                          )}
+                          {thinkingDuration && <span>{thinkingDuration}</span>}
+                          {typeof message.tokensPerSecond === "number" &&
+                            message.tokensPerSecond > 0 && (
+                              <>
+                                {(showFooterModelName || thinkingDuration) && (
+                                  <span aria-hidden="true">·</span>
+                                )}
+                                <span>{message.tokensPerSecond} tok/s</span>
+                              </>
+                            )}
+                        </div>
+                      </div>
+                      {isStopped && (
+                        <div className="mt-2">
+                          <TimelineSeparator
+                            label="Interrupted"
+                            testId="chat-turn-interrupted-divider"
+                          />
+                        </div>
+                      )}
+                      {expandedSourcesId === message.id &&
+                        message.sources &&
+                        message.sources.length > 0 && (
+                          <div
+                            className="mt-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5 text-xs text-neutral-700 space-y-1.5"
+                            aria-label="Turn sources"
+                          >
+                            {message.sources.map((src, idx) => (
+                              <div
+                                key={`${src.url ?? src.title}-${idx}`}
+                                className="flex flex-col gap-0.5"
+                              >
+                                {src.url ? (
+                                  <a
+                                    href={src.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="font-medium text-neutral-900 underline decoration-neutral-300 hover:decoration-neutral-700 truncate"
+                                  >
+                                    {src.title}
+                                  </a>
+                                ) : (
+                                  <span className="font-medium text-neutral-900 truncate">
+                                    {src.title}
+                                  </span>
+                                )}
+                                {src.snippet && (
+                                  <p className="text-[11px] text-neutral-500 line-clamp-2">
+                                    {src.snippet}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      {artifactSaveErrorId === message.id && (
+                        <p className="text-xs text-neutral-900 font-medium" role="alert">
+                          Could not save this response. Your chat is still here; retry when your
+                          connection is available.
+                        </p>
+                      )}
+
+                      {/* Action suggestion chips */}
+                      {message.actionChips && message.actionChips.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 mt-4 select-none">
+                          {message.actionChips.map((chip, cIdx) => (
+                            <button
+                              key={cIdx}
+                              type="button"
+                              onClick={() => onSelectActionChip?.(chip, message.id)}
+                              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 active:scale-[0.98] ${
+                                chip === "Connect API Key"
+                                  ? "bg-neutral-100 text-neutral-800 shadow-xs hover:-translate-y-0.5 hover:bg-neutral-200"
+                                  : "bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 hover:text-neutral-950 hover:-translate-y-0.5"
+                              }`}
+                            >
+                              {chip === "Connect API Key" && (
+                                <KeyRound size={14} strokeWidth={1.75} />
+                              )}
+                              <span>{chip}</span>
+                            </button>
+                          ))}
                         </div>
                       )}
                     </div>
                   </div>
                 </React.Fragment>
               );
+            })}
+            {checkpoint && !checkpointBoundaryMessageId && (
+              <CheckpointDivider checkpoint={checkpoint} />
+            )}
+            {isCompacting ? (
+              <TimelineSeparator
+                testId="chat-compaction-started-divider"
+                label="Session compaction started"
+                action={
+                  onCancelCompaction ? (
+                    <button
+                      type="button"
+                      onClick={onCancelCompaction}
+                      className="ml-1 text-[12px] font-medium text-neutral-500 hover:text-neutral-900 border-0 bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded"
+                    >
+                      Cancel
+                    </button>
+                  ) : undefined
+                }
+              />
+            ) : Boolean(compactionStatus) &&
+              compactionStatus !== "Compacting conversation…" &&
+              compactionStatus !== "Conversation checkpoint active" &&
+              compactionStatus !== "Conversation compacted" ? (
+              <TimelineSeparator
+                testId="chat-compaction-failed-divider"
+                label={
+                  compactionStatus === "Compaction cancelled"
+                    ? "Session compaction cancelled"
+                    : "Session compaction failed"
+                }
+                value={
+                  compactionStatus !== "Compaction cancelled" &&
+                  compactionStatus !== "Could not compact this conversation."
+                    ? compactionStatus
+                    : undefined
+                }
+              />
+            ) : null}
+          </div>
+        </div>
+        {selectedResponse && (
+          <div
+            className="fixed z-40 inline-flex items-center gap-1 rounded-[8px] border-0 bg-white/95 p-1 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.08)] backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"
+            style={{ left: selectedResponse.left, top: selectedResponse.top }}
+            role="toolbar"
+            aria-label="Selected response actions"
+          >
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => void handleCopySelection()}
+              className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border-0 bg-transparent px-2.5 text-[12px] font-medium text-[var(--text-weak,#5c5c5c)] transition-colors hover:bg-black/[0.04] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+            >
+              {selectionCopied ? <Check size={13} /> : <Copy size={13} />}
+              {selectionCopied ? "Copied" : selectionCopyFailed ? "Copy failed" : "Copy selection"}
+            </button>
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={handleContinueFromSelection}
+              className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border-0 bg-[var(--surface-raised,#fafafa)] px-2.5 text-[12px] font-medium text-[var(--text-strong,#161616)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] transition-colors hover:bg-[var(--surface-inset,#f2f2f2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+            >
+              Continue from this
+            </button>
+          </div>
+        )}
+        {showJumpToLatest && (
+          <button
+            type="button"
+            onClick={jumpToLatest}
+            className={`chat-jump-to-latest group absolute bottom-4 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] focus-visible:ring-offset-2 ${isGeneratingLatest ? "is-generating" : ""}`}
+            aria-label={
+              isGeneratingLatest
+                ? "Generating response. Jump to latest message"
+                : "Jump to latest message"
             }
-
-            // Assistant responses use readable prose and structured Markdown.
-            const hasCompletedResponse = !message.isStreaming && message.content.trim().length > 0;
-            const thinkingDuration = message.thinkingTime?.replace(/^thinking\s*/i, "").trim();
-            const isThinkingOnThisResponse =
-              isThinking && message.isStreaming && (!isResponding || Boolean(thinkingProgress));
-            const isLiveTaskPlan =
-              isThinking &&
-              message.id === lastAssistantMessageId &&
-              thinkingProgress?.mode === "tasks";
-            const isLiveSwarm =
-              isThinking &&
-              message.id === lastAssistantMessageId &&
-              thinkingProgress?.mode === "swarm";
-            const responsePhaseLabel = thinkingLabel || "Thinking";
-            const isComparisonWorkspaceLoading =
-              isThinking &&
-              message.id === lastAssistantMessageId &&
-              isComparisonWorkspaceStage(thinkingProgress);
-            const isStopped = message.generationStatus === "stopped";
-            const isError = message.generationStatus === "error";
-            const isFindMatch = findMatchedMessageIds?.has(message.id) ?? false;
-            const isActiveFind = activeFindMessageId === message.id;
-            const isNavigationHighlight = navigationHighlightId === message.id;
-            const highlightClass = getMessageHighlightClass(
-              "rounded-xl",
-              isActiveFind || isNavigationHighlight,
-              isFindMatch
-            );
-            const prevIsAssistant = messages[messageIndex - 1]?.role === "assistant";
-            const previousAssistantModel = prevIsAssistant
-              ? messages[messageIndex - 1]?.model
-              : undefined;
-            const showModelSwitchDivider =
-              messages[messageIndex - 1]?.role !== "user" &&
-              Boolean(previousAssistantModel) &&
-              Boolean(message.model) &&
-              previousAssistantModel !== message.model;
-            const modelDisplayName = message.model ? getModelMeta(message.model).name : undefined;
-            const showFooterModelName =
-              Boolean(modelDisplayName) && visibleModelIds.has(message.id);
-            const isLatestAssistant = message.id === lastAssistantMessageId;
-            const keepFooterVisible =
-              isLatestAssistant ||
-              openMoreMenuId === message.id ||
-              copiedId === message.id ||
-              copyFailedId === message.id ||
-              forkingMessageId === message.id ||
-              Boolean(retryState) ||
-              Boolean(message.retryPayload);
-
-            return (
-              <React.Fragment key={message.id}>
-                {checkpointBoundaryMessageId === message.id && (
-                  <CheckpointDivider checkpoint={checkpoint} />
-                )}
-                {showModelSwitchDivider && modelDisplayName && (
-                  <TimelineSeparator
-                    icon={
-                      <Cpu
-                        size={13}
-                        strokeWidth={1.75}
-                        className="shrink-0 text-[#808080]"
-                        aria-hidden="true"
-                      />
-                    }
-                    label={`Switched to ${modelDisplayName}`}
-                    testId="chat-turn-model-divider"
-                  />
-                )}
-                <div
-                  data-message-id={message.id}
-                  data-message-role={message.role}
-                  data-navigation-highlight={isNavigationHighlight ? "true" : undefined}
-                  data-find-match={isFindMatch ? "true" : undefined}
-                  data-find-active={isActiveFind ? "true" : undefined}
-                  className={`scroll-mt-16 group/assistant flex items-start w-full max-w-full ${highlightClass}`}
-                >
-                  <div className="min-w-0 flex-1">
-                    {((isThinkingOnThisResponse &&
-                      thinkingProgress?.mode !== "tasks" &&
-                      thinkingProgress?.mode !== "swarm") ||
-                      isStopped ||
-                      isError) && (
-                      <div className="mb-2.5">
-                        {isThinkingOnThisResponse ? (
-                          thinkingProgress?.mode === "status" ? (
-                            <ThinkingProgressIndicator
-                              progress={thinkingProgress}
-                              elapsedSeconds={thinkingElapsedSeconds}
-                              collapseAfterResponse={isResponding}
-                            />
-                          ) : (
-                            <div className="chat-thinking-status inline-flex items-center gap-2 py-1 text-[13px] font-[530] leading-5 tracking-[-0.04px]">
-                              <span className="opencode-spinner shrink-0" aria-hidden="true">
-                                <span />
-                                <span />
-                                <span />
-                              </span>
-                              <span className="opencode-text-shimmer">{responsePhaseLabel}</span>
-                            </div>
-                          )
-                        ) : isError ? (
-                          <div
-                            className="chat-thinking-status inline-flex items-center gap-1.5 text-[12px] text-neutral-900 font-medium"
-                            role="alert"
-                          >
-                            <CircleAlert size={14} aria-hidden="true" />
-                            <span>Couldn’t complete this response</span>
-                          </div>
-                        ) : (
-                          <div className="chat-thinking-status inline-flex items-center gap-1.5 text-[13px] font-[440] text-[#808080]">
-                            <Square size={12} aria-hidden="true" />
-                            <span>Response stopped</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {isLiveSwarm && thinkingProgress?.mode === "swarm" && (
-                      <div className="mb-4">
-                        <AgentSwarmPanel
-                          swarm={thinkingProgress.swarm}
-                          elapsedSeconds={thinkingElapsedSeconds}
-                          collapseAfterResponse={isResponding}
-                          activities={thinkingProgress.activities}
-                          inspectorAgentId={inspectorAgentId}
-                          inspectorSwarmId={inspectorSwarmId}
-                          onInspectAgent={onInspectAgent}
-                          onCloseInspector={onCloseInspector}
-                          onCancelAgent={onCancelAgent}
-                          onResizeAgentPreview={onResizeAgentPreview}
-                          showInlineAgentPreview={showInlineAgentPreview}
-                        />
-                      </div>
-                    )}
-                    {!isLiveSwarm && message.swarmState && (
-                      <div className="mb-4">
-                        <AgentSwarmPanel
-                          swarm={message.swarmState}
-                          defaultExpanded={
-                            message.id === lastAssistantMessageId && Boolean(message.isStreaming)
-                          }
-                          showCompletionDuration={false}
-                          inspectorAgentId={inspectorAgentId}
-                          inspectorSwarmId={inspectorSwarmId}
-                          onInspectAgent={onInspectAgent}
-                          onCloseInspector={onCloseInspector}
-                          onCancelAgent={onCancelAgent}
-                          onResizeAgentPreview={onResizeAgentPreview}
-                          showInlineAgentPreview={showInlineAgentPreview}
-                        />
-                      </div>
-                    )}
-                    {isLiveTaskPlan && thinkingProgress?.mode === "tasks" && (
-                      <div className="mb-4">
-                        <ThinkingProgressIndicator
-                          progress={thinkingProgress}
-                          elapsedSeconds={thinkingElapsedSeconds}
-                          collapseAfterResponse={isResponding}
-                        />
-                      </div>
-                    )}
-                    {isComparisonWorkspaceLoading && <ComparisonWorkspaceSkeleton />}
-                    {!isLiveTaskPlan && message.taskPlan && (
-                      <div className="mb-4">
-                        <ThinkingProgressIndicator
-                          progress={{ mode: "tasks", tasks: message.taskPlan }}
-                          elapsedSeconds={0}
-                          isArchived
-                          defaultExpanded={message.id === lastAssistantMessageId}
-                        />
-                      </div>
-                    )}
-                    {/* Assistant prose and structured Markdown */}
-                    <div
-                      className={`w-full select-text ${isError ? "rounded-xl border-0 bg-neutral-100 px-4 py-3 text-xs font-medium text-neutral-900" : ""}`}
-                    >
-                      <CollapsibleMessageContent
-                        enabled={!message.isStreaming && !hasStructuredMarkdown(message.content)}
-                        forceExpanded={isActiveFind}
-                      >
-                        <AssistantResponse
-                          content={message.content}
-                          isStreaming={Boolean(message.isStreaming)}
-                          isLatestResponse={message.id === lastAssistantMessageId}
-                          repairStatus={
-                            message.id === lastAssistantMessageId ? visualRepairStatus : null
-                          }
-                          onSelectSuggestion={(prompt) => onSelectActionChip?.(prompt, message.id)}
-                          onSaveRecommendationAsTask={onSaveRecommendationAsTask}
-                          onAnnotateCodeLines={
-                            onAnnotateCodeLines
-                              ? (annotation) =>
-                                  onAnnotateCodeLines({
-                                    messageId: message.id,
-                                    ...annotation,
-                                  })
-                              : undefined
-                          }
-                          interactiveUiStateScope={
-                            interactiveUiStateUserId &&
-                            interactiveUiStateConversationId &&
-                            !interactiveUiStateConversationId.startsWith("chat-")
-                              ? {
-                                  userId: interactiveUiStateUserId,
-                                  conversationId: interactiveUiStateConversationId,
-                                  messageId: message.id,
-                                }
-                              : undefined
-                          }
-                        />
-                      </CollapsibleMessageContent>
-                    </div>
-                    {renderMessageSupplement?.(message)}
-
-                    {hasCompletedResponse &&
-                      !isError &&
-                      (() => {
-                        const turnDiffs = extractTurnDiffs(message);
-                        if (turnDiffs.length === 0) return null;
-                        const isDiffOpen = Boolean(expandedDiffTurnIds[message.id]);
-                        const showAll = Boolean(showAllDiffTurnIds[message.id]);
-                        const visibleDiffs = showAll
-                          ? turnDiffs
-                          : turnDiffs.slice(0, TURN_DIFF_ROW_LIMIT);
-                        return (
-                          <div className="mt-3 border-0 bg-transparent text-xs text-neutral-700">
-                            <div className="flex items-center justify-between gap-2 py-1.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setExpandedDiffTurnIds((prev) => ({
-                                    ...prev,
-                                    [message.id]: !isDiffOpen,
-                                  }))
-                                }
-                                aria-expanded={isDiffOpen}
-                                className="flex min-w-0 flex-1 items-center gap-2 text-left border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded-md"
-                              >
-                                <span className="font-medium text-neutral-900 tabular-nums">
-                                  {turnDiffs.length} {turnDiffs.length === 1 ? "output" : "outputs"}
-                                </span>
-                                <span className="text-[11px] text-neutral-500">
-                                  Code, diagrams &amp; files
-                                </span>
-                                <ChevronDown
-                                  size={13}
-                                  className={`ml-auto shrink-0 text-neutral-400 transition-transform ${
-                                    isDiffOpen ? "rotate-180" : ""
-                                  }`}
-                                />
-                              </button>
-                              {onOpenReviewPane && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenReviewPane(message.id)}
-                                  className="shrink-0 rounded-full border-0 bg-neutral-100/80 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-200/70 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                                >
-                                  Review
-                                </button>
-                              )}
-                            </div>
-                            {isDiffOpen && (
-                              <div className="pt-1.5 space-y-1">
-                                {visibleDiffs.map((diff) => (
-                                  <button
-                                    key={diff.id}
-                                    type="button"
-                                    onClick={() => onOpenReviewPane?.(message.id)}
-                                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[11px] text-neutral-700 hover:bg-neutral-100/80 border-0 bg-transparent"
-                                  >
-                                    <span className="truncate font-medium text-neutral-800">
-                                      {diff.title}
-                                    </span>
-                                    <span className="shrink-0 font-mono text-[10px] text-emerald-700 tabular-nums">
-                                      +{diff.linesAdded}
-                                    </span>
-                                  </button>
-                                ))}
-                                {turnDiffs.length > TURN_DIFF_ROW_LIMIT && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setShowAllDiffTurnIds((prev) => ({
-                                        ...prev,
-                                        [message.id]: !showAll,
-                                      }))
-                                    }
-                                    className="px-2 pt-1 text-[11px] font-medium text-neutral-600 hover:text-neutral-950 border-0 bg-transparent"
-                                  >
-                                    {showAll
-                                      ? "Show fewer"
-                                      : `Show all ${turnDiffs.length} outputs`}
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-
-                    {hasCompletedResponse &&
-                      !isThinkingOnThisResponse &&
-                      !isError &&
-                      !isStopped &&
-                      Boolean(thinkingDuration || message.executionTrace || message.usage) && (
-                        <div className="mt-2.5">
-                          <ExecutionTraceSummary
-                            message={message}
-                            isLatest={message.id === lastAssistantMessageId}
-                            onOpenReviewPane={onOpenReviewPane}
-                          />
-                        </div>
-                      )}
-
-                    <div
-                      data-slot="text-part-copy-wrapper"
-                      className={`mt-2 -ml-1 flex min-h-5 flex-wrap items-center gap-1.5 text-[12px] font-[440] tracking-[0.05px] text-[#808080] ${
-                        hasCompletedResponse
-                          ? keepFooterVisible
-                            ? "opacity-100"
-                            : "sm:opacity-0 sm:group-hover/assistant:opacity-100 sm:group-focus-within/assistant:opacity-100 transition-opacity duration-150"
-                          : "invisible"
-                      }`}
-                      aria-hidden={!hasCompletedResponse}
-                    >
-                      {!viewTurnPhase(
-                        deriveTurnPhase({
-                          isStreaming: Boolean(message.isStreaming),
-                          isThinking: Boolean(message.isThinking),
-                          hasVisibleText: Boolean(message.content.trim()),
-                          retry: message.id === lastAssistantMessageId ? retryState : null,
-                          generationStatus: message.generationStatus,
-                        })
-                      ).hideCopy && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(message.id, message.content)}
-                          title={
-                            copiedId === message.id
-                              ? "Copied!"
-                              : copyFailedId === message.id
-                                ? "Copy failed"
-                                : "Copy response"
-                          }
-                          aria-label={
-                            copiedId === message.id
-                              ? "Copied response"
-                              : copyFailedId === message.id
-                                ? "Copy failed"
-                                : "Copy response"
-                          }
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#808080] transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-                        >
-                          {copiedId === message.id ? (
-                            <Check size={13} className="text-neutral-900" strokeWidth={2} />
-                          ) : copyFailedId === message.id ? (
-                            <CircleAlert
-                              size={13}
-                              className="text-neutral-900"
-                              strokeWidth={1.75}
-                            />
-                          ) : (
-                            <Copy size={13} strokeWidth={1.75} />
-                          )}
-                        </button>
-                      )}
-                      {message.retryPayload ? (
-                        <button
-                          type="button"
-                          onClick={() => onRetryMessage?.(message.id, message.retryPayload!)}
-                          disabled={isThinking}
-                          title="Retry response"
-                          aria-label="Retry response"
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <RotateCcw size={14} strokeWidth={1.75} />
-                          <span className="text-xs">Retry</span>
-                        </button>
-                      ) : null}
-                      {(() => {
-                        const versionMeta = getMessageVersionMeta(message);
-                        if (
-                          !versionMeta.hasMultiple ||
-                          Boolean(message.isStreaming) ||
-                          !onSelectResponseVersion
-                        ) {
-                          return null;
-                        }
-                        return (
-                          <div
-                            className="inline-flex items-center gap-0.5 rounded-full border border-neutral-200 bg-neutral-50/80 px-1 py-0.5 text-[11px] font-medium text-neutral-600 tabular-nums"
-                            role="group"
-                            aria-label="Response versions"
-                          >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onSelectResponseVersion(message.id, versionMeta.currentIndex - 1)
-                              }
-                              disabled={!versionMeta.canPrev}
-                              aria-label="Previous response version"
-                              title="Previous version"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-35"
-                            >
-                              <ChevronLeft size={12} strokeWidth={2} />
-                            </button>
-                            <span className="px-1 select-none">
-                              {versionMeta.currentIndex + 1}/{versionMeta.total}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onSelectResponseVersion(message.id, versionMeta.currentIndex + 1)
-                              }
-                              disabled={!versionMeta.canNext}
-                              aria-label="Next response version"
-                              title="Next version"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-35"
-                            >
-                              <ChevronRight size={12} strokeWidth={2} />
-                            </button>
-                          </div>
-                        );
-                      })()}
-                      {hasCompletedResponse &&
-                        !isError &&
-                        ((message.canSaveArtifact !== false && Boolean(onSaveArtifact)) ||
-                          Boolean(onForkFromMessage) ||
-                          Boolean(onMessageFeedback)) && (
-                          <div className="relative" data-assistant-more-menu>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setOpenMoreMenuId((prev) =>
-                                  prev === message.id ? null : message.id
-                                )
-                              }
-                              aria-haspopup="menu"
-                              aria-expanded={openMoreMenuId === message.id}
-                              aria-label="More response actions"
-                              title="More actions"
-                              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 ${
-                                openMoreMenuId === message.id || message.feedback
-                                  ? "bg-neutral-100 text-neutral-900"
-                                  : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
-                              }`}
-                            >
-                              <MoreHorizontal size={15} strokeWidth={1.75} />
-                            </button>
-                            {openMoreMenuId === message.id && (
-                              <div
-                                role="menu"
-                                aria-label="Response actions"
-                                className="absolute left-0 bottom-full mb-1.5 z-40 w-48 rounded-[10px] bg-[var(--surface-base,#ffffff)] p-1 space-y-0.5 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_6px_20px_rgba(0,0,0,0.10)] text-[12px] text-[var(--text-weak,#5c5c5c)] animate-in fade-in zoom-in-95 duration-100"
-                              >
-                                {message.canSaveArtifact !== false && onSaveArtifact && (
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    disabled={
-                                      savingArtifactId === message.id ||
-                                      savedArtifactIds.has(message.id)
-                                    }
-                                    onClick={async () => {
-                                      setOpenMoreMenuId(null);
-                                      setSavingArtifactId(message.id);
-                                      setArtifactSaveErrorId(null);
-                                      try {
-                                        const saved = await onSaveArtifact(message);
-                                        if (saved !== false) {
-                                          setSavedArtifactIds((current) =>
-                                            new Set(current).add(message.id)
-                                          );
-                                        }
-                                      } catch {
-                                        setArtifactSaveErrorId(message.id);
-                                      } finally {
-                                        setSavingArtifactId(null);
-                                      }
-                                    }}
-                                    className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
-                                  >
-                                    <span className="flex items-center gap-2">
-                                      {savedArtifactIds.has(message.id) ? (
-                                        <Check
-                                          size={13}
-                                          className="text-[var(--text-strong,#161616)]"
-                                        />
-                                      ) : (
-                                        <BookmarkPlus size={13} />
-                                      )}
-                                      <span>
-                                        {savingArtifactId === message.id
-                                          ? "Saving…"
-                                          : savedArtifactIds.has(message.id)
-                                            ? "Saved to Artifacts"
-                                            : "Save to Artifacts"}
-                                      </span>
-                                    </span>
-                                  </button>
-                                )}
-                                {onForkFromMessage && (
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    disabled={isThinking || Boolean(forkingMessageId)}
-                                    onClick={() => {
-                                      setOpenMoreMenuId(null);
-                                      onForkFromMessage(message.id);
-                                    }}
-                                    className="w-full flex items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
-                                  >
-                                    <GitBranch size={13} strokeWidth={1.75} />
-                                    <span>
-                                      {forkingMessageId === message.id
-                                        ? "Branching…"
-                                        : "Branch from here"}
-                                    </span>
-                                  </button>
-                                )}
-                                {onMessageFeedback && (
-                                  <>
-                                    {((message.canSaveArtifact !== false &&
-                                      Boolean(onSaveArtifact)) ||
-                                      Boolean(onForkFromMessage)) && (
-                                      <div className="my-1 border-t border-[var(--border-weak,rgba(0,0,0,0.08))]" />
-                                    )}
-                                    <button
-                                      type="button"
-                                      role="menuitemradio"
-                                      aria-checked={message.feedback === "up"}
-                                      onClick={() => {
-                                        onMessageFeedback(
-                                          message.id,
-                                          message.feedback === "up" ? null : "up"
-                                        );
-                                        setOpenMoreMenuId(null);
-                                      }}
-                                      className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
-                                    >
-                                      <span className="flex items-center gap-2">
-                                        <ThumbsUp size={13} strokeWidth={1.75} />
-                                        <span>Helpful</span>
-                                      </span>
-                                      {message.feedback === "up" && (
-                                        <Check
-                                          size={12}
-                                          className="text-[var(--text-strong,#161616)]"
-                                        />
-                                      )}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      role="menuitemradio"
-                                      aria-checked={message.feedback === "down"}
-                                      onClick={() => {
-                                        onMessageFeedback(
-                                          message.id,
-                                          message.feedback === "down" ? null : "down"
-                                        );
-                                        setOpenMoreMenuId(null);
-                                      }}
-                                      className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-raised,#fafafa)] hover:text-[var(--text-strong,#161616)] border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-weak,rgba(0,0,0,0.16))]"
-                                    >
-                                      <span className="flex items-center gap-2">
-                                        <ThumbsDown size={13} strokeWidth={1.75} />
-                                        <span>Not helpful</span>
-                                      </span>
-                                      {message.feedback === "down" && (
-                                        <Check
-                                          size={12}
-                                          className="text-[var(--text-strong,#161616)]"
-                                        />
-                                      )}
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      {forkingMessageId === message.id && (
-                        <span className="inline-flex items-center gap-1 px-1.5 text-xs text-neutral-500">
-                          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-                          <span>Branching…</span>
-                        </span>
-                      )}
-                      {message.id === lastAssistantMessageId && retryState && (
-                        <SessionRetryCard retry={retryState} onCancel={onStopRetry} />
-                      )}
-                      {copyFailedId === message.id && (
-                        <span role="status" className="text-[11px] text-neutral-900 font-medium">
-                          Copy failed
-                        </span>
-                      )}
-                      {message.sources && message.sources.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (onOpenSourcesPane) {
-                              onOpenSourcesPane(message);
-                              return;
-                            }
-                            setExpandedSourcesId((prev) =>
-                              prev === message.id ? null : message.id
-                            );
-                          }}
-                          aria-expanded={
-                            onOpenSourcesPane ? undefined : expandedSourcesId === message.id
-                          }
-                          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 text-[11px] font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 tabular-nums"
-                        >
-                          <span>Sources ({message.sources.length})</span>
-                        </button>
-                      )}
-                      <div className="hidden sm:inline-flex items-center gap-1 text-[12px] font-[440] text-[#808080] tabular-nums select-none">
-                        {showFooterModelName && <span>{modelDisplayName}</span>}
-                        {showFooterModelName && thinkingDuration && (
-                          <span aria-hidden="true">·</span>
-                        )}
-                        {thinkingDuration && <span>{thinkingDuration}</span>}
-                        {typeof message.tokensPerSecond === "number" &&
-                          message.tokensPerSecond > 0 && (
-                            <>
-                              {(showFooterModelName || thinkingDuration) && (
-                                <span aria-hidden="true">·</span>
-                              )}
-                              <span>{message.tokensPerSecond} tok/s</span>
-                            </>
-                          )}
-                      </div>
-                    </div>
-                    {isStopped && (
-                      <div className="mt-2">
-                        <TimelineSeparator
-                          label="Interrupted"
-                          testId="chat-turn-interrupted-divider"
-                        />
-                      </div>
-                    )}
-                    {expandedSourcesId === message.id &&
-                      message.sources &&
-                      message.sources.length > 0 && (
-                        <div
-                          className="mt-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-2.5 text-xs text-neutral-700 space-y-1.5"
-                          aria-label="Turn sources"
-                        >
-                          {message.sources.map((src, idx) => (
-                            <div
-                              key={`${src.url ?? src.title}-${idx}`}
-                              className="flex flex-col gap-0.5"
-                            >
-                              {src.url ? (
-                                <a
-                                  href={src.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="font-medium text-neutral-900 underline decoration-neutral-300 hover:decoration-neutral-700 truncate"
-                                >
-                                  {src.title}
-                                </a>
-                              ) : (
-                                <span className="font-medium text-neutral-900 truncate">
-                                  {src.title}
-                                </span>
-                              )}
-                              {src.snippet && (
-                                <p className="text-[11px] text-neutral-500 line-clamp-2">
-                                  {src.snippet}
-                                </p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    {artifactSaveErrorId === message.id && (
-                      <p className="text-xs text-neutral-900 font-medium" role="alert">
-                        Could not save this response. Your chat is still here; retry when your
-                        connection is available.
-                      </p>
-                    )}
-
-                    {/* Action suggestion chips */}
-                    {message.actionChips && message.actionChips.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2 mt-4 select-none">
-                        {message.actionChips.map((chip, cIdx) => (
-                          <button
-                            key={cIdx}
-                            type="button"
-                            onClick={() => onSelectActionChip?.(chip, message.id)}
-                            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 cursor-pointer border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 active:scale-[0.98] ${
-                              chip === "Connect API Key"
-                                ? "bg-neutral-100 text-neutral-800 shadow-xs hover:-translate-y-0.5 hover:bg-neutral-200"
-                                : "bg-neutral-100 text-neutral-800 shadow-2xs hover:bg-neutral-200 hover:text-neutral-950 hover:-translate-y-0.5"
-                            }`}
-                          >
-                            {chip === "Connect API Key" && (
-                              <KeyRound size={14} strokeWidth={1.75} />
-                            )}
-                            <span>{chip}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </React.Fragment>
-            );
-          })}
-          {checkpoint && !checkpointBoundaryMessageId && (
-            <CheckpointDivider checkpoint={checkpoint} />
-          )}
-          {isCompacting ? (
-            <TimelineSeparator
-              testId="chat-compaction-started-divider"
-              label="Session compaction started"
-              action={
-                onCancelCompaction ? (
-                  <button
-                    type="button"
-                    onClick={onCancelCompaction}
-                    className="ml-1 text-[12px] font-medium text-neutral-500 hover:text-neutral-900 border-0 bg-transparent p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 rounded"
-                  >
-                    Cancel
-                  </button>
-                ) : undefined
-              }
-            />
-          ) : Boolean(compactionStatus) &&
-            compactionStatus !== "Compacting conversation…" &&
-            compactionStatus !== "Conversation checkpoint active" &&
-            compactionStatus !== "Conversation compacted" ? (
-            <TimelineSeparator
-              testId="chat-compaction-failed-divider"
-              label={
-                compactionStatus === "Compaction cancelled"
-                  ? "Session compaction cancelled"
-                  : "Session compaction failed"
-              }
-              value={
-                compactionStatus !== "Compaction cancelled" &&
-                compactionStatus !== "Could not compact this conversation."
-                  ? compactionStatus
-                  : undefined
-              }
-            />
-          ) : null}
-        </div>
-      </div>
-      {selectedResponse && (
-        <div
-          className="fixed z-40 inline-flex items-center gap-1 rounded-[8px] border-0 bg-white/95 p-1 shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.08)] backdrop-blur-sm animate-in fade-in zoom-in-95 duration-100"
-          style={{ left: selectedResponse.left, top: selectedResponse.top }}
-          role="toolbar"
-          aria-label="Selected response actions"
-        >
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void handleCopySelection()}
-            className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border-0 bg-transparent px-2.5 text-[12px] font-medium text-[#5c5c5c] transition-colors hover:bg-black/[0.04] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+            title={
+              isGeneratingLatest ? "Generating response · Jump to latest" : "Jump to latest message"
+            }
           >
-            {selectionCopied ? <Check size={13} /> : <Copy size={13} />}
-            {selectionCopied ? "Copied" : selectionCopyFailed ? "Copy failed" : "Copy selection"}
-          </button>
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={handleContinueFromSelection}
-            className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border-0 bg-[#fafafa] px-2.5 text-[12px] font-medium text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] transition-colors hover:bg-[#f2f2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
-          >
-            Continue from this
-          </button>
-        </div>
-      )}
-      {showJumpToLatest && (
-        <button
-          type="button"
-          onClick={jumpToLatest}
-          className={`chat-jump-to-latest group absolute bottom-4 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd] focus-visible:ring-offset-2 ${isGeneratingLatest ? "is-generating" : ""}`}
-          aria-label={
-            isGeneratingLatest
-              ? "Generating response. Jump to latest message"
-              : "Jump to latest message"
-          }
-          title={
-            isGeneratingLatest ? "Generating response · Jump to latest" : "Jump to latest message"
-          }
-        >
-          <ArrowDown
-            size={15}
-            strokeWidth={2}
-            className={`transition-transform duration-150 ease-out group-hover:translate-y-0.5 ${
-              isGeneratingLatest ? "text-[#161616]" : "text-[#5c5c5c] group-hover:text-[#161616]"
-            }`}
-            aria-hidden="true"
-          />
-          {isGeneratingLatest && (
-            <span
+            <ArrowDown
+              size={15}
+              strokeWidth={2}
+              className={`transition-transform duration-150 ease-out group-hover:translate-y-0.5 ${
+                isGeneratingLatest
+                  ? "text-[var(--text-strong,#161616)]"
+                  : "text-[var(--text-weak,#5c5c5c)] group-hover:text-[var(--text-strong,#161616)]"
+              }`}
               aria-hidden="true"
-              className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[#3b5cf6]"
             />
-          )}
-        </button>
-      )}
+            {isGeneratingLatest && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[#3b5cf6]"
+              />
+            )}
+          </button>
+        )}
 
-      {activeLightboxImage && (
-        <ImageLightboxModal
-          src={activeLightboxImage.src}
-          alt={activeLightboxImage.alt}
-          fileName={activeLightboxImage.fileName}
-          fileSize={activeLightboxImage.fileSize}
-          onClose={() => setActiveLightboxImage(null)}
-        />
-      )}
-    </div>
-  );
-};
+        {activeLightboxImage && (
+          <ImageLightboxModal
+            src={activeLightboxImage.src}
+            alt={activeLightboxImage.alt}
+            fileName={activeLightboxImage.fileName}
+            fileSize={activeLightboxImage.fileSize}
+            onClose={() => setActiveLightboxImage(null)}
+          />
+        )}
+      </div>
+    );
+  }
+);
 
 async function writeTextToClipboard(text: string) {
   if (navigator.clipboard?.writeText) {

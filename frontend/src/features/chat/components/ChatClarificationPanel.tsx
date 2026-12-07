@@ -203,7 +203,9 @@ export function ChatClarificationPanel({
       >
         <div className="flex flex-col gap-1">
           <div className="flex min-h-[28px] items-center justify-between gap-3">
-            <span className="text-[13px] font-[440] text-[#5c5c5c]">{summaryTitle}</span>
+            <span className="text-[13px] font-[440] text-[var(--text-weak,#5c5c5c)]">
+              {summaryTitle}
+            </span>
             <div className="flex items-center gap-2">
               <OpenCodeQuestionProgress
                 total={total}
@@ -216,7 +218,7 @@ export function ChatClarificationPanel({
                 onClick={() => setMinimized((curr) => !curr)}
                 aria-label={minimized ? "Expand question" : "Minimize question"}
                 aria-expanded={!minimized}
-                className="inline-flex size-7 items-center justify-center rounded-[6px] border-0 bg-transparent text-[#808080] transition-colors hover:bg-black/[0.04] hover:text-[#161616] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+                className="inline-flex size-7 items-center justify-center rounded-[6px] border-0 bg-transparent text-[var(--text-muted,#808080)] transition-colors hover:bg-black/[0.04] hover:text-[var(--text-strong,#161616)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
               >
                 <ChevronDown
                   size={15}
@@ -227,14 +229,16 @@ export function ChatClarificationPanel({
           </div>
 
           <h2
-            className={`text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[#161616] ${
+            className={`text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[var(--text-strong,#161616)] ${
               minimized ? "line-clamp-2" : ""
             }`}
           >
             {question.prompt}
           </h2>
           {!minimized && (
-            <p className="text-[13px] font-[440] leading-[1.5] text-[#808080]">Select one answer</p>
+            <p className="text-[13px] font-[440] leading-[1.5] text-[var(--text-muted,#808080)]">
+              Select one answer
+            </p>
           )}
         </div>
 
@@ -257,8 +261,8 @@ export function ChatClarificationPanel({
               onClick={() => chooseCustom(true)}
               className={`flex min-h-[40px] w-full cursor-text items-start gap-2 rounded-[6px] px-[10px] py-[6px] transition-all ${
                 isCustom
-                  ? "bg-[#f2f2f2] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]"
-                  : "bg-white shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] hover:bg-[#fafafa]"
+                  ? "bg-[var(--surface-inset,#f2f2f2)] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]"
+                  : "bg-white shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.10)] hover:bg-[var(--surface-raised,#fafafa)]"
               }`}
             >
               <button
@@ -290,15 +294,15 @@ export function ChatClarificationPanel({
                   }))
                 }
                 placeholder="Type your own answer"
-                className="max-h-[118px] min-h-[28px] w-full min-w-0 flex-1 resize-none border-0 bg-transparent py-[5px] text-[13px] font-[440] leading-[18px] text-[#161616] outline-none placeholder:text-[#161616] focus:placeholder:text-[#808080]"
+                className="max-h-[118px] min-h-[28px] w-full min-w-0 flex-1 resize-none border-0 bg-transparent py-[5px] text-[13px] font-[440] leading-[18px] text-[var(--text-strong,#161616)] outline-none placeholder:text-[var(--text-strong,#161616)] focus:placeholder:text-[var(--text-muted,#808080)]"
               />
               {customShortcutNumber <= 9 ? (
                 <span
                   aria-hidden="true"
                   className={`inline-flex h-[20px] min-w-[20px] shrink-0 items-center justify-center self-center rounded-[5px] px-1.5 text-[10px] font-[440] tabular-nums transition-colors ${
                     isCustom
-                      ? "bg-white text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.12)]"
-                      : "bg-[#fafafa] text-[#808080] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                      ? "bg-white text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.12)]"
+                      : "bg-[var(--surface-raised,#fafafa)] text-[var(--text-muted,#808080)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
                   }`}
                 >
                   {customShortcutNumber}

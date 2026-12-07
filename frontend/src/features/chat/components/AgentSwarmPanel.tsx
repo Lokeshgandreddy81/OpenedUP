@@ -94,7 +94,7 @@ function CoordinationSummary({ swarm }: { swarm: ChatSwarmState }) {
   return (
     <section
       aria-label="Coordination summary"
-      className="mt-3 w-full space-y-2 rounded-lg border border-black/[0.07] bg-white px-3 py-2.5 text-[12px] font-[440] text-[#5c5c5c]"
+      className="mt-3 w-full space-y-2 rounded-lg border border-black/[0.07] bg-white px-3 py-2.5 text-[12px] font-[440] text-[var(--text-weak,#5c5c5c)]"
     >
       {decisions.length > 0 && (
         <div>
@@ -242,7 +242,7 @@ export function AgentSwarmPanel({
       {totalCount === 0 ? (
         <>
           <div
-            className="mb-2 inline-flex h-9 w-fit max-w-full items-center gap-2 rounded-[8px] border-0 bg-[#f2f2f2] px-3 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-[#161616]"
+            className="mb-2 inline-flex h-9 w-fit max-w-full items-center gap-2 rounded-[8px] border-0 bg-[var(--surface-inset,#f2f2f2)] px-3 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-[var(--text-strong,#161616)]"
             role="status"
             aria-live="polite"
             data-testid={isDelegating ? "chat-agent-delegating" : undefined}
@@ -280,7 +280,10 @@ export function AgentSwarmPanel({
             </div>
           )}
           {swarm.planningFallback && (
-            <p className="mb-2 text-[12px] font-[440] text-[#808080]" role="status">
+            <p
+              className="mb-2 text-[12px] font-[440] text-[var(--text-muted,#808080)]"
+              role="status"
+            >
               Using default specialist assignments
             </p>
           )}
@@ -289,7 +292,7 @@ export function AgentSwarmPanel({
             aria-expanded={isExpanded}
             aria-label={`${isExpanded ? "Hide" : "Show"} ${countLabel}`}
             onClick={() => setIsExpanded((previous) => !previous)}
-            className="mb-2 inline-flex h-8 min-w-0 items-center gap-2 rounded-[8px] border-0 bg-[#fafafa] px-2.5 text-[13px] font-[530] tracking-[-0.04px] text-[#161616] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#f2f2f2]"
+            className="mb-2 inline-flex h-8 min-w-0 items-center gap-2 rounded-[8px] border-0 bg-[var(--surface-raised,#fafafa)] px-2.5 text-[13px] font-[530] tracking-[-0.04px] text-[var(--text-strong,#161616)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[var(--surface-inset,#f2f2f2)]"
           >
             {(hasRunningAgents || isDelegating) && <SubagentProgressIndicator />}
             <span
@@ -297,14 +300,14 @@ export function AgentSwarmPanel({
             >
               {completionLabel}
             </span>
-            <span className="shrink-0 rounded-[5px] border-0 bg-white px-2 py-0.5 text-[12px] font-[440] tabular-nums text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
+            <span className="shrink-0 rounded-[5px] border-0 bg-white px-2 py-0.5 text-[12px] font-[440] tabular-nums text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]">
               {countLabel}
             </span>
             {totalTokensLabel && (
               <span
                 data-testid="swarm-total-tokens"
                 title={`Total specialist tokens across ${totalCount} ${totalCount === 1 ? "subagent" : "subagents"}: ${totalSwarmTokens.toLocaleString()}${estimatedCostUsd > 0 ? ` · est. $${estimatedCostUsd.toFixed(4)}` : ""}`}
-                className="shrink-0 rounded-[5px] border-0 bg-white px-2 py-0.5 text-[11px] font-[440] tabular-nums text-[#5c5c5c] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
+                className="shrink-0 rounded-[5px] border-0 bg-white px-2 py-0.5 text-[11px] font-[440] tabular-nums text-[var(--text-weak,#5c5c5c)] shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.08)]"
               >
                 {costLabel ? `${totalTokensLabel} · ${costLabel}` : totalTokensLabel}
               </span>
@@ -312,7 +315,7 @@ export function AgentSwarmPanel({
             <ChevronDown
               size={13}
               aria-hidden="true"
-              className={`text-[#5c5c5c] transition-transform ${isExpanded ? "rotate-180" : ""}`}
+              className={`text-[var(--text-weak,#5c5c5c)] transition-transform ${isExpanded ? "rotate-180" : ""}`}
             />
           </button>
           <div className="chat-activity-collapse" data-open={isExpanded} aria-hidden={!isExpanded}>
@@ -352,14 +355,14 @@ export function AgentSwarmPanel({
                           )}
                           <span
                             data-component="task-tool-title"
-                            className="h-5 shrink-0 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-[#161616]"
+                            className="h-5 shrink-0 text-[13px] font-[530] leading-5 tracking-[-0.04px] text-[var(--text-strong,#161616)]"
                           >
                             {agent.name}
                           </span>
                           {activeToolEvent ? (
                             <span
                               data-slot="basic-tool-tool-subtitle"
-                              className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#5c5c5c]"
+                              className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[var(--text-weak,#5c5c5c)]"
                             >
                               {extraRunningTools > 0
                                 ? `${activeToolEvent.summary} (+${extraRunningTools} more)`
@@ -368,7 +371,7 @@ export function AgentSwarmPanel({
                           ) : toolSummary ? (
                             <span
                               data-slot="basic-tool-tool-subtitle"
-                              className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[#5c5c5c]"
+                              className="min-w-0 flex-1 truncate text-[13px] font-[440] leading-5 tracking-[-0.04px] text-[var(--text-weak,#5c5c5c)]"
                               data-testid="chat-agent-tool-summary"
                             >
                               {toolSummary.calls}{" "}
@@ -380,7 +383,7 @@ export function AgentSwarmPanel({
                             <span
                               data-testid="chat-agent-token-badge"
                               title={`${agent.usage.inputTokens.toLocaleString()} in / ${agent.usage.outputTokens.toLocaleString()} out${agent.modelId ? ` · ${agent.modelId}` : ""}`}
-                              className="ml-auto shrink-0 text-[11px] font-[440] tabular-nums text-[#808080]"
+                              className="ml-auto shrink-0 text-[11px] font-[440] tabular-nums text-[var(--text-muted,#808080)]"
                             >
                               {formatCompactTokens(agent.usage.totalTokens)}
                             </span>
@@ -388,7 +391,7 @@ export function AgentSwarmPanel({
                         </div>
                         <div
                           data-component="task-tool-action"
-                          className="-translate-x-1 flex w-0 shrink-0 items-center justify-center overflow-hidden text-[#808080] opacity-0 transition-[width,margin,opacity,transform] duration-150 group-hover:ml-0.5 group-hover:w-4 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:ml-0.5 group-focus-visible:w-4 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 [@media(hover:none)]:ml-0.5 [@media(hover:none)]:w-4 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100"
+                          className="-translate-x-1 flex w-0 shrink-0 items-center justify-center overflow-hidden text-[var(--text-muted,#808080)] opacity-0 transition-[width,margin,opacity,transform] duration-150 group-hover:ml-0.5 group-hover:w-4 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:ml-0.5 group-focus-visible:w-4 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 [@media(hover:none)]:ml-0.5 [@media(hover:none)]:w-4 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100"
                         >
                           <ChevronRight size={13} aria-hidden="true" />
                         </div>
@@ -403,7 +406,7 @@ export function AgentSwarmPanel({
                   aria-label="Agent coordination"
                   className="mt-3 border-t border-black/[0.06] pt-3"
                 >
-                  <h3 className="mb-2 text-[13px] font-[530] tracking-[-0.04px] text-[#161616]">
+                  <h3 className="mb-2 text-[13px] font-[530] tracking-[-0.04px] text-[var(--text-strong,#161616)]">
                     Coordination history
                   </h3>
                   <ol className="space-y-1.5">
@@ -447,13 +450,15 @@ export function AgentSwarmPanel({
                       return (
                         <li
                           key={message.id}
-                          className="flex min-w-0 flex-wrap items-center gap-x-2 text-[12px] font-[440] text-[#5c5c5c]"
+                          className="flex min-w-0 flex-wrap items-center gap-x-2 text-[12px] font-[440] text-[var(--text-weak,#5c5c5c)]"
                         >
-                          <span className="font-[530] text-[#161616]">{kind}</span>
+                          <span className="font-[530] text-[var(--text-strong,#161616)]">
+                            {kind}
+                          </span>
                           <span>
                             {from} → {to}
                           </span>
-                          <span className="rounded-full bg-[#f5f5f5] px-2 py-0.5 text-[11px] font-[500] text-[#5c5c5c]">
+                          <span className="rounded-full bg-[var(--surface-inset,#f5f5f5)] px-2 py-0.5 text-[11px] font-[500] text-[var(--text-weak,#5c5c5c)]">
                             {status}
                           </span>
                         </li>

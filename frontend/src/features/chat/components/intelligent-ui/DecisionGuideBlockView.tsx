@@ -249,7 +249,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
         >
           <div className="flex flex-col gap-1" aria-live="polite">
             <div className="flex min-h-[24px] items-center justify-between gap-3">
-              <p className="text-[13px] font-[440] text-[#5c5c5c] tabular-nums">
+              <p className="text-[13px] font-[440] text-[var(--text-weak,#5c5c5c)] tabular-nums">
                 Question {stepIndex + 1} of {block.questions.length}
               </p>
               <OpenCodeQuestionProgress
@@ -259,11 +259,11 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                 onSelectStep={setStepIndex}
               />
             </div>
-            <h4 className="text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[#161616]">
+            <h4 className="text-[13px] font-[530] leading-[1.4] tracking-[-0.04px] text-[var(--text-strong,#161616)]">
               {question.question}
             </h4>
             {question.description && (
-              <p className="text-[13px] font-[440] leading-[1.45] text-[#808080]">
+              <p className="text-[13px] font-[440] leading-[1.45] text-[var(--text-muted,#808080)]">
                 {question.description}
               </p>
             )}
@@ -288,8 +288,13 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                 const option = block.options.find((candidate) => candidate.id === effect.optionId);
                 if (!option) return null;
                 return (
-                  <li key={effect.optionId} className="text-[12px] leading-[1.45] text-[#5c5c5c]">
-                    <span className="font-[530] text-[#161616]">{option.title}: </span>
+                  <li
+                    key={effect.optionId}
+                    className="text-[12px] leading-[1.45] text-[var(--text-weak,#5c5c5c)]"
+                  >
+                    <span className="font-[530] text-[var(--text-strong,#161616)]">
+                      {option.title}:{" "}
+                    </span>
                     <span>
                       {effect.impact === "supports" ? "Supports — " : "Trade-off — "}
                       {effect.text}
@@ -403,7 +408,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                 setSelectedOptionId((current) => current || block.options[0]?.id || "");
                 setIsRecordingDecision(true);
               }}
-              className="rounded-full border-0 bg-[#f2f2f2] px-3.5 py-2 text-[13px] font-medium text-[#161616] transition-colors hover:bg-[#e7e7e7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
+              className="rounded-full border-0 bg-[var(--surface-inset,#f2f2f2)] px-3.5 py-2 text-[13px] font-medium text-[var(--text-strong,#161616)] transition-colors hover:bg-[var(--surface-inset,#e7e7e7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7698fd]"
             >
               Record a decision
             </button>
@@ -506,7 +511,7 @@ export const DecisionGuideBlockView: React.FC<DecisionGuideBlockViewProps> = ({
                     onClick={() =>
                       setOpenDecisionId((current) => (current === record.id ? null : record.id))
                     }
-                    className="shrink-0 self-end rounded-full border-0 bg-transparent px-3 py-1.5 sm:self-auto text-[12px] font-medium text-[#5c5c5c] hover:bg-[#f2f2f2] hover:text-[#161616]"
+                    className="shrink-0 self-end rounded-full border-0 bg-transparent px-3 py-1.5 sm:self-auto text-[12px] font-medium text-[var(--text-weak,#5c5c5c)] hover:bg-[var(--surface-inset,#f2f2f2)] hover:text-[var(--text-strong,#161616)]"
                   >
                     {openDecisionId === record.id ? "Close" : "Open"}
                   </button>

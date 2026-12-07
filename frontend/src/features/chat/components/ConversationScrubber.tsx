@@ -222,7 +222,7 @@ export const ConversationScrubber: React.FC<ConversationScrubberProps> = ({
           </p>
 
           {hoveredTurn.replyPreview && (
-            <div className="mt-2.5 rounded-[9px] bg-[#f5f5f5] px-3 py-2">
+            <div className="mt-2.5 rounded-[9px] bg-[var(--surface-inset,#f5f5f5)] px-3 py-2">
               <div className="text-[10.5px] font-medium text-neutral-500">Sara</div>
               <p className="mt-0.5 line-clamp-2 text-[12px] font-[430] leading-[1.45] text-neutral-600">
                 {hoveredTurn.replyPreview}

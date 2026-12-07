@@ -26,18 +26,18 @@ export const DiagramRenderingState: React.FC<DiagramRenderingStateProps> = ({
       role="status"
       aria-live="polite"
       aria-label={ariaLabel || statusText}
-      className="my-3.5 w-full min-w-0 rounded-xl bg-[#fafafa] p-3.5 select-none"
+      className="my-3.5 w-full min-w-0 rounded-xl bg-[var(--surface-raised,#fafafa)] p-3.5 select-none"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <SubagentProgressIndicator />
           {title ? (
-            <span className="truncate text-[13px] font-[530] tracking-[-0.04px] text-[#161616]">
+            <span className="truncate text-[13px] font-[530] tracking-[-0.04px] text-[var(--text-strong,#161616)]">
               {title}
             </span>
           ) : null}
           {title ? (
-            <span className="text-[12px] text-[#808080]" aria-hidden="true">
+            <span className="text-[12px] text-[var(--text-muted,#808080)]" aria-hidden="true">
               ·
             </span>
           ) : null}
@@ -46,7 +46,7 @@ export const DiagramRenderingState: React.FC<DiagramRenderingStateProps> = ({
           </span>
         </div>
         {badgeLabel ? (
-          <span className="shrink-0 rounded-full border-0 bg-white px-2.5 py-0.5 text-[11px] font-[440] text-[#808080]">
+          <span className="shrink-0 rounded-full border-0 bg-white px-2.5 py-0.5 text-[11px] font-[440] text-[var(--text-muted,#808080)]">
             {badgeLabel}
           </span>
         ) : null}
@@ -61,7 +61,7 @@ export const DiagramRenderingState: React.FC<DiagramRenderingStateProps> = ({
         }}
       >
         <div className="flex w-full max-w-[440px] items-center justify-between gap-2">
-          <div className="flex h-10 w-[27%] flex-col justify-center gap-1.5 rounded-lg bg-[#f2f2f2] px-2.5 animate-pulse motion-reduce:animate-none">
+          <div className="flex h-10 w-[27%] flex-col justify-center gap-1.5 rounded-lg bg-[var(--surface-inset,#f2f2f2)] px-2.5 animate-pulse motion-reduce:animate-none">
             <div className="h-2 w-3/4 rounded-full bg-[#e2e2e2]" />
             <div className="h-1.5 w-1/2 rounded-full bg-[#eaeaea]" />
           </div>
@@ -85,7 +85,7 @@ export const DiagramRenderingState: React.FC<DiagramRenderingStateProps> = ({
             />
           </svg>
 
-          <div className="flex h-11 w-[28%] flex-col justify-center gap-1.5 rounded-lg bg-[#ededed] px-2.5 animate-pulse [animation-delay:150ms] motion-reduce:animate-none">
+          <div className="flex h-11 w-[28%] flex-col justify-center gap-1.5 rounded-lg bg-[var(--surface-inset,#ededed)] px-2.5 animate-pulse [animation-delay:150ms] motion-reduce:animate-none">
             <div className="h-2 w-4/5 rounded-full bg-[#dcdcdc]" />
             <div className="h-1.5 w-2/3 rounded-full bg-[#e5e5e5]" />
           </div>
@@ -109,7 +109,7 @@ export const DiagramRenderingState: React.FC<DiagramRenderingStateProps> = ({
             />
           </svg>
 
-          <div className="flex h-10 w-[27%] flex-col justify-center gap-1.5 rounded-lg bg-[#f2f2f2] px-2.5 animate-pulse [animation-delay:300ms] motion-reduce:animate-none">
+          <div className="flex h-10 w-[27%] flex-col justify-center gap-1.5 rounded-lg bg-[var(--surface-inset,#f2f2f2)] px-2.5 animate-pulse [animation-delay:300ms] motion-reduce:animate-none">
             <div className="h-2 w-3/4 rounded-full bg-[#e2e2e2]" />
             <div className="h-1.5 w-1/2 rounded-full bg-[#eaeaea]" />
           </div>
