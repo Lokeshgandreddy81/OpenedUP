@@ -22,7 +22,12 @@ import type {
 } from "../components/chatTypes";
 import { attachRegeneratedVersions } from "./responseVersions";
 import { buildPromptWithQuotes } from "./chatQuotes";
-import type { ChatExecutionTrace, ComputedRow, TokenUsage } from "@charan-interiors/contracts";
+import type {
+  ChatClarificationRequest,
+  ChatExecutionTrace,
+  ComputedRow,
+  TokenUsage,
+} from "@charan-interiors/contracts";
 import type { SkillItem } from "../../skills";
 import {
   chatRunStore,
@@ -40,6 +45,8 @@ import {
   getInitialChatProgress,
   parseChatClarificationRequest,
   parseChatPermissionRequest,
+  resolveClarificationAssistantContent,
+  retainTaskProgressOnPause,
   type LiveChatProgress,
 } from "../components/thinkingProgress";
 import { parseTokenUsage } from "./contextCompaction";
@@ -904,6 +911,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       };
       let firstTokenAt: number | null = null;
       let clarificationReceived = false;
+      let clarificationRequestCaptured: ChatClarificationRequest | null = null;
       let permissionReceived = false;
       let streamUsage: TokenUsage | undefined;
       let streamExecutionTrace: ChatExecutionTrace | undefined;
@@ -986,12 +994,14 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         const clarification = parseChatClarificationRequest(event.data);
         if (clarification) {
           clarificationReceived = true;
-          requestProgress = getInitialChatProgress();
+          clarificationRequestCaptured = clarification;
+          const preservedTaskProgress = retainTaskProgressOnPause(requestProgress);
+          requestProgress = preservedTaskProgress ?? getInitialChatProgress();
           chatRunStore.updateRun(runKey, (run) => ({
             ...run,
             clarificationRequest: clarification,
             permissionRequest: null,
-            thinkingProgress: null,
+            thinkingProgress: preservedTaskProgress,
             visualRepairStatus: null,
             isResponding: true,
           }));
@@ -1000,10 +1010,12 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         const permission = parseChatPermissionRequest(event.data);
         if (permission) {
           permissionReceived = true;
+          const preservedTaskProgress = retainTaskProgressOnPause(requestProgress);
+          requestProgress = preservedTaskProgress ?? requestProgress;
           chatRunStore.updateRun(runKey, (run) => ({
             ...run,
             permissionRequest: permission,
-            thinkingProgress: null,
+            thinkingProgress: preservedTaskProgress,
             visualRepairStatus: null,
             isResponding: true,
           }));
@@ -1083,11 +1095,19 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         }
       }
       flushPendingStreamText();
-      if (finalResponseContent !== assistantMessage.content) {
-        updateAssistant({ content: finalResponseContent });
+      const resolvedResponseContent = clarificationReceived
+        ? resolveClarificationAssistantContent(finalResponseContent, clarificationRequestCaptured)
+        : finalResponseContent;
+      if (resolvedResponseContent !== assistantMessage.content) {
+        updateAssistant({ content: resolvedResponseContent });
       }
       if (!chatRunStore.isCurrentIdentity(ownerUserId)) return;
-      if (clarificationReceived || (permissionReceived && !finalResponseContent.trim())) {
+      if (
+        !clarificationReceived &&
+        permissionReceived &&
+        !resolvedResponseContent.trim() &&
+        requestProgress.mode !== "tasks"
+      ) {
         pendingStreamMessageId = null;
         if (isTemporaryChat) {
           chatConversationStore.setTemporaryMessages((prev) =>
@@ -1723,6 +1743,18 @@ export async function resumeActiveChatRun(params: {
           return;
         }
         if (event.type !== "progress") return;
+        const clarification = parseChatClarificationRequest(event.data);
+        if (clarification) {
+          const preservedTaskProgress = retainTaskProgressOnPause(requestProgress);
+          requestProgress = preservedTaskProgress ?? requestProgress;
+          chatRunStore.updateRun(conversationId, (run) => ({
+            ...run,
+            clarificationRequest: clarification,
+            permissionRequest: null,
+            thinkingProgress: preservedTaskProgress,
+          }));
+          return;
+        }
         requestProgress = applyChatProgressEvent(requestProgress, event.data) ?? requestProgress;
         chatRunStore.updateRun(conversationId, (run) => ({
           ...run,
@@ -1744,6 +1776,7 @@ export async function resumeActiveChatRun(params: {
       thinkingTime: `${elapsedSec}s`,
       ...(streamUsage ? { usage: streamUsage } : {}),
       ...(streamExecutionTrace ? { executionTrace: streamExecutionTrace } : {}),
+      ...(requestProgress.mode === "tasks" ? { taskPlan: requestProgress.tasks } : {}),
       ...(requestProgress.mode === "swarm" ? { swarmState: requestProgress.swarm } : {}),
     });
 

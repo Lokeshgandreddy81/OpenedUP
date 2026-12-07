@@ -379,3 +379,36 @@ test("completed assistant message does not permanently render model name in stat
   assert.doesNotMatch(markup, /Gemini 3\.5 Flash-Lite/);
   assert.match(markup, /14s/);
 });
+
+test("sent user messages render inline visible Edit, Revert, and Copy controls without stacked-bubble overlap", async () => {
+  registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith("katex/dist/katex.min.css")) {
+        return { format: "module", source: "export default {};", shortCircuit: true };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  const { ChatMessages } = await import("./ChatMessages.js");
+  const markup = renderToStaticMarkup(
+    createElement(ChatMessages, {
+      messages: [
+        { id: "u-first", role: "user", content: "First prompt" },
+        { id: "u-second", role: "user", content: "Clarification answers" },
+      ],
+      isThinking: false,
+      isResponding: false,
+      thinkingElapsedSeconds: 0,
+      onEditMessage: () => {},
+      onRevertMessage: () => {},
+    })
+  );
+
+  assert.equal(markup.match(/data-slot="user-message-actions"/g)?.length, 2);
+  assert.equal(markup.match(/aria-label="Edit input"/g)?.length, 2);
+  assert.equal(markup.match(/aria-label="Revert turn into composer"/g)?.length, 2);
+  assert.equal(markup.match(/aria-label="Copy input"/g)?.length, 2);
+  assert.doesNotMatch(markup, /sm:opacity-0 sm:group-hover\/user-msg:opacity-100/);
+  assert.doesNotMatch(markup, /sm:absolute sm:right-0 sm:top-full/);
+  assert.doesNotMatch(markup, /-mt-3/);
+});

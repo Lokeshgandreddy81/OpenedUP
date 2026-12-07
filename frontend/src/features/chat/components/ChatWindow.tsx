@@ -1527,6 +1527,34 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     ]
   );
 
+  const handleDismissClarification = useCallback(() => {
+    if (currentRunKey) {
+      chatRunStore.clearClarificationRequest(currentRunKey);
+    }
+  }, [currentRunKey]);
+
+  const handleSubmitClarification = useCallback(
+    (answers: string) => {
+      if (currentRunKey) {
+        chatRunStore.clearClarificationRequest(currentRunKey);
+        const activeRun = chatRunStore.getRun(currentRunKey);
+        if (activeRun && !activeRun.streamSettled) {
+          const queuedResult = chatRunStore.enqueueMessage(currentRunKey, {
+            id: `queued-clarify-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            text: answers,
+            model: selectedModel,
+            effort: selectedEffort,
+            attachments: [],
+            ...(swarmMode ? { swarmMode } : {}),
+          });
+          if (queuedResult === "queued") return;
+        }
+      }
+      void handleSendMessage(answers, selectedModel, selectedEffort);
+    },
+    [currentRunKey, handleSendMessage, selectedEffort, selectedModel, swarmMode]
+  );
+
   const executionContext = useCallback(
     () => ({
       activeConversation,
@@ -3215,22 +3243,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     <div className="chat-composer-column w-full animate-in fade-in duration-150">
                       <ChatClarificationPanel
                         request={clarificationRequest}
-                        onDismiss={() =>
-                          currentRunKey &&
-                          chatRunStore.updateRun(currentRunKey, (run) => ({
-                            ...run,
-                            clarificationRequest: null,
-                          }))
-                        }
-                        onSubmit={(answers) => {
-                          if (currentRunKey) {
-                            chatRunStore.updateRun(currentRunKey, (run) => ({
-                              ...run,
-                              clarificationRequest: null,
-                            }));
-                          }
-                          void handleSendMessage(answers, selectedModel);
-                        }}
+                        onDismiss={handleDismissClarification}
+                        onSubmit={handleSubmitClarification}
                       />
                     </div>
                   ) : activePermissionRequest ? (
@@ -3816,22 +3830,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       <div className="chat-composer-column w-full animate-in fade-in duration-150">
                         <ChatClarificationPanel
                           request={clarificationRequest}
-                          onDismiss={() =>
-                            currentRunKey &&
-                            chatRunStore.updateRun(currentRunKey, (run) => ({
-                              ...run,
-                              clarificationRequest: null,
-                            }))
-                          }
-                          onSubmit={(answers) => {
-                            if (currentRunKey) {
-                              chatRunStore.updateRun(currentRunKey, (run) => ({
-                                ...run,
-                                clarificationRequest: null,
-                              }));
-                            }
-                            void handleSendMessage(answers, selectedModel);
-                          }}
+                          onDismiss={handleDismissClarification}
+                          onSubmit={handleSubmitClarification}
                         />
                       </div>
                     ) : activePermissionRequest ? (
