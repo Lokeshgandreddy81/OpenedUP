@@ -70,7 +70,8 @@ export interface AnthropicToolLoopOptions {
   ) => void;
   executeCustomTool?: (
     name: string,
-    input: Record<string, unknown>
+    input: Record<string, unknown>,
+    signal?: AbortSignal
   ) => Promise<SkillToolResult> | SkillToolResult;
 }
 
@@ -433,7 +434,7 @@ export async function runAnthropicToolLoop(
               options.orgId
             );
           } else if (options.executeCustomTool) {
-            result = await options.executeCustomTool(toolName, toolInput);
+            result = await options.executeCustomTool(toolName, toolInput, options.signal);
           } else {
             result = { content: `Error: Unknown tool '${toolName}'.`, isError: true };
           }

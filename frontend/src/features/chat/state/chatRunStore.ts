@@ -204,7 +204,12 @@ export class ChatRunStore {
   setSaveMessageWarning(runKey: string, warning: string): boolean {
     const resolvedRunKey = this.resolveKey(runKey);
     const run = this.runs.get(resolvedRunKey);
-    if (!run || run.status !== "completed" || run.streamSettled) return false;
+    if (
+      !run ||
+      (run.status !== "completed" && run.status !== "stopped" && run.status !== "error")
+    ) {
+      return false;
+    }
     this.runs.set(resolvedRunKey, { ...run, saveMessageWarning: warning });
     this.publish();
     return true;

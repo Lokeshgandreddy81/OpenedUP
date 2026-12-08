@@ -180,3 +180,24 @@ test("Sandbox - SendUserFile creates downloadable attachment", async () => {
     cleanup();
   }
 });
+
+test("Sandbox - Bash tool terminates running process tree promptly when AbortSignal fires", async () => {
+  const { paths, cleanup } = await createTestSandbox();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 80);
+    const start = Date.now();
+    const res = await executeBash("sleep 5", paths, {
+      timeoutMs: 5_000,
+      signal: controller.signal,
+    });
+    const elapsedMs = Date.now() - start;
+    clearTimeout(timer);
+
+    assert.equal(res.isError, true);
+    assert.ok(res.content.toLowerCase().includes("aborted"));
+    assert.ok(elapsedMs < 1_000, `Expected prompt abort under 1000ms, got ${elapsedMs}ms`);
+  } finally {
+    cleanup();
+  }
+});

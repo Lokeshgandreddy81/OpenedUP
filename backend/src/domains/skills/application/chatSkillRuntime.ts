@@ -46,7 +46,7 @@ export async function runChatSkillToolLoop(
     ...(request.signal ? { signal: request.signal } : {}),
     ...(request.onActivity ? { onActivity: request.onActivity } : {}),
     ...(request.fetchFn ? { fetchFn: request.fetchFn } : {}),
-    executeCustomTool: (name, input) =>
+    executeCustomTool: (name, input, signal) =>
       executeSandboxTool(
         name,
         input,
@@ -54,7 +54,8 @@ export async function runChatSkillToolLoop(
         sandboxPaths,
         skillPort,
         request.userId,
-        request.orgId
+        request.orgId,
+        signal ?? request.signal
       ),
   });
 }

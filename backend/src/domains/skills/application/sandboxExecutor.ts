@@ -19,6 +19,7 @@ export interface SandboxExecutionOptions {
   cpuLimit?: string;
   pidsLimit?: number;
   network?: "none" | "host" | string;
+  signal?: AbortSignal | undefined;
 }
 
 export interface SandboxExecutor {
@@ -113,6 +114,7 @@ export class DockerSandboxExecutor implements SandboxExecutor {
       timeoutMs,
       cwd: paths.workspaceDir,
       env: {}, // zero host env passed to docker invocation
+      ...(options?.signal ? { signal: options.signal } : {}),
     });
   }
 
@@ -135,21 +137,62 @@ export class VercelSandboxExecutor implements SandboxExecutor {
     paths: SandboxPaths,
     options?: SandboxExecutionOptions
   ): Promise<ExecutionResult> {
+    if (options?.signal?.aborted) {
+      return {
+        stdout: "",
+        stderr: "Error: Command aborted.",
+        exitCode: 130,
+        timedOut: false,
+      };
+    }
     const conversationId = path
       .basename(paths.baseDir)
       .replace(/[^a-zA-Z0-9_-]/g, "")
       .slice(0, 48);
     return this.serialized(conversationId, async () => {
+      if (options?.signal?.aborted) {
+        return {
+          stdout: "",
+          stderr: "Error: Command aborted.",
+          exitCode: 130,
+          timedOut: false,
+        };
+      }
       const sandbox = await this.getSandbox(conversationId);
-      const result = await sandbox.runCommand({
-        cmd: "bash",
-        args: ["-lc", command],
-        cwd: "/vercel/sandbox/workspace",
-        timeoutMs: options?.timeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS,
-      });
+      const commandOutcome = await raceWithAbortSignal(
+        sandbox.runCommand({
+          cmd: "bash",
+          args: ["-lc", command],
+          cwd: "/vercel/sandbox/workspace",
+          timeoutMs: options?.timeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS,
+        }),
+        options?.signal
+      );
+      if (commandOutcome.aborted) {
+        return {
+          stdout: "",
+          stderr: "Error: Command aborted.",
+          exitCode: 130,
+          timedOut: false,
+        };
+      }
+      const result = commandOutcome.value;
+      const outputOutcome = await raceWithAbortSignal(
+        Promise.all([result.stdout(), result.stderr()]),
+        options?.signal
+      );
+      if (outputOutcome.aborted) {
+        return {
+          stdout: "",
+          stderr: "Error: Command aborted.",
+          exitCode: 130,
+          timedOut: false,
+        };
+      }
+      const [stdout, stderr] = outputOutcome.value;
       return {
-        stdout: (await result.stdout()).slice(0, MAX_OUTPUT_BYTES),
-        stderr: (await result.stderr()).slice(0, MAX_OUTPUT_BYTES),
+        stdout: stdout.slice(0, MAX_OUTPUT_BYTES),
+        stderr: stderr.slice(0, MAX_OUTPUT_BYTES),
         exitCode: result.exitCode ?? 1,
         timedOut: result.exitCode === null,
       };
@@ -277,6 +320,7 @@ export class UnsafeLocalSandboxExecutor implements SandboxExecutor {
       timeoutMs,
       cwd: paths.workspaceDir,
       env: minimalEnv,
+      ...(options?.signal ? { signal: options.signal } : {}),
     });
   }
 
@@ -285,20 +329,71 @@ export class UnsafeLocalSandboxExecutor implements SandboxExecutor {
   }
 }
 
+async function raceWithAbortSignal<T>(
+  promise: Promise<T>,
+  signal: AbortSignal | undefined
+): Promise<{ aborted: true } | { aborted: false; value: T }> {
+  if (!signal) {
+    return { aborted: false, value: await promise };
+  }
+  if (signal.aborted) {
+    return { aborted: true };
+  }
+  return new Promise<{ aborted: true } | { aborted: false; value: T }>((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      resolve({ aborted: true });
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener("abort", onAbort);
+        resolve({ aborted: false, value });
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
 /**
  * Runs a command in a detached process group, enforcing timeout,
- * memory/output bounds, and killing the entire process tree on timeout.
+ * memory/output bounds, and killing the entire process tree on timeout or abort.
  */
 function runProcessWithLimits(
   file: string,
   args: string[],
-  opts: { timeoutMs: number; cwd: string; env: Record<string, string> }
+  opts: {
+    timeoutMs: number;
+    cwd: string;
+    env: Record<string, string>;
+    signal?: AbortSignal | undefined;
+  }
 ): Promise<ExecutionResult> {
+  if (opts.signal?.aborted) {
+    return Promise.resolve({
+      stdout: "",
+      stderr: "Error: Command aborted. Process tree killed.",
+      exitCode: 130,
+      timedOut: false,
+    });
+  }
+
   return new Promise((resolve) => {
     let stdout = "";
     let stderr = "";
     let timedOut = false;
+    let aborted = false;
     let settled = false;
+    let abortSettleTimer: ReturnType<typeof setTimeout> | null = null;
 
     // Spawn detached so we have a process group to kill entire tree
     const child = spawn(file, args, {
@@ -308,8 +403,7 @@ function runProcessWithLimits(
       stdio: ["ignore", "pipe", "pipe"],
     });
 
-    const timer = setTimeout(() => {
-      timedOut = true;
+    const killProcessTree = () => {
       if (child.pid && !settled) {
         try {
           // Kill the whole process tree using negative PID
@@ -322,7 +416,41 @@ function runProcessWithLimits(
           }
         }
       }
+    };
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (abortSettleTimer) {
+        clearTimeout(abortSettleTimer);
+        abortSettleTimer = null;
+      }
+      opts.signal?.removeEventListener("abort", onAbort);
+    };
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killProcessTree();
     }, opts.timeoutMs);
+
+    const onAbort = () => {
+      aborted = true;
+      killProcessTree();
+      if (!settled && !abortSettleTimer) {
+        abortSettleTimer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve({
+            stdout,
+            stderr: "Error: Command aborted. Process tree killed.",
+            exitCode: 130,
+            timedOut: false,
+          });
+        }, 150);
+      }
+    };
+
+    opts.signal?.addEventListener("abort", onAbort, { once: true });
 
     child.stdout.on("data", (chunk: Buffer) => {
       if (stdout.length < MAX_OUTPUT_BYTES) {
@@ -339,11 +467,13 @@ function runProcessWithLimits(
     child.on("error", (err) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      cleanup();
       resolve({
         stdout,
-        stderr: `Failed to execute: ${err.message}`,
-        exitCode: 1,
+        stderr: aborted
+          ? "Error: Command aborted. Process tree killed."
+          : `Failed to execute: ${err.message}`,
+        exitCode: aborted ? 130 : 1,
         timedOut: false,
       });
     });
@@ -351,9 +481,16 @@ function runProcessWithLimits(
     child.on("close", (code) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      cleanup();
 
-      if (timedOut) {
+      if (aborted) {
+        resolve({
+          stdout,
+          stderr: "Error: Command aborted. Process tree killed.",
+          exitCode: 130,
+          timedOut: false,
+        });
+      } else if (timedOut) {
         resolve({
           stdout,
           stderr: `Error: Command timed out after ${opts.timeoutMs / 1000} seconds. Process tree killed.`,

@@ -74,11 +74,80 @@ function getSseProviderError(
   return { message: redactSecretsString(fullMessage), ...(status ? { status } : {}) };
 }
 
+const DEFAULT_SSE_CHUNK_TIMEOUT_MS = 90_000;
+
+function cancelStreamReaderBounded(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+  return Promise.race([
+    reader.cancel().catch(() => undefined),
+    new Promise<void>((resolve) => setTimeout(resolve, 300)),
+  ]);
+}
+
+function readStreamChunkWithTimeout(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  signal?: AbortSignal,
+  chunkTimeoutMs = DEFAULT_SSE_CHUNK_TIMEOUT_MS
+): Promise<ReadableStreamReadResult<Uint8Array>> {
+  if (signal?.aborted) {
+    return Promise.reject(
+      signal.reason instanceof Error
+        ? signal.reason
+        : new DOMException("The provider request was aborted.", "AbortError")
+    );
+  }
+  return new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(
+        signal?.reason instanceof Error
+          ? signal.reason
+          : new DOMException("The provider request was aborted.", "AbortError")
+      );
+    };
+    const timer =
+      chunkTimeoutMs > 0
+        ? setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            const err = new Error("Provider stream stalled (no data received).") as Error & {
+              code?: string;
+            };
+            err.code = "ETIMEDOUT";
+            reject(err);
+          }, chunkTimeoutMs)
+        : undefined;
+    signal?.addEventListener("abort", onAbort, { once: true });
+    reader.read().then(
+      (chunk) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(chunk);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      }
+    );
+  });
+}
+
 async function consumeSseResponse(
   response: Response,
   extract: (data: unknown) => string | null,
   onDelta: (delta: string) => void,
-  onEvent?: (data: unknown, eventType: string) => void
+  onEvent?: (data: unknown, eventType: string) => void,
+  options?: { signal?: AbortSignal | undefined; chunkTimeoutMs?: number | undefined }
 ): Promise<string> {
   if (!response.ok) {
     const body = await response.text().catch(() => "");
@@ -86,6 +155,12 @@ async function consumeSseResponse(
     throw new Error(`Provider API error (${response.status}): ${safeBody}`);
   }
   if (!response.body) throw new Error("Provider returned no streaming body.");
+  if (options?.signal?.aborted) {
+    await response.body.cancel().catch(() => undefined);
+    throw options.signal.reason instanceof Error
+      ? options.signal.reason
+      : new DOMException("The provider request was aborted.", "AbortError");
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let pending = "";
@@ -129,7 +204,11 @@ async function consumeSseResponse(
   };
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      const { value, done } = await readStreamChunkWithTimeout(
+        reader,
+        options?.signal,
+        options?.chunkTimeoutMs
+      );
       pending += decoder.decode(value, { stream: !done });
       const events = pending.split(/\r?\n\r?\n/);
       pending = events.pop() || "";
@@ -142,13 +221,13 @@ async function consumeSseResponse(
     }
   } finally {
     if (!reachedEnd) {
-      try {
-        await reader.cancel();
-      } catch {
-        // Preserve the original stream error.
-      }
+      await cancelStreamReaderBounded(reader);
     }
-    reader.releaseLock();
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore already released lock.
+    }
   }
   return full;
 }
@@ -476,7 +555,63 @@ export async function generateMultiProviderChatStream(
       },
     });
     try {
-      for await (const chunk of stream) {
+      const iterator = stream[Symbol.asyncIterator]();
+      while (true) {
+        const nextPromise = iterator.next();
+        const step = await new Promise<Awaited<typeof nextPromise>>((resolve, reject) => {
+          if (params.signal?.aborted) {
+            reject(
+              params.signal.reason instanceof Error
+                ? params.signal.reason
+                : new DOMException("The provider request was aborted.", "AbortError")
+            );
+            return;
+          }
+          let settled = false;
+          const cleanup = () => {
+            clearTimeout(timer);
+            params.signal?.removeEventListener("abort", onAbort);
+          };
+          const onAbort = () => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            void iterator.return?.(undefined).catch(() => undefined);
+            reject(
+              params.signal?.reason instanceof Error
+                ? params.signal.reason
+                : new DOMException("The provider request was aborted.", "AbortError")
+            );
+          };
+          const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            void iterator.return?.(undefined).catch(() => undefined);
+            const err = new Error("Provider stream stalled (no data received).") as Error & {
+              code?: string;
+            };
+            err.code = "ETIMEDOUT";
+            reject(err);
+          }, DEFAULT_SSE_CHUNK_TIMEOUT_MS);
+          params.signal?.addEventListener("abort", onAbort, { once: true });
+          nextPromise.then(
+            (result) => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              resolve(result);
+            },
+            (err) => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              reject(err);
+            }
+          );
+        });
+        if (step.done) break;
+        const chunk = step.value;
         const candidates = (chunk as { candidates?: Array<{ finishReason?: unknown }> }).candidates;
         const nextFinishReason = safeProviderReason(candidates?.[0]?.finishReason);
         if (nextFinishReason) googleFinishReason = nextFinishReason;
@@ -575,7 +710,8 @@ export async function generateMultiProviderChatStream(
               undefined,
               anthropicCachedTokens
             ) ?? usage;
-        }
+        },
+        { signal: params.signal }
       );
     } catch (error) {
       recoverInterruptedStream(error);
@@ -641,7 +777,8 @@ export async function generateMultiProviderChatStream(
             item.usage?.prompt_tokens_details?.cached_tokens ?? item.usage?.cached_tokens
           );
           if (parsedUsage) usage = parsedUsage;
-        }
+        },
+        { signal: params.signal }
       );
     } catch (error) {
       recoverInterruptedStream(error);
@@ -1077,24 +1214,40 @@ async function fetchProviderAttempt(
     return response;
   }
   const reader = response.body.getReader();
+  const signal = init.signal;
+  let closed = false;
+  const closeDispatcher = async () => {
+    if (closed) return;
+    closed = true;
+    await dispatcher.close().catch(() => undefined);
+  };
+  const onAbort = () => {
+    void cancelStreamReaderBounded(reader).finally(() => {
+      void closeDispatcher();
+    });
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
         const chunk = await reader.read();
         if (chunk.done) {
+          signal?.removeEventListener("abort", onAbort);
           controller.close();
-          await dispatcher.close();
+          await closeDispatcher();
         } else controller.enqueue(chunk.value);
       } catch (error) {
+        signal?.removeEventListener("abort", onAbort);
         controller.error(error);
-        await dispatcher.close();
+        await closeDispatcher();
       }
     },
     async cancel(reason) {
+      signal?.removeEventListener("abort", onAbort);
       try {
         await reader.cancel(reason);
       } finally {
-        await dispatcher.close();
+        await closeDispatcher();
       }
     },
   });

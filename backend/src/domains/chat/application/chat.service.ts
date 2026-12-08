@@ -442,7 +442,8 @@ async function runAnthropicSkillsToolLoop(params: {
             : params.sandboxPaths,
           params.skillRepo,
           params.options.userId,
-          params.options.orgId
+          params.options.orgId,
+          ctx?.signal ?? params.options.signal
         );
       },
     });
@@ -495,7 +496,8 @@ async function runAnthropicSkillsToolLoop(params: {
     const activeCoordinator = coordinator;
     const executeLeadCustomTool = async (
       toolName: string,
-      toolInput: Record<string, unknown>
+      toolInput: Record<string, unknown>,
+      signal?: AbortSignal
     ): Promise<{ content: string; isError?: boolean }> => {
       if (params.planMode && !isPlanModeToolAllowed(toolName)) {
         return {
@@ -530,7 +532,7 @@ async function runAnthropicSkillsToolLoop(params: {
       if (toolName === "load_ui_schema" && params.includeLoadUiSchemaTool) {
         return executeLoadUiSchema(toolInput);
       }
-      return activeCoordinator.executeTool(toolName, toolInput);
+      return activeCoordinator.executeTool(toolName, toolInput, signal);
     };
 
     if (!primaryAdapter) {

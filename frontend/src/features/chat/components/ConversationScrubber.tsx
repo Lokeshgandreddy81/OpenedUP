@@ -65,6 +65,16 @@ export const ConversationScrubber: React.FC<ConversationScrubberProps> = ({
     const content = main.querySelector<HTMLElement>("[data-testid='chat-message-content']");
     if (!scroll || !content) return;
 
+    const scrollBottomGap = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight;
+    const isNearBottom = scroll.scrollHeight <= scroll.clientHeight + 4 || scrollBottomGap <= 28;
+    if (isNearBottom) {
+      const bottomTurnId = turns[turns.length - 1]?.id ?? null;
+      if (bottomTurnId && bottomTurnId !== activeMessageId) {
+        onActiveMessageChange(bottomTurnId);
+      }
+      return;
+    }
+
     const viewport = scroll.getBoundingClientRect();
     const rectsByMessageId = new Map<string, TurnLayoutRect>();
     for (const row of content.querySelectorAll<HTMLElement>("[data-message-id]")) {
@@ -74,14 +84,12 @@ export const ConversationScrubber: React.FC<ConversationScrubberProps> = ({
       rectsByMessageId.set(id, { top: bounds.top, bottom: bounds.bottom });
     }
 
-    const scrollBottomGap = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight;
-    const isNearBottom = scroll.scrollHeight <= scroll.clientHeight + 4 || scrollBottomGap <= 28;
     const nextActiveId = resolveActiveScrubberTurnId(
       turns,
       rectsByMessageId,
       viewport.top,
       viewport.height,
-      isNearBottom
+      false
     );
 
     if (nextActiveId && nextActiveId !== activeMessageId) {

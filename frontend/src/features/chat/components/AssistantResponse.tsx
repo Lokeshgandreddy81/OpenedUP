@@ -24,9 +24,17 @@ import { usePacedText } from "./pacedText";
 import {
   collectMarkdownSectionHeadings,
   isMarkdownFenceClose,
-  isMarkdownFenceOpen,
   parseMarkdownFence,
 } from "../markdownFenceUtils";
+import {
+  isPartialTableSeparator,
+  isPotentialTableHeader,
+  isTableStart,
+  parseTableAlignments,
+  parseTableRow,
+  partitionStreamingMarkdownLines,
+  startsBlock,
+} from "../markdownBlockPartition";
 
 interface AssistantResponseProps {
   content: string;
@@ -131,52 +139,42 @@ export const AssistantResponse = React.memo(function AssistantResponse({
   );
 });
 
-const MarkdownBlocks = React.memo(function MarkdownBlocks({
-  content,
+interface RenderMarkdownLinesParams {
+  lines: string[];
+  lineOffset: number;
+  initialPrecedingParagraph: string;
+  isStreaming: boolean;
+  isMessageTail: boolean;
+  navigationId: string;
+  repairStatus: string | null;
+  onSelectSuggestion?: ((prompt: string) => void) | undefined;
+  onSaveRecommendationAsTask?:
+    ((recommendation: NonNullable<ComparisonTablePayload["recommendation"]>) => void) | undefined;
+  onAnnotateCodeLines?:
+    | ((annotation: { text: string; language: string; startLine: number; endLine: number }) => void)
+    | undefined;
+  interactiveUiStateScope?: InteractiveUiMessageScope | undefined;
+}
+
+function renderMarkdownLines({
+  lines,
+  lineOffset,
+  initialPrecedingParagraph,
   isStreaming,
-  repairStatus = null,
+  isMessageTail,
+  navigationId,
+  repairStatus,
   onSelectSuggestion,
   onSaveRecommendationAsTask,
   onAnnotateCodeLines,
   interactiveUiStateScope,
-}: {
-  content: string;
-  isStreaming: boolean;
-  repairStatus?: string | null;
-  onSelectSuggestion?: (prompt: string) => void;
-  onSaveRecommendationAsTask?: (
-    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
-  ) => void;
-  onAnnotateCodeLines?: (annotation: {
-    text: string;
-    language: string;
-    startLine: number;
-    endLine: number;
-  }) => void;
-  interactiveUiStateScope?: InteractiveUiMessageScope;
-}) {
-  const navigationId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  if (!content.trim() && isStreaming) {
-    return null;
-  }
-
-  // Normalize provider fence formatting variations (compact single-line fences,
-  // 4+ backticks, indented visual fences, aliases) at the shared contract boundary.
-  const normalizedContent = normalizeVisualFences(content);
-  const lines = normalizedContent.replace(/\r\n/g, "\n").split("\n");
-  const sectionHeadings = collectMarkdownSectionHeadings(lines);
-  const sectionIds = new Map(
-    sectionHeadings.map((heading) => [
-      heading.line,
-      `assistant-section-${navigationId}-${heading.line}`,
-    ])
-  );
+}: RenderMarkdownLinesParams): React.ReactNode[] {
   const allBlocks: React.ReactNode[] = [];
-  let precedingParagraph = "";
+  let precedingParagraph = initialPrecedingParagraph;
   let index = 0;
   while (index < lines.length) {
     const line = lines[index] ?? "";
-    const isOpenStreamingLine = isStreaming && index === lines.length - 1;
+    const isOpenStreamingLine = isStreaming && isMessageTail && index === lines.length - 1;
     if (!line.trim()) {
       index += 1;
       continue;
@@ -184,7 +182,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
 
     const fenceOpen = parseMarkdownFence(line);
     if (fenceOpen) {
-      const startIndex = index;
+      const startIndex = lineOffset + index;
       const language = fenceOpen.info.trim();
       index += 1;
       const code: string[] = [];
@@ -220,7 +218,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
 
     const displayMathOpening = /^\s*(\$\$|\\\[)/.exec(line);
     if (displayMathOpening) {
-      const startIndex = index;
+      const startIndex = lineOffset + index;
       const delimiter = displayMathOpening[1] ?? "$$";
       const closingDelimiter = delimiter === "$$" ? "$$" : "\\]";
       const closeLine = delimiter === "$$" ? /^\s*\$\$\s*$/ : /^\s*\\\]\s*$/;
@@ -273,7 +271,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
     }
 
     if (!isOpenStreamingLine && isTableStart(lines, index)) {
-      const startIndex = index;
+      const startIndex = lineOffset + index;
       const tableRows = [parseTableRow(line)];
       const alignments = parseTableAlignments(lines[index + 1] ?? "");
       index += 2;
@@ -282,7 +280,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
         index += 1;
       }
       const [header, ...body] = tableRows;
-      const hasOpenStreamingTableRow = isStreaming && index === lines.length;
+      const hasOpenStreamingTableRow = isStreaming && isMessageTail && index === lines.length;
       precedingParagraph = "";
       const tableNode = (
         <div
@@ -400,10 +398,11 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
       isPotentialTableHeader(line) &&
       (isOpenStreamingLine || isPartialTableSeparator(lines[index + 1] ?? ""))
     ) {
+      const startIndex = lineOffset + index;
       precedingParagraph = "";
       const cells = parseTableRow(line);
       allBlocks.push(
-        <p key={`table-pending-${index}`} className="assistant-streaming-table-line">
+        <p key={`table-pending-${startIndex}`} className="assistant-streaming-table-line">
           {cells.map((cell, cellIndex) => (
             <React.Fragment key={cellIndex}>
               {cellIndex > 0 && <span className="text-neutral-400"> · </span>}
@@ -419,13 +418,16 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
 
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
     if (heading) {
+      const startIndex = lineOffset + index;
       precedingParagraph = "";
       const headingLevel = Math.min((heading[1]?.length ?? 1) + 1, 6);
       const Tag = `h${headingLevel}` as "h2" | "h3" | "h4" | "h5" | "h6";
-      const sectionId = sectionIds.get(index);
+      const sectionId = /^ {0,3}(#{1,3})\s+(.+)$/.test(line)
+        ? `assistant-section-${navigationId}-${startIndex}`
+        : undefined;
       const headingNode = (
         <Tag
-          key={`heading-${index}`}
+          key={`heading-${startIndex}`}
           id={sectionId}
           className={sectionId ? "assistant-section" : undefined}
         >
@@ -441,8 +443,9 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
     }
 
     if (!isOpenStreamingLine && /^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+      const startIndex = lineOffset + index;
       precedingParagraph = "";
-      const hrNode = <hr key={`rule-${index}`} />;
+      const hrNode = <hr key={`rule-${startIndex}`} />;
       allBlocks.push(hrNode);
       index += 1;
       continue;
@@ -450,19 +453,22 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
 
     const mixedList = parseMixedMarkdownList(lines, index);
     if (mixedList) {
-      const startIndex = index;
+      const startIndex = lineOffset + index;
       index = mixedList.endIndex;
       precedingParagraph = "";
       allBlocks.push(
         <React.Fragment key={`mixed-list-${startIndex}`}>
-          {renderMixedMarkdownLists(mixedList.items, isStreaming && index === lines.length)}
+          {renderMixedMarkdownLists(
+            mixedList.items,
+            isStreaming && isMessageTail && index === lines.length
+          )}
         </React.Fragment>
       );
       continue;
     }
 
     if (/^\s*[-*+]\s+/.test(line)) {
-      const startIndex = index;
+      const startIndex = lineOffset + index;
       precedingParagraph = "";
       type UnorderedListItem = { text: string; indent: number; children: UnorderedListItem[] };
       const items: UnorderedListItem[] = [];
@@ -482,7 +488,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
         stack.push(item);
         index += 1;
       }
-      const hasOpenStreamingListItem = isStreaming && index === lines.length;
+      const hasOpenStreamingListItem = isStreaming && isMessageTail && index === lines.length;
       const renderItems = (listItems: UnorderedListItem[]): React.ReactNode =>
         listItems.map((item, itemIndex) => (
           <li key={`${item.indent}-${itemIndex}`}>
@@ -503,7 +509,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
     }
 
     if (/^\s*\d+[.)]\s+/.test(line)) {
-      const startIndex = index;
+      const startIndex = lineOffset + index;
       precedingParagraph = "";
       const firstOrderedIndent = line.match(/^\s*/)?.[0].length ?? 0;
       const orderedLines: string[] = [];
@@ -542,7 +548,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
           stack.push(item);
           index += 1;
         }
-        const hasOpenStreamingListItem = isStreaming && index === lines.length;
+        const hasOpenStreamingListItem = isStreaming && isMessageTail && index === lines.length;
         const renderItems = (listItems: OrderedListItem[]): React.ReactNode =>
           listItems.map((item, itemIndex) => (
             <li key={`${item.indent}-${itemIndex}`} value={item.ordinal}>
@@ -589,7 +595,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
           while (index < lines.length && !lines[index]?.trim()) index += 1;
         }
       }
-      const hasOpenStreamingListItem = isStreaming && index === lines.length;
+      const hasOpenStreamingListItem = isStreaming && isMessageTail && index === lines.length;
       const firstOrdinal = items[0]?.ordinal ?? 1;
       const ordinalsRepeat =
         items.length > 1 && items.every((item) => item.ordinal === firstOrdinal);
@@ -620,7 +626,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
     }
 
     if (line.startsWith("> ")) {
-      const startIndex = index;
+      const startIndex = lineOffset + index;
       precedingParagraph = "";
       const quote: string[] = [];
       while (index < lines.length && lines[index]?.startsWith("> ")) {
@@ -631,7 +637,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
         <blockquote key={`quote-${startIndex}`}>
           <InlineMarkdown
             text={quote.join("\n")}
-            streamingCaret={isStreaming && index === lines.length}
+            streamingCaret={isStreaming && isMessageTail && index === lines.length}
           />
         </blockquote>
       );
@@ -639,7 +645,7 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
       continue;
     }
 
-    const startIndex = index;
+    const startIndex = lineOffset + index;
     const paragraph = [line];
     index += 1;
     while (index < lines.length && lines[index]?.trim() && !startsBlock(lines, index)) {
@@ -651,16 +657,155 @@ const MarkdownBlocks = React.memo(function MarkdownBlocks({
       <p key={`paragraph-${startIndex}`}>
         <InlineMarkdown
           text={paragraph.join("\n")}
-          streamingCaret={isStreaming && index === lines.length}
+          streamingCaret={isStreaming && isMessageTail && index === lines.length}
         />
       </p>
     );
     allBlocks.push(paragraphNode);
   }
+  return allBlocks;
+}
+
+const CompletedMarkdownBlockChunk = React.memo(function CompletedMarkdownBlockChunk({
+  chunkText,
+  startIndex,
+  precedingParagraph,
+  navigationId,
+  repairStatus,
+  onSelectSuggestion,
+  onSaveRecommendationAsTask,
+  onAnnotateCodeLines,
+  interactiveUiStateScope,
+}: {
+  chunkText: string;
+  startIndex: number;
+  precedingParagraph: string;
+  navigationId: string;
+  repairStatus: string | null;
+  onSelectSuggestion?: ((prompt: string) => void) | undefined;
+  onSaveRecommendationAsTask?:
+    ((recommendation: NonNullable<ComparisonTablePayload["recommendation"]>) => void) | undefined;
+  onAnnotateCodeLines?:
+    | ((annotation: { text: string; language: string; startLine: number; endLine: number }) => void)
+    | undefined;
+  interactiveUiStateScope?: InteractiveUiMessageScope | undefined;
+}) {
+  return (
+    <>
+      {renderMarkdownLines({
+        lines: chunkText.split("\n"),
+        lineOffset: startIndex,
+        initialPrecedingParagraph: precedingParagraph,
+        isStreaming: true,
+        isMessageTail: false,
+        navigationId,
+        repairStatus,
+        onSelectSuggestion,
+        onSaveRecommendationAsTask,
+        onAnnotateCodeLines,
+        interactiveUiStateScope,
+      })}
+    </>
+  );
+});
+
+const MarkdownBlocks = React.memo(function MarkdownBlocks({
+  content,
+  isStreaming,
+  repairStatus = null,
+  onSelectSuggestion,
+  onSaveRecommendationAsTask,
+  onAnnotateCodeLines,
+  interactiveUiStateScope,
+}: {
+  content: string;
+  isStreaming: boolean;
+  repairStatus?: string | null;
+  onSelectSuggestion?: (prompt: string) => void;
+  onSaveRecommendationAsTask?: (
+    recommendation: NonNullable<ComparisonTablePayload["recommendation"]>
+  ) => void;
+  onAnnotateCodeLines?: (annotation: {
+    text: string;
+    language: string;
+    startLine: number;
+    endLine: number;
+  }) => void;
+  interactiveUiStateScope?: InteractiveUiMessageScope;
+}) {
+  const navigationId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!content.trim() && isStreaming) {
+    return null;
+  }
+
+  // Normalize provider fence formatting variations (compact single-line fences,
+  // 4+ backticks, indented visual fences, aliases) at the shared contract boundary.
+  const normalizedContent = normalizeVisualFences(content);
+  const lines = normalizedContent.replace(/\r\n/g, "\n").split("\n");
+
+  if (isStreaming) {
+    // Memoize already-closed top-level blocks during active streaming so each
+    // paced-text tick only re-parses and reconciles the trailing open tail.
+    const partition = partitionStreamingMarkdownLines(lines);
+    return (
+      <>
+        {partition.completedBlocks.map((block) => (
+          <CompletedMarkdownBlockChunk
+            key={`chunk-${block.startIndex}`}
+            chunkText={block.chunkText}
+            startIndex={block.startIndex}
+            precedingParagraph={block.precedingParagraph}
+            navigationId={navigationId}
+            repairStatus={repairStatus}
+            onSelectSuggestion={onSelectSuggestion}
+            onSaveRecommendationAsTask={onSaveRecommendationAsTask}
+            onAnnotateCodeLines={onAnnotateCodeLines}
+            interactiveUiStateScope={interactiveUiStateScope}
+          />
+        ))}
+        {partition.tailStartIndex < lines.length
+          ? renderMarkdownLines({
+              lines: lines.slice(partition.tailStartIndex),
+              lineOffset: partition.tailStartIndex,
+              initialPrecedingParagraph: partition.tailPrecedingParagraph,
+              isStreaming: true,
+              isMessageTail: true,
+              navigationId,
+              repairStatus,
+              onSelectSuggestion,
+              onSaveRecommendationAsTask,
+              onAnnotateCodeLines,
+              interactiveUiStateScope,
+            })
+          : null}
+      </>
+    );
+  }
+
+  const sectionHeadings = collectMarkdownSectionHeadings(lines);
+  const sectionIds = new Map(
+    sectionHeadings.map((heading) => [
+      heading.line,
+      `assistant-section-${navigationId}-${heading.line}`,
+    ])
+  );
+  const allBlocks = renderMarkdownLines({
+    lines,
+    lineOffset: 0,
+    initialPrecedingParagraph: "",
+    isStreaming: false,
+    isMessageTail: true,
+    navigationId,
+    repairStatus,
+    onSelectSuggestion,
+    onSaveRecommendationAsTask,
+    onAnnotateCodeLines,
+    interactiveUiStateScope,
+  });
 
   return (
     <>
-      {sectionHeadings.length >= 4 && !isStreaming && (
+      {sectionHeadings.length >= 4 && (
         <details className="assistant-answer-navigation">
           <summary>Jump to a section</summary>
           <nav aria-label="Sections in this answer">
@@ -884,7 +1029,7 @@ function renderVisualOrCodeBlock({
         <LazyMermaidRenderer
           chart={classification.chart}
           title={classification.title}
-          isStreaming={!isFenceClosed && isStreaming}
+          isStreaming={isStreaming}
           answerContext={answerContext}
         />
       </React.Suspense>
@@ -1363,68 +1508,6 @@ function renderMixedMarkdownLists(
   };
 
   return renderGroups(items, "list");
-}
-
-function startsBlock(lines: string[], index: number): boolean {
-  const line = lines[index] ?? "";
-  return (
-    isMarkdownFenceOpen(line) ||
-    /^\s*(\$\$|\\\[)/.test(line) ||
-    /^#{1,6}\s/.test(line) ||
-    /^\s*[-*+]\s+/.test(line) ||
-    /^\s*\d+[.)]\s+/.test(line) ||
-    isTableStart(lines, index) ||
-    line.startsWith("> ")
-  );
-}
-
-function isTableStart(lines: string[], index: number): boolean {
-  const header = lines[index] ?? "";
-  const separator = lines[index + 1] ?? "";
-  if (!header.includes("|") || !separator) return false;
-
-  const headerCells = parseTableRow(header);
-  const separatorCells = parseTableRow(separator);
-  return (
-    headerCells.length === separatorCells.length &&
-    separatorCells.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/\s/g, "")))
-  );
-}
-
-function isPotentialTableHeader(line: string): boolean {
-  const trimmed = line.trim();
-  return (
-    (trimmed.startsWith("|") || (trimmed.match(/(?<!\\)\|/g)?.length ?? 0) >= 1) &&
-    parseTableRow(trimmed).length > 1
-  );
-}
-
-function isPartialTableSeparator(line: string): boolean {
-  const trimmed = line.trim();
-  return trimmed.includes("-") && /^[|:\-\s]+$/.test(trimmed);
-}
-
-function parseTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.replace(/\\\|/g, "|").trim());
-}
-
-function parseTableAlignments(separator: string): Array<"left" | "center" | "right"> {
-  return separator
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split("|")
-    .map((cell) => {
-      const trimmed = cell.trim();
-      const starts = trimmed.startsWith(":");
-      const ends = trimmed.endsWith(":");
-      return starts && ends ? "center" : ends ? "right" : "left";
-    });
 }
 
 function renderMarkdownSpan(span: string, isStreaming = false): React.ReactNode {

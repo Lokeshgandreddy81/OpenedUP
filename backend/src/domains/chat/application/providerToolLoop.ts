@@ -60,7 +60,8 @@ export interface ProviderToolLoopOptions {
   ) => void;
   executeCustomTool: (
     name: string,
-    input: Record<string, unknown>
+    input: Record<string, unknown>,
+    signal?: AbortSignal
   ) => Promise<{ content: string; isError?: boolean }> | { content: string; isError?: boolean };
 }
 
@@ -309,7 +310,7 @@ export async function runProviderToolLoop(
     options.onActivity?.(`Executing ${call.name}`);
     let result: { content: string; isError?: boolean };
     try {
-      result = await options.executeCustomTool(call.name, call.input);
+      result = await options.executeCustomTool(call.name, call.input, options.signal);
     } catch (err) {
       result = {
         content: `Error: ${err instanceof Error ? err.message : "Tool execution failed."}`,
@@ -447,7 +448,17 @@ export async function runProviderToolLoop(
             );
           } catch (err) {
             if (dispatchedInAttempt.length > 0) {
-              await Promise.allSettled(dispatchedInAttempt.map((entry) => entry.promise));
+              const settleTools = Promise.allSettled(
+                dispatchedInAttempt.map((entry) => entry.promise)
+              );
+              if (options.signal?.aborted) {
+                await Promise.race([
+                  settleTools,
+                  new Promise<void>((resolve) => setTimeout(resolve, 250)),
+                ]);
+              } else {
+                await settleTools;
+              }
             }
             throw err;
           }
@@ -462,7 +473,15 @@ export async function runProviderToolLoop(
 
     if (options.signal?.aborted || turn.stopReason === "aborted") {
       if (dispatchedInAttempt.length > 0) {
-        await Promise.allSettled(dispatchedInAttempt.map((entry) => entry.promise));
+        const settleTools = Promise.allSettled(dispatchedInAttempt.map((entry) => entry.promise));
+        if (options.signal?.aborted) {
+          await Promise.race([
+            settleTools,
+            new Promise<void>((resolve) => setTimeout(resolve, 250)),
+          ]);
+        } else {
+          await settleTools;
+        }
       }
       break;
     }

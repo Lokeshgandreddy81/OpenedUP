@@ -237,6 +237,7 @@ function isMcpToolName(name: string): boolean {
 export interface SubagentToolExecutionContext {
   workspaceDir?: string;
   conversationId?: string;
+  signal?: AbortSignal | undefined;
 }
 
 export interface AnthropicSubagentLoopParams {
@@ -261,7 +262,8 @@ export interface AnthropicSubagentLoopParams {
   waitForPendingWakeup?: (signal?: AbortSignal) => Promise<string[] | null>;
   executeCustomTool?: (
     name: string,
-    input: Record<string, unknown>
+    input: Record<string, unknown>,
+    signal?: AbortSignal
   ) => Promise<{ content: string; isError?: boolean }> | { content: string; isError?: boolean };
 }
 
@@ -398,7 +400,8 @@ export interface SubagentRunBudgetSnapshot {
 export interface SubagentToolCoordinator {
   executeTool: (
     name: string,
-    input: Record<string, unknown>
+    input: Record<string, unknown>,
+    signal?: AbortSignal
   ) => Promise<{ content: string; isError?: boolean }>;
   getToolDefinitions: () => Array<{
     readonly name: string;
@@ -1296,6 +1299,7 @@ export function createSubagentToolCoordinator(
                         return params.executeSandboxTool(toolName, toolInput, {
                           workspaceDir: inst.record.workspaceDir,
                           conversationId: inst.record.conversationId,
+                          signal: combinedSignal,
                         });
                       }
                     );
@@ -1760,7 +1764,9 @@ export function createSubagentToolCoordinator(
                     : {}),
                 };
               }
-              return params.executeSandboxTool(toolName, toolInput);
+              return params.executeSandboxTool(toolName, toolInput, {
+                signal: subagentSignal,
+              });
             }
           );
         },
@@ -1797,7 +1803,8 @@ export function createSubagentToolCoordinator(
   const executeScopedTool = async (
     name: string,
     input: Record<string, unknown>,
-    callerParentAgentId: string | null
+    callerParentAgentId: string | null,
+    callSignal?: AbortSignal
   ): Promise<{ content: string; isError?: boolean }> => {
     if (name === "Subagent") {
       return executeLegacySubagent(input);
@@ -2466,7 +2473,12 @@ export function createSubagentToolCoordinator(
       return mcpBinding.execute(input, params.signal ?? new AbortController().signal);
     }
 
-    return params.executeSandboxTool(name, input);
+    const effectiveSignal = callSignal ?? params.signal;
+    return params.executeSandboxTool(
+      name,
+      input,
+      effectiveSignal ? { signal: effectiveSignal } : undefined
+    );
   };
 
   const scheduleCoordinator = createScheduleCoordinator({
@@ -2662,6 +2674,7 @@ export function createSubagentToolCoordinator(
         params.executeSandboxTool(toolName, toolInput, {
           workspaceDir: parentWorkspaceDir,
           conversationId: params.conversationId,
+          signal,
         })
       );
     },
@@ -2740,7 +2753,7 @@ export function createSubagentToolCoordinator(
   activeStateChecks.hasScheduleWork = () => scheduleCoordinator.hasActiveSchedules();
 
   return {
-    executeTool: (name, input) => executeScopedTool(name, input, null),
+    executeTool: (name, input, signal) => executeScopedTool(name, input, null, signal),
     getToolDefinitions,
     buildDynamicInvokeDefinition,
     consumePendingNotifications: () => drainNotifications(null),
@@ -2786,8 +2799,9 @@ export function createAnthropicCustomToolExecutor(
   params: CreateAnthropicCustomToolExecutorParams
 ): (
   name: string,
-  input: Record<string, unknown>
+  input: Record<string, unknown>,
+  signal?: AbortSignal
 ) => Promise<{ content: string; isError?: boolean }> {
   const coordinator = createSubagentToolCoordinator(params);
-  return (name, input) => coordinator.executeTool(name, input);
+  return (name, input, signal) => coordinator.executeTool(name, input, signal);
 }

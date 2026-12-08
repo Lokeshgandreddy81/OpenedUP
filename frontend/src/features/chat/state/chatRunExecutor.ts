@@ -530,9 +530,10 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         try {
           res = await attemptSave();
         } catch (err) {
+          if (controller.signal.aborted || stoppedForIdentityChange()) return;
           console.warn("User message save failed, retrying in 1s...", err);
           await new Promise((resolve) => setTimeout(resolve, 1000));
-          if (stoppedForIdentityChange()) return;
+          if (controller.signal.aborted || stoppedForIdentityChange()) return;
           try {
             res = await attemptSave();
           } catch (retryErr) {
@@ -751,7 +752,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
       signal: controller.signal,
       body,
     };
-    const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
+    const TRANSIENT_STATUSES = new Set([502, 503, 504]);
     const MAX_STREAM_RETRIES = 2;
     const sleepWithAbort = (ms: number, signal: AbortSignal) =>
       new Promise<void>((resolve, reject) => {
@@ -863,23 +864,9 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
         }
 
         lastTickAt = now;
-        const len = queuedText.length;
-        const sliceSize =
-          len <= 4
-            ? len
-            : len <= 16
-              ? Math.min(len, 4)
-              : len <= 60
-                ? Math.ceil(len / 3)
-                : Math.ceil(len / 2);
-
-        const chunk = queuedText.slice(0, sliceSize);
-        queuedText = queuedText.slice(sliceSize);
-        updateAssistant({ content: assistantMessage.content + chunk });
-
-        if (queuedText.length > 0) {
-          rafId = window.requestAnimationFrame(stepPacer);
-        }
+        const remaining = queuedText;
+        queuedText = "";
+        updateAssistant({ content: assistantMessage.content + remaining });
       };
 
       flushPendingStreamText = () => {
@@ -1051,6 +1038,7 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
                 }
               },
               initialContent: assistantMessage.content + queuedText,
+              signal: controller.signal,
             }
           );
           chatRunStore.setRetry(runKey, null);
@@ -1089,6 +1077,10 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
           if (!resumedResponse.ok) {
             chatRunStore.setRetry(runKey, null);
             throw streamErr;
+          }
+          if (lastEventId === "0") {
+            cancelPendingStreamText();
+            updateAssistant({ content: "" });
           }
           chatRunStore.setRetry(runKey, null);
           activeResponse = resumedResponse;
@@ -1392,27 +1384,32 @@ export async function executeChatRun(request: ChatRunExecutionRequest): Promise<
             )
           );
           if (user && !isDraftConversationId(targetId) && stoppedMessage.content) {
-            if (userMessageSavePromise) {
-              await userMessageSavePromise;
-            }
-            await authenticatedChatFetch(
-              `/api/conversations/${encodeURIComponent(targetId)}/messages`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  role: "assistant",
-                  content: stoppedMessage.content,
-                  metadata: {
-                    thinkingTime: stoppedMessage.thinkingTime,
-                    ...(stoppedMessage.taskPlan ? { taskPlan: stoppedMessage.taskPlan } : {}),
-                    ...(stoppedMessage.swarmState ? { swarmState: stoppedMessage.swarmState } : {}),
-                  },
-                }),
-                signal: chatRunStore.getIdentitySignal(ownerUserId),
-              },
-              user.uid
-            ).catch(() => undefined);
+            const persistStopped = async () => {
+              if (userMessageSavePromise) {
+                await userMessageSavePromise.catch(() => undefined);
+              }
+              await authenticatedChatFetch(
+                `/api/conversations/${encodeURIComponent(targetId)}/messages`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    role: "assistant",
+                    content: stoppedMessage.content,
+                    metadata: {
+                      thinkingTime: stoppedMessage.thinkingTime,
+                      ...(stoppedMessage.taskPlan ? { taskPlan: stoppedMessage.taskPlan } : {}),
+                      ...(stoppedMessage.swarmState
+                        ? { swarmState: stoppedMessage.swarmState }
+                        : {}),
+                    },
+                  }),
+                  signal: chatRunStore.getIdentitySignal(ownerUserId),
+                },
+                user.uid
+              ).catch(() => undefined);
+            };
+            void persistStopped();
           }
         }
       }
@@ -1795,6 +1792,7 @@ export async function resumeActiveChatRun(params: {
           onEventId: (id) => {
             saveResumableChatRun({ ...pointer, lastEventId: id });
           },
+          signal: controller.signal,
         }
       );
 
@@ -1829,6 +1827,15 @@ export async function resumeActiveChatRun(params: {
       chatRunStore.settleRun(conversationId);
       return true;
     } catch (err) {
+      if (chatRunStore.getRun(conversationId)?.status === "stopped") {
+        clearResumableChatRun(conversationId);
+        updateAssistant({
+          isStreaming: false,
+          generationStatus: "stopped",
+        });
+        chatRunStore.settleRun(conversationId);
+        return false;
+      }
       const message = err instanceof Error ? err.message : "Resumed stream interrupted.";
       updateAssistant({
         isStreaming: false,

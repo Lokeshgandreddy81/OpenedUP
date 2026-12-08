@@ -295,7 +295,8 @@ export function parseSseJsonPayload(
 export async function consumeSseFrames(
   response: Response,
   signal: AbortSignal,
-  onFrame: (frame: SseFrame) => void
+  onFrame: (frame: SseFrame) => void,
+  chunkTimeoutMs = 90_000
 ): Promise<{ aborted: boolean }> {
   if (signal.aborted) {
     await response.body?.cancel().catch(() => undefined);
@@ -392,6 +393,7 @@ export async function consumeSseFrames(
   try {
     while (true) {
       if (signal.aborted) return { aborted: true };
+      let chunkTimer: ReturnType<typeof setTimeout> | undefined;
       const readPromise = reader.read().then(
         (chunk) => ({ ...chunk, abortedBySignal: false as const }),
         (error: unknown) => {
@@ -401,7 +403,23 @@ export async function consumeSseFrames(
           throw error;
         }
       );
-      const readOutcome = await Promise.race([readPromise, abortPromise]);
+      const timeoutPromise =
+        chunkTimeoutMs > 0
+          ? new Promise<never>((_resolve, reject) => {
+              chunkTimer = setTimeout(() => {
+                const err = new Error("Provider stream stalled (no data received).") as Error & {
+                  code?: string;
+                };
+                err.code = "ETIMEDOUT";
+                reject(err);
+              }, chunkTimeoutMs);
+            })
+          : null;
+      const readOutcome = await Promise.race(
+        timeoutPromise ? [readPromise, abortPromise, timeoutPromise] : [readPromise, abortPromise]
+      ).finally(() => {
+        if (chunkTimer) clearTimeout(chunkTimer);
+      });
       if (readOutcome.abortedBySignal || signal.aborted) {
         return { aborted: true };
       }
@@ -422,12 +440,15 @@ export async function consumeSseFrames(
   } finally {
     onAbortCleanup?.();
     if (!finishedNormally) {
-      try {
-        await reader.cancel();
-      } catch {
-        // Preserve the original stream error.
-      }
+      await Promise.race([
+        reader.cancel().catch(() => undefined),
+        new Promise<void>((resolve) => setTimeout(resolve, 300)),
+      ]);
     }
-    reader.releaseLock();
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore already released lock.
+    }
   }
 }

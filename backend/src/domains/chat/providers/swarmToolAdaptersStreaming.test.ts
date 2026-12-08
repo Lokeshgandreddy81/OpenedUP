@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { createAnthropicSwarmToolTurnAdapter } from "./anthropicSwarmToolAdapter.js";
 import { createGeminiSwarmToolTurnAdapter } from "./geminiSwarmToolAdapter.js";
 import { createOpenAiCompatibleSwarmToolTurnAdapter } from "./openAiCompatibleSwarmToolAdapter.js";
-import type {
-  SwarmToolStreamEvent,
-  SwarmToolTurnDefinition,
+import {
+  consumeSseFrames,
+  type SwarmToolStreamEvent,
+  type SwarmToolTurnDefinition,
 } from "../application/swarmToolTurnAdapter.js";
 
 const readFileTool: SwarmToolTurnDefinition = {
@@ -855,4 +856,32 @@ test("Gemini and Anthropic streamToolTurn recover via non-streaming when SSE fin
   );
   assert.equal(anthropicCalls, 2);
   assert.equal(anthropicResult.text, "Recovered Anthropic response.");
+});
+
+test("consumeSseFrames rejects with ETIMEDOUT when stream stalls past chunkTimeoutMs", async () => {
+  const stalledResponse = new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('data: {"ok":true}\n\n'));
+      },
+      cancel() {
+        return Promise.resolve();
+      },
+    })
+  );
+
+  const frames: string[] = [];
+  await assert.rejects(
+    consumeSseFrames(
+      stalledResponse,
+      new AbortController().signal,
+      (frame) => frames.push(frame.data),
+      25
+    ),
+    (err: unknown) =>
+      err instanceof Error &&
+      /stalled/i.test(err.message) &&
+      (err as Error & { code?: string }).code === "ETIMEDOUT"
+  );
+  assert.deepEqual(frames, ['{"ok":true}']);
 });
