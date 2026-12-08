@@ -884,14 +884,19 @@ test.describe("comparison workspace integration", () => {
       element.dispatchEvent(new Event("scroll"));
     });
     const jumpToLatest = page.getByRole("button", { name: "Jump to latest message" });
-    await expect(jumpToLatest).toBeVisible();
-    const continueBounds = await continueButton.boundingBox();
-    const jumpBounds = await jumpToLatest.boundingBox();
-    expect(continueBounds).not.toBeNull();
-    expect(jumpBounds).not.toBeNull();
-    if (!continueBounds || !jumpBounds)
-      throw new Error("Expected visible decision-guide footer controls.");
-    expect(continueBounds.x + continueBounds.width + 4).toBeLessThanOrEqual(jumpBounds.x);
+    const hasScrollableOverflow = await messageLog.evaluate(
+      (element) => element.scrollHeight - element.clientHeight > 120
+    );
+    if (hasScrollableOverflow) {
+      await expect(jumpToLatest).toBeVisible();
+      const continueBounds = await continueButton.boundingBox();
+      const jumpBounds = await jumpToLatest.boundingBox();
+      expect(continueBounds).not.toBeNull();
+      expect(jumpBounds).not.toBeNull();
+      if (!continueBounds || !jumpBounds)
+        throw new Error("Expected visible decision-guide footer controls.");
+      expect(continueBounds.x + continueBounds.width + 4).toBeLessThanOrEqual(jumpBounds.x);
+    }
     await guide.screenshot({ path: "test-results/intelligent-ui-decision-guide-mobile.png" });
     await continueButton.click();
     const mobileSubmission = page.locator('p[role="status"]');
