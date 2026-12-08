@@ -33,9 +33,14 @@ function presentationFence(payload: unknown): string | null {
 export async function consumeAiSdkUiMessageStream(
   response: Response,
   onDelta: (delta: string) => void,
-  onEvent: (event: StreamEvent) => void = () => undefined
+  onEvent: (event: StreamEvent) => void = () => undefined,
+  signal?: AbortSignal
 ): Promise<string> {
   if (!response.body) throw new Error("Chat service did not return a response stream.");
+  if (signal?.aborted) {
+    await response.body.cancel().catch(() => undefined);
+    throw new DOMException("Aborted", "AbortError");
+  }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -162,7 +167,26 @@ export async function consumeAiSdkUiMessageStream(
   let completed = false;
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      const { value, done } = signal
+        ? await new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+            if (signal.aborted) {
+              reject(new DOMException("Aborted", "AbortError"));
+              return;
+            }
+            const onAbort = () => reject(new DOMException("Aborted", "AbortError"));
+            signal.addEventListener("abort", onAbort, { once: true });
+            reader.read().then(
+              (result) => {
+                signal.removeEventListener("abort", onAbort);
+                resolve(result);
+              },
+              (err) => {
+                signal.removeEventListener("abort", onAbort);
+                reject(err);
+              }
+            );
+          })
+        : await reader.read();
       pending += decoder.decode(value, { stream: !done });
       const events = pending.split(/\r?\n\r?\n/);
       pending = events.pop() ?? "";
@@ -174,8 +198,17 @@ export async function consumeAiSdkUiMessageStream(
       }
     }
   } finally {
-    if (!completed) await reader.cancel().catch(() => undefined);
-    reader.releaseLock();
+    if (!completed) {
+      await Promise.race([
+        reader.cancel().catch(() => undefined),
+        new Promise<void>((resolve) => setTimeout(resolve, 300)),
+      ]);
+    }
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore if stream was already released/cancelled.
+    }
   }
 
   if (!finished || !doneMarkerSeen)

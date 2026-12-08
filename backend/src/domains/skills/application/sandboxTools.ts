@@ -274,8 +274,12 @@ export async function executeSandboxTool(
   paths?: SandboxPaths,
   repo: SkillChatPort = getSkillChatPort(),
   userId?: string | null,
-  orgId?: string | null
+  orgId?: string | null,
+  signal?: AbortSignal | undefined
 ): Promise<{ content: string; isError?: boolean }> {
+  if (signal?.aborted) {
+    return { content: "Error: Tool execution was cancelled.", isError: true };
+  }
   const sandboxPaths =
     paths ||
     initSandbox(conversationId, await repo.getConversationSkills(conversationId, userId, orgId));
@@ -288,7 +292,8 @@ export async function executeSandboxTool(
       sandboxPaths,
       repo,
       userId,
-      orgId
+      orgId,
+      signal
     );
   }
 
@@ -333,6 +338,7 @@ export async function executeSandboxTool(
       return await executeBash(cmd, sandboxPaths, {
         conversationId,
         userId: userId ?? null,
+        ...(signal ? { signal } : {}),
       });
     }
     case "SendUserFile": {
@@ -352,8 +358,12 @@ async function executeOnVercelSandbox(
   paths: SandboxPaths,
   repo: SkillChatPort,
   userId?: string | null,
-  orgId?: string | null
+  orgId?: string | null,
+  signal?: AbortSignal | undefined
 ): Promise<{ content: string; isError?: boolean }> {
+  if (signal?.aborted) {
+    return { content: "Error: Tool execution was cancelled.", isError: true };
+  }
   const executor = new VercelSandboxExecutor();
   const sandbox = await (async () => {
     // The SDK's named workspace keeps files between function invocations.
@@ -523,6 +533,7 @@ async function executeOnVercelSandbox(
       executor,
       conversationId,
       userId: userId ?? null,
+      ...(signal ? { signal } : {}),
     });
   }
   if (toolName === "SendUserFile") {

@@ -113,3 +113,29 @@ test("activeRunSteering queues and drains mid-turn notes until final streaming b
     cancelHandle.unregister();
   }
 });
+
+test("cancelActiveChatRun tombstone aborts a run that registers immediately afterward", () => {
+  assert.equal(
+    cancelActiveChatRun({
+      runId: "pre-cancel-run-1234",
+      ownerId: "user-1",
+      steerToken: "tok-pre-1234",
+    }),
+    "cancelled"
+  );
+
+  let aborted = false;
+  const handle = registerActiveChatRun({
+    runId: "pre-cancel-run-1234",
+    ownerId: "user-1",
+    steerToken: "tok-pre-1234",
+    onCancel: () => {
+      aborted = true;
+    },
+  });
+  try {
+    assert.equal(aborted, true);
+  } finally {
+    handle.unregister();
+  }
+});

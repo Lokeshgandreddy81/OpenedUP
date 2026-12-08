@@ -272,6 +272,111 @@ function captureVisibleScrollAnchor(
   return null;
 }
 
+interface MemoizedAssistantMessageBodyProps {
+  messageId: string;
+  content: string;
+  isStreaming: boolean;
+  isLatestResponse: boolean;
+  repairStatus: string | null;
+  onSelectActionChip?: ((chipText: string, messageId: string) => void) | undefined;
+  onSaveRecommendationAsTask?:
+    ((recommendation: NonNullable<ComparisonTablePayload["recommendation"]>) => void) | undefined;
+  onAnnotateCodeLines?:
+    | ((annotation: {
+        messageId: string;
+        text: string;
+        language: string;
+        startLine: number;
+        endLine: number;
+      }) => void)
+    | undefined;
+  interactiveUiStateUserId?: string | undefined;
+  interactiveUiStateConversationId?: string | undefined;
+}
+
+const MemoizedAssistantMessageBody = React.memo(
+  function MemoizedAssistantMessageBody({
+    messageId,
+    content,
+    isStreaming,
+    isLatestResponse,
+    repairStatus,
+    onSelectActionChip,
+    onSaveRecommendationAsTask,
+    onAnnotateCodeLines,
+    interactiveUiStateUserId,
+    interactiveUiStateConversationId,
+  }: MemoizedAssistantMessageBodyProps) {
+    const onSelectActionChipRef = React.useRef(onSelectActionChip);
+    onSelectActionChipRef.current = onSelectActionChip;
+    const onSaveRecommendationRef = React.useRef(onSaveRecommendationAsTask);
+    onSaveRecommendationRef.current = onSaveRecommendationAsTask;
+    const onAnnotateRef = React.useRef(onAnnotateCodeLines);
+    onAnnotateRef.current = onAnnotateCodeLines;
+
+    const handleSelectSuggestion = React.useCallback(
+      (prompt: string) => {
+        onSelectActionChipRef.current?.(prompt, messageId);
+      },
+      [messageId]
+    );
+
+    const handleSaveRecommendation = React.useCallback(
+      (recommendation: NonNullable<ComparisonTablePayload["recommendation"]>) => {
+        onSaveRecommendationRef.current?.(recommendation);
+      },
+      []
+    );
+
+    const handleAnnotateCodeLines = React.useCallback(
+      (annotation: { text: string; language: string; startLine: number; endLine: number }) => {
+        onAnnotateRef.current?.({ messageId, ...annotation });
+      },
+      [messageId]
+    );
+
+    const interactiveUiStateScope = React.useMemo(
+      () =>
+        interactiveUiStateUserId &&
+        interactiveUiStateConversationId &&
+        !interactiveUiStateConversationId.startsWith("chat-")
+          ? {
+              userId: interactiveUiStateUserId,
+              conversationId: interactiveUiStateConversationId,
+              messageId,
+            }
+          : undefined,
+      [interactiveUiStateConversationId, interactiveUiStateUserId, messageId]
+    );
+
+    return (
+      <AssistantResponse
+        content={content}
+        isStreaming={isStreaming}
+        isLatestResponse={isLatestResponse}
+        repairStatus={repairStatus}
+        onSelectSuggestion={onSelectActionChip ? handleSelectSuggestion : undefined}
+        onSaveRecommendationAsTask={
+          onSaveRecommendationAsTask ? handleSaveRecommendation : undefined
+        }
+        onAnnotateCodeLines={onAnnotateCodeLines ? handleAnnotateCodeLines : undefined}
+        interactiveUiStateScope={interactiveUiStateScope}
+      />
+    );
+  },
+  (prev, next) =>
+    prev.messageId === next.messageId &&
+    prev.content === next.content &&
+    prev.isStreaming === next.isStreaming &&
+    prev.isLatestResponse === next.isLatestResponse &&
+    prev.repairStatus === next.repairStatus &&
+    prev.interactiveUiStateUserId === next.interactiveUiStateUserId &&
+    prev.interactiveUiStateConversationId === next.interactiveUiStateConversationId &&
+    Boolean(prev.onSelectActionChip) === Boolean(next.onSelectActionChip) &&
+    Boolean(prev.onSaveRecommendationAsTask) === Boolean(next.onSaveRecommendationAsTask) &&
+    Boolean(prev.onAnnotateCodeLines) === Boolean(next.onAnnotateCodeLines)
+);
+
 interface ChatMessagesProps {
   messages: ChatMessage[];
   checkpoint?: { summary: string; coveredThroughSequence: number; createdAt: number } | null;
@@ -491,6 +596,33 @@ export const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
       shouldFollow: true,
       observedUserMessageId: latestUserMessageId,
     });
+    const followScrollRafRef = React.useRef<number | null>(null);
+    const isProgrammaticScrollRef = React.useRef(false);
+
+    const scheduleFollowBottom = React.useCallback(() => {
+      if (followScrollRafRef.current !== null) return;
+      followScrollRafRef.current = window.requestAnimationFrame(() => {
+        followScrollRafRef.current = null;
+        const scrollContainer = scrollContainerRef.current;
+        if (!scrollContainer || !followLatestRef.current.shouldFollow) return;
+        isProgrammaticScrollRef.current = true;
+        scrollContainer.scrollTop = scrollContainer.scrollHeight;
+        setShowJumpToLatest((prev) => (prev ? false : prev));
+        window.requestAnimationFrame(() => {
+          isProgrammaticScrollRef.current = false;
+        });
+      });
+    }, []);
+
+    React.useEffect(
+      () => () => {
+        if (followScrollRafRef.current !== null) {
+          window.cancelAnimationFrame(followScrollRafRef.current);
+          followScrollRafRef.current = null;
+        }
+      },
+      []
+    );
 
     React.useEffect(() => {
       const scrollContainer = scrollContainerRef.current;
@@ -502,14 +634,18 @@ export const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
       }
       if (followLatestRef.current.shouldFollow) {
         if (isThinking || latestMessage?.isStreaming) {
-          scrollContainer.scrollTop = scrollContainer.scrollHeight;
+          scheduleFollowBottom();
         } else {
+          isProgrammaticScrollRef.current = true;
           scrollContainer.scrollTo({
             top: scrollContainer.scrollHeight,
             behavior: "smooth",
           });
+          setShowJumpToLatest((prev) => (prev ? false : prev));
+          window.requestAnimationFrame(() => {
+            isProgrammaticScrollRef.current = false;
+          });
         }
-        setShowJumpToLatest(false);
       }
     }, [
       messages.length,
@@ -518,6 +654,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
       latestMessage?.content,
       latestMessage?.isStreaming,
       isThinking,
+      scheduleFollowBottom,
     ]);
 
     React.useEffect(() => {
@@ -527,8 +664,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
 
       const resizeObserver = new ResizeObserver(() => {
         if (followLatestRef.current.shouldFollow) {
-          scrollContainer.scrollTop = scrollContainer.scrollHeight;
-          setShowJumpToLatest(false);
+          scheduleFollowBottom();
           return;
         }
 
@@ -541,18 +677,19 @@ export const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
       });
       resizeObserver.observe(contentColumn);
       return () => resizeObserver.disconnect();
-    }, []);
+    }, [scheduleFollowBottom]);
 
     const handleMessagesScroll = () => {
       const scrollContainer = scrollContainerRef.current;
       const contentColumn = contentColumnRef.current;
       if (!scrollContainer || !contentColumn) return;
+      if (isProgrammaticScrollRef.current) return;
       followLatestRef.current = applyManualScrollFollow(followLatestRef.current, scrollContainer);
       const isFollowing = followLatestRef.current.shouldFollow;
       manualScrollAnchorRef.current = isFollowing
         ? null
         : captureVisibleScrollAnchor(scrollContainer, contentColumn);
-      setShowJumpToLatest(!isFollowing);
+      setShowJumpToLatest((prev) => (prev === !isFollowing ? prev : !isFollowing));
       updateSelectedResponse();
     };
 
@@ -1178,37 +1315,19 @@ export const ChatMessages: React.FC<ChatMessagesProps> = React.memo(
                           enabled={!message.isStreaming && !hasStructuredMarkdown(message.content)}
                           forceExpanded={isActiveFind}
                         >
-                          <AssistantResponse
+                          <MemoizedAssistantMessageBody
+                            messageId={message.id}
                             content={message.content}
                             isStreaming={Boolean(message.isStreaming)}
                             isLatestResponse={message.id === lastAssistantMessageId}
                             repairStatus={
                               message.id === lastAssistantMessageId ? visualRepairStatus : null
                             }
-                            onSelectSuggestion={(prompt) =>
-                              onSelectActionChip?.(prompt, message.id)
-                            }
+                            onSelectActionChip={onSelectActionChip}
                             onSaveRecommendationAsTask={onSaveRecommendationAsTask}
-                            onAnnotateCodeLines={
-                              onAnnotateCodeLines
-                                ? (annotation) =>
-                                    onAnnotateCodeLines({
-                                      messageId: message.id,
-                                      ...annotation,
-                                    })
-                                : undefined
-                            }
-                            interactiveUiStateScope={
-                              interactiveUiStateUserId &&
-                              interactiveUiStateConversationId &&
-                              !interactiveUiStateConversationId.startsWith("chat-")
-                                ? {
-                                    userId: interactiveUiStateUserId,
-                                    conversationId: interactiveUiStateConversationId,
-                                    messageId: message.id,
-                                  }
-                                : undefined
-                            }
+                            onAnnotateCodeLines={onAnnotateCodeLines}
+                            interactiveUiStateUserId={interactiveUiStateUserId}
+                            interactiveUiStateConversationId={interactiveUiStateConversationId}
                           />
                         </CollapsibleMessageContent>
                       </div>

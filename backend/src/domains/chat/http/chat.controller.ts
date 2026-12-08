@@ -445,16 +445,37 @@ export async function handleChatStream(
     return;
   }
 
+  const clientRunId = normalizeActiveRunId(readHeaderValue(req, "x-chat-run-id"));
+  const steerToken = readHeaderValue(req, "x-chat-run-token");
+  const earlyAbortController = new AbortController();
+  let cancelTarget = earlyAbortController;
+  const activeRun = clientRunId
+    ? registerActiveChatRun({
+        runId: clientRunId,
+        ownerId: identity.userId,
+        ...(steerToken ? { steerToken } : {}),
+        onCancel: () => {
+          cancelTarget.abort("user_cancelled");
+        },
+      })
+    : null;
+
   let credential: Awaited<ReturnType<typeof resolveRequestProviderCredential>>;
   let priorSwarmContext: Awaited<ReturnType<typeof loadPriorSwarmContext>> = { threads: [] };
   try {
     payload = await resolveStoredChatImages(req, res, payload);
+    if (earlyAbortController.signal.aborted) {
+      activeRun?.unregister();
+      if (!res.destroyed && !res.writableEnded) res.status(499).end();
+      return;
+    }
     if (req.principal?.uid && payload.conversationId) {
       const owned = await new ConversationRepository().get(
         req.principal.uid,
         payload.conversationId
       );
       if (!owned) {
+        activeRun?.unregister();
         res.status(404).json({ error: "Conversation not found.", requestId: req.id });
         return;
       }
@@ -466,6 +487,7 @@ export async function handleChatStream(
       payload.conversationId
     );
   } catch (error: unknown) {
+    activeRun?.unregister();
     logEvent("ERROR /api/chat/stream credential lookup", {
       requestId: req.id,
       errorType: error instanceof Error ? error.name : "UnknownError",
@@ -490,8 +512,21 @@ export async function handleChatStream(
     });
     return;
   }
-  if (!requireUserCredential(req, res, payload, credential.apiKey)) return;
+  if (!requireUserCredential(req, res, payload, credential.apiKey)) {
+    activeRun?.unregister();
+    return;
+  }
+  if (earlyAbortController.signal.aborted) {
+    activeRun?.unregister();
+    if (!res.destroyed && !res.writableEnded) res.status(499).end();
+    return;
+  }
   const crossProviderFallbacks = await resolveCrossProviderFallbackCredentials(req, payload);
+  if (earlyAbortController.signal.aborted) {
+    activeRun?.unregister();
+    if (!res.destroyed && !res.writableEnded) res.status(499).end();
+    return;
+  }
 
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -499,8 +534,6 @@ export async function handleChatStream(
   res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders();
   let emittedAnyDelta = false;
-  const clientRunId = normalizeActiveRunId(readHeaderValue(req, "x-chat-run-id"));
-  const steerToken = readHeaderValue(req, "x-chat-run-token");
   const rawPermissionMode = readHeaderValue(req, "x-sara-permission-mode")?.toLowerCase();
   const permissionMode: "ask" | "auto" = rawPermissionMode === "auto" ? "auto" : "ask";
   const decoupledRun =
@@ -513,23 +546,17 @@ export async function handleChatStream(
           steerToken,
         })
       : null;
-  const abortController = decoupledRun ? decoupledRun.abortController : new AbortController();
+  const abortController = decoupledRun ? decoupledRun.abortController : earlyAbortController;
+  cancelTarget = abortController;
+  if (earlyAbortController.signal.aborted && !abortController.signal.aborted) {
+    abortController.abort(earlyAbortController.signal.reason ?? "user_cancelled");
+  }
   const timeoutSignal = decoupledRun
     ? decoupledRun.timeoutSignal
     : AbortSignal.timeout(CHAT_GENERATION_TIMEOUT_MS);
   const requestSignal = decoupledRun
     ? decoupledRun.signal
     : AbortSignal.any([abortController.signal, timeoutSignal]);
-  const activeRun = clientRunId
-    ? registerActiveChatRun({
-        runId: clientRunId,
-        ownerId: identity.userId,
-        ...(steerToken ? { steerToken } : {}),
-        onCancel: () => {
-          abortController.abort("user_cancelled");
-        },
-      })
-    : null;
   const replayStream = clientRunId
     ? createChatStreamReplay({
         runId: clientRunId,
@@ -664,6 +691,11 @@ export async function handleChatStream(
         sendEvent("token", { delta });
       }
     );
+
+    if (abortController.signal.aborted) {
+      decoupledRun?.markTerminal("cancelled", { lastEventSeq: lastRecordedSeq });
+      return;
+    }
 
     const sources = extractTurnSources({
       content: result.content,

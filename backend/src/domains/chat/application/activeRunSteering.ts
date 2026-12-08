@@ -2,6 +2,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 const MAX_PENDING_STEERING_NOTES = 10;
 const MAX_STEERING_NOTE_CHARS = 2_000;
+const CANCEL_TOMBSTONE_TTL_MS = 120_000;
+const MAX_CANCEL_TOMBSTONES = 500;
 
 interface ActiveRunEntry {
   runId: string;
@@ -10,6 +12,12 @@ interface ActiveRunEntry {
   canSteerMidTurn: boolean;
   pendingNotes: string[];
   onCancel?: (() => void) | undefined;
+}
+
+interface CancelTombstone {
+  ownerId: string;
+  steerToken?: string | undefined;
+  expiresAt: number;
 }
 
 export interface RegisteredActiveChatRun {
@@ -23,6 +31,20 @@ export type InjectSteeringResult =
   "injected" | "already_streaming_final" | "not_found" | "unauthorized";
 
 const activeRuns = new Map<string, ActiveRunEntry>();
+const cancelledTombstones = new Map<string, CancelTombstone>();
+
+function pruneCancelTombstones(now = Date.now()): void {
+  for (const [id, entry] of cancelledTombstones) {
+    if (entry.expiresAt <= now) {
+      cancelledTombstones.delete(id);
+    }
+  }
+  while (cancelledTombstones.size > MAX_CANCEL_TOMBSTONES) {
+    const oldest = cancelledTombstones.keys().next().value;
+    if (!oldest) break;
+    cancelledTombstones.delete(oldest);
+  }
+}
 
 export const SAFE_RUN_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
 
@@ -66,6 +88,19 @@ export function registerActiveChatRun(params: {
     pendingNotes: [],
   };
   activeRuns.set(params.runId, entry);
+
+  const tombstone = cancelledTombstones.get(params.runId);
+  if (
+    tombstone &&
+    tombstone.expiresAt > Date.now() &&
+    tombstone.ownerId === params.ownerId &&
+    (!tombstone.steerToken ||
+      !params.steerToken ||
+      safeSecretEquals(params.steerToken, tombstone.steerToken))
+  ) {
+    cancelledTombstones.delete(params.runId);
+    entry.onCancel?.();
+  }
 
   return {
     consumeSteeringNotes() {
@@ -125,8 +160,19 @@ export function cancelActiveChatRun(params: {
   ownerId: string;
   steerToken?: string | undefined;
 }): CancelActiveRunResult {
+  pruneCancelTombstones();
   const entry = activeRuns.get(params.runId);
-  if (!entry) return "not_found";
+  if (!entry) {
+    if (params.steerToken) {
+      cancelledTombstones.set(params.runId, {
+        ownerId: params.ownerId,
+        steerToken: params.steerToken,
+        expiresAt: Date.now() + CANCEL_TOMBSTONE_TTL_MS,
+      });
+      return "cancelled";
+    }
+    return "not_found";
+  }
   if (entry.ownerId !== params.ownerId) return "unauthorized";
   if (entry.steerToken && !safeSecretEquals(entry.steerToken, params.steerToken)) {
     return "unauthorized";

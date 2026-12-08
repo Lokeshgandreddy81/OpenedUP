@@ -58,7 +58,7 @@ chatRouter.get(
   asyncHandler(handleBuildInterruptedRunResume)
 );
 chatRouter.get("/chat/runs/:runId/events", chatRateLimiter, asyncHandler(handleResumeChatStream));
-chatRouter.post("/chat/runs/:runId/cancel", chatRateLimiter, asyncHandler(handleCancelActiveRun));
+chatRouter.post("/chat/runs/:runId/cancel", asyncHandler(handleCancelActiveRun));
 chatRouter.post("/chat/runs/:runId/steer", chatRateLimiter, asyncHandler(handleSteerActiveRun));
 chatRouter.post(
   "/chat/runs/:runId/permissions/:permissionId",

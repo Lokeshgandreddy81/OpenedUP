@@ -514,3 +514,104 @@ test("resumeActiveChatRun surfaces permission prompts, formats clarifications, a
     }
   }
 });
+
+test("setSaveMessageWarning accepts stopped runs so cancel warnings are preserved", () => {
+  const store = new ChatRunStore();
+  start(store, "conversation-stop-warn");
+  assert.equal(store.stopRun("conversation-stop-warn"), true);
+  assert.equal(
+    store.setSaveMessageWarning("conversation-stop-warn", "Stop not confirmed by server."),
+    true
+  );
+  assert.equal(
+    store.getRun("conversation-stop-warn")?.saveMessageWarning,
+    "Stop not confirmed by server."
+  );
+});
+
+test("resumeActiveChatRun settles as stopped and clears pointer when user stops", async () => {
+  const storage = new Map<string, string>();
+  const previousWindow = (globalThis as Record<string, unknown>).window;
+  (globalThis as Record<string, unknown>).window = {
+    sessionStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+      removeItem: (key: string) => {
+        storage.delete(key);
+      },
+    },
+  };
+
+  const convId = "conv-resume-stop";
+  const storageKey = `sara:active-stream:${convId}`;
+  chatRunStore.setIdentity(null);
+  chatConversationStore.setConversations([
+    {
+      id: convId,
+      title: "Resume Stop Test",
+      model: "gemini-3.5-flash-lite",
+      messages: [
+        { id: "m1", role: "user", content: "Run check", timestamp: "2026-12-08T00:00:00Z" },
+      ],
+    },
+  ]);
+  chatConversationStore.setActiveConversationId(convId);
+
+  try {
+    storage.set(
+      storageKey,
+      JSON.stringify({
+        runId: "run-stop-1",
+        steerToken: "tok-stop-1",
+        lastEventId: "0",
+        conversationId: convId,
+        startedAt: Date.now(),
+      })
+    );
+    const encoder = new TextEncoder();
+    const resumedOk = await resumeActiveChatRun({
+      conversationId: convId,
+      user: null,
+      model: "gemini-3.5-flash-lite",
+      fetcher: async (_url, init) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode('id: 1\nevent: token\ndata: {"delta":"Partial"}\n\n')
+              );
+              init?.signal?.addEventListener(
+                "abort",
+                () => {
+                  controller.error(new DOMException("Aborted", "AbortError"));
+                },
+                { once: true }
+              );
+              setTimeout(() => chatRunStore.stopRun(convId), 10);
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "text/event-stream" } }
+        ),
+    });
+
+    assert.equal(resumedOk, false);
+    const run = chatRunStore.getRun(convId);
+    assert.equal(run?.status, "stopped");
+    assert.equal(run?.streamSettled, true);
+    assert.equal(storage.has(storageKey), false);
+    const conv = chatConversationStore.getSnapshot().conversations.find((c) => c.id === convId);
+    const lastMsg = conv?.messages.at(-1);
+    assert.equal(lastMsg?.generationStatus, "stopped");
+    assert.equal(lastMsg?.isStreaming, false);
+    assert.equal(lastMsg?.content, "Partial");
+  } finally {
+    chatRunStore.setIdentity(null);
+    if (previousWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = previousWindow;
+    }
+  }
+});

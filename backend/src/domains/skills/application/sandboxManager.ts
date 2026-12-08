@@ -789,6 +789,7 @@ export async function executeBash(
     executor?: SandboxExecutor;
     conversationId?: string;
     userId?: string | null;
+    signal?: AbortSignal | undefined;
   }
 ): Promise<{ content: string; isError?: boolean }> {
   if (options?.conversationId) {
@@ -804,12 +805,18 @@ export async function executeBash(
   if (!command || !command.trim()) {
     return { content: "Error: Empty command.", isError: true };
   }
+  if (options?.signal?.aborted) {
+    return { content: "Error: Command aborted. Process tree killed.", isError: true };
+  }
 
   const executor = options?.executor ?? getSandboxExecutor();
   const timeoutMs = options?.timeoutMs ?? COMMAND_TIMEOUT_MS;
   const start = Date.now();
 
-  const result = await executor.execute(command, paths, { timeoutMs });
+  const result = await executor.execute(command, paths, {
+    timeoutMs,
+    ...(options?.signal ? { signal: options.signal } : {}),
+  });
   const durationMs = Date.now() - start;
 
   if (options?.userId) {

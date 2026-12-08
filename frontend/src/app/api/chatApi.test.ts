@@ -572,3 +572,34 @@ test("sendSubagentFollowUp forwards agentContext when provided for legacy or unp
     summary: "Event-driven reduces polling.",
   });
 });
+
+test("consumeChatStream aborts immediately on AbortSignal even when reader.cancel hangs", async () => {
+  const controller = new AbortController();
+  const response = new Response(
+    new ReadableStream<Uint8Array>({
+      start(streamController) {
+        streamController.enqueue(
+          new TextEncoder().encode('event: token\ndata: {"delta":"Partial"}\n\n')
+        );
+      },
+      cancel() {
+        return new Promise<void>(() => undefined);
+      },
+    })
+  );
+
+  setTimeout(() => controller.abort(), 15);
+  const startedAt = Date.now();
+  await assert.rejects(
+    consumeChatStream(
+      response,
+      () => undefined,
+      () => undefined,
+      {
+        signal: controller.signal,
+      }
+    ),
+    (err: unknown) => err instanceof Error && err.name === "AbortError"
+  );
+  assert.ok(Date.now() - startedAt < 1_000, "abort should not hang on stalled stream/cancel");
+});

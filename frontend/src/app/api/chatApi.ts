@@ -412,18 +412,59 @@ function protocolError(message: string): Error {
   return new Error(`Invalid AG-UI stream: ${message}`);
 }
 
+function cancelReaderBounded(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+  return Promise.race([
+    reader.cancel().catch(() => undefined),
+    new Promise<void>((resolve) => setTimeout(resolve, 300)),
+  ]);
+}
+
+function readChunkWithSignal(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  signal?: AbortSignal
+): Promise<ReadableStreamReadResult<Uint8Array>> {
+  if (!signal) return reader.read();
+  if (signal.aborted) {
+    return Promise.reject(new DOMException("Aborted", "AbortError"));
+  }
+  return new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+    const onAbort = () => {
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    reader.read().then(
+      (result) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(result);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
 export async function consumeChatStream(
   response: Response,
   onDelta: (delta: string) => void,
   onEvent: (event: { type: string; data: Record<string, unknown> }) => void = () => undefined,
-  options?: { onEventId?: (eventId: string) => void; initialContent?: string }
+  options?: {
+    onEventId?: (eventId: string) => void;
+    initialContent?: string;
+    signal?: AbortSignal;
+  }
 ) {
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     throw new Error(formatChatRequestError(payload, response.status));
   }
+  if (options?.signal?.aborted) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new DOMException("Aborted", "AbortError");
+  }
   if (response.headers.get("x-vercel-ai-ui-message-stream") === "v1") {
-    return consumeAiSdkUiMessageStream(response, onDelta, onEvent);
+    return consumeAiSdkUiMessageStream(response, onDelta, onEvent, options?.signal);
   }
   if (!response.body) throw new Error("Chat service did not return a response stream.");
   const reader = response.body.getReader();
@@ -619,7 +660,7 @@ export async function consumeChatStream(
   let completed = false;
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      const { value, done } = await readChunkWithSignal(reader, options?.signal);
       pending += decoder.decode(value, { stream: !done });
       const events = pending.split(/\r?\n\r?\n/);
       pending = events.pop() || "";
@@ -636,9 +677,13 @@ export async function consumeChatStream(
     }
   } finally {
     if (!completed) {
-      await reader.cancel().catch(() => undefined);
+      await cancelReaderBounded(reader);
     }
-    reader.releaseLock();
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore if stream was already released/cancelled.
+    }
   }
   if (streamError) throw new Error(streamError);
   if (streamFormat === "ag-ui" && !agUiRunClosed) {

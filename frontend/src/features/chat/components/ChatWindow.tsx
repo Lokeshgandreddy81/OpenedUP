@@ -922,7 +922,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       chatRunStore.updateElapsed(currentRunKey);
     };
     updateElapsedTime();
-    const timer = window.setInterval(updateElapsedTime, 250);
+    const timer = window.setInterval(updateElapsedTime, 1000);
     return () => window.clearInterval(timer);
   }, [currentRunKey, isThinking]);
 
@@ -1471,11 +1471,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         expectedUserId: user?.uid,
       });
       if (result !== "cancelled") {
-        chatRunStore.updateRun(currentRunKey, (r) => ({
-          ...r,
-          saveMessageWarning:
-            "Stop request was not confirmed by the server. The run may still be active.",
-        }));
+        chatRunStore.setSaveMessageWarning(
+          currentRunKey,
+          "Stop request was not confirmed by the server. The run may still be active."
+        );
       }
     }
   }, [currentRunKey, user?.uid]);
@@ -1633,6 +1632,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       const queuedMsg = runSnapshot?.queuedMessages.find((item) => item.id === messageId);
       const fallbackRestart = () => {
         const result = chatRunStore.requestSendNow(currentRunKey, messageId);
+        if (result.ok && result.waitingForSettlement && runSnapshot?.backendRunId) {
+          void cancelActiveRun({
+            runId: runSnapshot.backendRunId,
+            steerToken: runSnapshot.steerToken,
+            expectedUserId: user?.uid,
+          });
+        }
         if (!result.ok || !result.dispatch) return;
         const request = createQueuedRunRequest(executionContext(), currentRunKey, result.dispatch);
         if (request) void chatRunStore.executeRun(request);
@@ -1702,11 +1708,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           expectedUserId: user?.uid,
         });
         if (result !== "cancelled") {
-          chatRunStore.updateRun(runKey, (r) => ({
-            ...r,
-            saveMessageWarning:
-              "Stop request was not confirmed by the server. The run may still be active.",
-          }));
+          chatRunStore.setSaveMessageWarning(
+            runKey,
+            "Stop request was not confirmed by the server. The run may still be active."
+          );
         }
       }
     },
@@ -2504,6 +2509,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               selectedModel,
               selectedEffort
             );
+          } else if (latestRun.status === "streaming" && !latestRun.streamSettled) {
+            chatRunStore.updateRun(targetRunKey, (run) => ({
+              ...run,
+              permissionRequest: streamPermission,
+              saveMessageWarning:
+                "Could not deliver your approval to the active run. Try again or stop the run.",
+            }));
           }
         });
         return;
@@ -3583,9 +3595,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                       onForkFromMessage={(messageId) => void handleForkFromMessage(messageId)}
                       retryState={currentRun?.retry ?? null}
                       onStopRetry={() => {
-                        if (currentRunKey) {
-                          chatRunStore.stopRun(currentRunKey);
-                        }
+                        void stopGeneration();
                       }}
                       onSelectResponseVersion={(messageId, versionIndex) => {
                         const applyVersion = (list: readonly ChatMessage[]) =>
