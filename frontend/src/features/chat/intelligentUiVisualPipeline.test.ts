@@ -2012,3 +2012,41 @@ test("extractFlowchartNodes and validateRenderedMermaidSvg handle apostrophes, c
   const check = validateRenderedMermaidSvg(groupedSvg, trickyFlow, { minLabelCoverage: 1.0 });
   assert.equal(check.valid, true, `Expected valid grouped SVG, got: ${check.reason}`);
 });
+
+test("validateRenderedMermaidSvg and stripUnsupportedHtmlTags handle literal \\n and <b> tags under htmlLabels: false", async () => {
+  const { stripUnsupportedHtmlTags, validateRenderedMermaidSvg } =
+    await import("./components/intelligent-ui/mermaidTheme");
+
+  const llmInferenceFlow = [
+    "flowchart LR",
+    '  Prompt["Input Prompt\\n(e.g., 500 tokens)"] --> Prefill("<b>Prefill Phase</b>\\n• Parallel Processing\\n• Compute-Bound")',
+    "  Prefill --> KVCache[(<b>KV Cache</b>\\nStored in GPU VRAM)]",
+    '  KVCache --> Decode["<b>Decode Phase</b>\\n• Token-by-Token Loop\\n• Memory Bandwidth Bottleneck"]',
+    '  Decode --> Output["Generated Output\\n(Token 1 → Token 2 → ...)"]',
+  ].join("\n");
+
+  const stripped = stripUnsupportedHtmlTags(llmInferenceFlow);
+  assert.equal(stripped.includes("<b>"), false);
+  assert.equal(stripped.includes("</b>"), false);
+  assert.equal(stripped.includes("KV Cache\\nStored in GPU VRAM"), true);
+
+  // Case 1: SVG rendered with entity-encoded <b> tags (e.g. raw source with htmlLabels: false)
+  const entityEncodedSvg = `<svg viewBox="0 0 1180 120">
+    <g class="node"><g class="label"><text><tspan>Input Prompt</tspan><tspan>(e.g., 500 tokens)</tspan></text></g></g>
+    <g class="node"><g class="label"><text><tspan>&lt;b&gt; Prefill Phase &lt;/b&gt;</tspan><tspan>• Parallel Processing</tspan><tspan>• Compute-Bound</tspan></text></g></g>
+    <g class="node"><g class="label"><text><tspan>&lt;b&gt; KV Cache &lt;/b&gt;</tspan><tspan>Stored in GPU VRAM</tspan></text></g></g>
+    <g class="node"><g class="label"><text><tspan>&lt;b&gt; Decode Phase &lt;/b&gt;</tspan><tspan>• Token-by-Token Loop</tspan><tspan>• Memory Bandwidth Bottleneck</tspan></text></g></g>
+    <g class="node"><g class="label"><text><tspan>Generated Output</tspan><tspan>(Token 1 → Token 2 → ...)</tspan></text></g></g>
+  </svg>`;
+  const encodedCheck = validateRenderedMermaidSvg(entityEncodedSvg, llmInferenceFlow, {
+    minLabelCoverage: 1.0,
+  });
+  assert.equal(encodedCheck.valid, true, `Expected valid SVG, got: ${encodedCheck.reason}`);
+
+  // Case 2: SVG rendered after stripUnsupportedHtmlTags (clean labels without literal <b>)
+  const cleanSvg = entityEncodedSvg.replace(/&lt;\/?b&gt;/g, "");
+  const cleanCheck = validateRenderedMermaidSvg(cleanSvg, llmInferenceFlow, {
+    minLabelCoverage: 1.0,
+  });
+  assert.equal(cleanCheck.valid, true, `Expected valid clean SVG, got: ${cleanCheck.reason}`);
+});

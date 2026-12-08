@@ -9,6 +9,7 @@ import {
   beautifyMermaidChart,
   isRenderedSvgCollapsed,
   quoteFlowchartLabelsFallback,
+  stripUnsupportedHtmlTags,
   validateRenderedMermaidSvg,
 } from "./mermaidTheme";
 import { computeMermaidMinWidth, parseMermaidViewBox } from "./mermaidSizing";
@@ -192,7 +193,7 @@ async function renderMermaidSource(source: string, renderId: string) {
   if (!precheck.valid && precheck.issues.some((i) => /disallowed script|unsafe URL/i.test(i))) {
     throw new Error(precheck.issues[0]);
   }
-  const rawSource = rewriteInitHtmlLabels(formattedSource);
+  const rawSource = stripUnsupportedHtmlTags(rewriteInitHtmlLabels(formattedSource));
   const styledSource = beautifyMermaidChart(rawSource);
 
   let lastError: unknown;
