@@ -546,10 +546,27 @@ export function beautifyMermaidChart(rawChart: string): string {
 const MERMAID_ERROR_SVG_RE =
   /aria-roledescription\s*=\s*["']error["']|class\s*=\s*["'][^"']*\berror-(?:icon|text)\b|Syntax\s+error\s+in\s+text|mermaid\s+version\s+\d/i;
 
+const INLINE_HTML_FORMATTING_TAG_RE =
+  /<\/?(?:b|strong|i|em|u|s|del|code|small|sub|sup|span)(?:\s[^>\n]*)?>/gi;
+
+const ENTITY_ENCODED_HTML_TAG_RE =
+  /(?:#|&)lt;\/?(?:b|strong|i|em|u|s|del|code|small|sub|sup|span|div|p|br|font|a)(?:\s[^<>]*?)?\/?(?:#|&)gt;/gi;
+
+/**
+ * Strips inline HTML formatting tags (such as `<b>`, `<i>`, `<strong>`) that Mermaid
+ * renders as literal angle-bracket text when `htmlLabels: false` is enforced.
+ * Preserves `<br/>` / `<br>` line-break tags, which Mermaid handles natively.
+ */
+export function stripUnsupportedHtmlTags(source: string): string {
+  return source.replace(INLINE_HTML_FORMATTING_TAG_RE, "");
+}
+
 function normalizeForLabelMatch(value: string): string {
   return value
-    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<br\s*\/?>|(?:#|&)lt;br\s*\/?(?:#|&)gt;/gi, " ")
+    .replace(/\\n|\\r|\\t/g, " ")
     .replace(/<[^>]+>/g, " ")
+    .replace(ENTITY_ENCODED_HTML_TAG_RE, " ")
     .replace(/\\"/g, '"')
     .replace(/#quot;|&quot;/gi, '"')
     .replace(/#amp;|&amp;/gi, "&")
