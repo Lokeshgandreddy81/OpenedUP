@@ -620,6 +620,7 @@ test.describe("comparison workspace integration", () => {
       .locator("p");
     await messageLog.evaluate((element) => {
       element.scrollTop = 0;
+      element.dispatchEvent(new Event("scroll"));
     });
     const jumpToLatest = page.getByRole("button", { name: "Jump to latest message" });
     await expect(jumpToLatest).toBeVisible();
@@ -880,6 +881,7 @@ test.describe("comparison workspace integration", () => {
     const messageLog = page.getByRole("log", { name: "Chat messages" });
     await messageLog.evaluate((element) => {
       element.scrollTop = 0;
+      element.dispatchEvent(new Event("scroll"));
     });
     const jumpToLatest = page.getByRole("button", { name: "Jump to latest message" });
     await expect(jumpToLatest).toBeVisible();
