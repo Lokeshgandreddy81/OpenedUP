@@ -251,7 +251,7 @@ const CatalogMetricSection: React.FC<CatalogMetricSectionProps> = ({
                   className="min-w-0 px-1 text-center text-[10px] font-medium leading-[1.3] text-neutral-700"
                   title={item.name}
                 >
-                  <span className="line-clamp-3 break-words">{item.name}</span>
+                  <span className="break-words">{item.name}</span>
                 </div>
               ))}
             </div>

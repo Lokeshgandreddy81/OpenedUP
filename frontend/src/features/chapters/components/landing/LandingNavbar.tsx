@@ -141,12 +141,12 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
             : "bg-transparent backdrop-blur-sm"
       }`}
     >
-      <div className="relative flex h-[62px] sm:h-[68px] w-full items-center justify-between px-6 sm:px-8 lg:px-10">
+      <div className="relative flex h-[62px] sm:h-[68px] w-full items-center justify-between px-4 sm:px-8 lg:px-10">
         {/* Left: Brand Mark & SARA Wordmark */}
         <a
           href="#top"
           onClick={handleLogoClick}
-          className={`group flex items-center gap-2.5 no-underline transition z-10 ${
+          className={`group flex shrink-0 items-center gap-1.5 sm:gap-2.5 no-underline transition z-10 ${
             isAgent ? "text-white" : "text-black"
           }`}
           aria-label="SARA Home"
@@ -154,14 +154,14 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
           <img
             src="/logos/brand-logo.png"
             alt="Logo"
-            className={`h-10 w-10 shrink-0 object-contain transition-transform group-hover:scale-105 ${
+            className={`h-8 w-8 sm:h-10 sm:w-10 shrink-0 object-contain transition-transform group-hover:scale-105 ${
               isAgent ? "brightness-0 invert" : ""
             }`}
           />
           <img
             src="/logos/sara.png"
             alt="SARA"
-            className={`h-[22px] sm:h-6 w-auto object-contain transition-opacity ${
+            className={`h-[18px] sm:h-6 w-auto object-contain transition-opacity ${
               isAgent ? "brightness-0 invert" : "brightness-0"
             }`}
           />
