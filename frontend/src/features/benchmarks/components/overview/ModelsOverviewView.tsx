@@ -630,8 +630,12 @@ export const BenchmarkBarCard: React.FC<{
       </div>
 
       {/* Chart Canvas Area */}
-      <div className="mt-3 w-full" role="group" aria-label={`${title} chart and model labels`}>
-        <div className="relative w-full">
+      <div
+        className="mt-3 w-full overflow-x-auto"
+        role="group"
+        aria-label={`${title} chart and model labels`}
+      >
+        <div className="relative w-full min-w-[540px] sm:min-w-0">
           {/* Vertical Bars */}
           <div
             className="gap-2 sm:gap-2.5 pt-4 pb-1 relative w-full"
