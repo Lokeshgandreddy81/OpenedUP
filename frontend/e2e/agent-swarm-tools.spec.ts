@@ -237,9 +237,11 @@ test("real ChatWindow keeps the split composer in Sara's column and resizes the 
   await expect(page.getByRole("complementary", { name: "Chat history" })).not.toContainText(
     "Alexandra Mobile Audit"
   );
-  await accountTrigger.hover();
   const accountMenu = page.getByRole("menu", { name: "Account menu" });
-  await expect(accountMenu).toBeVisible();
+  await expect(async () => {
+    await accountTrigger.hover();
+    await expect(accountMenu).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 6000 });
   await expect(accountMenu).toContainText("Free");
   await expect(accountMenu.getByRole("menuitem", { name: "Archive" })).toBeVisible();
   await expect(accountMenu.getByRole("menuitem", { name: "Feedback" })).toBeVisible();
