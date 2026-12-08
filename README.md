@@ -8,73 +8,94 @@
 
 Sara ([www.tosara.in](https://www.tosara.in)) brings document analysis, spend review, frontier model-backed chat, interactive code execution artifacts, and automated engineering workflows into one unified workspace.
 
-## Supabase Auth setup
+## Features
 
-Openedup uses Supabase Auth for email/password accounts, Google sign-in, email confirmation, password recovery, and protected API sessions. The backend verifies each bearer token with the configured Supabase Auth service and only accepts users whose email is confirmed. The browser uses the Supabase publishable key; never put a Supabase secret or `service_role` key in the frontend.
-
-Set these values before enabling sign-in:
-
-- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `frontend/.env`.
-- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `backend/.env`.
-- For Docker Compose, set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the root `.env`; Compose passes them to the backend and frontend build.
-- `GOOGLE_CLIENT_ID` in `backend/.env` is used by the separate Drive/Gmail authorization flow.
-
-In the Supabase dashboard, set the project Site URL and add each app origin's `/auth/callback` URL (local and production) to the Auth redirect URL allowlist. Enable email/password and Google providers, and keep email confirmation enabled. The Google provider needs its OAuth client ID and client secret in Supabase; in Google Cloud, authorize the Supabase project's Auth callback URL shown in its dashboard. The app's Google client ID is also used by the separate Drive/Gmail flow, which needs its consent screen and requested scopes configured in Google Cloud. Configure custom SMTP in Supabase before production email delivery; the built-in sender is intended for testing.
+- **Frontier Model-Backed Chat (BYOK):** Connect your own API keys (encrypted at rest) for supported LLM providers.
+- **Document & Spend Analysis:** Extract searchable PDF text locally, run OCR on scanned documents, and review receipts/spend.
+- **Interactive Code Execution:** Run isolated code execution and generate downloadable artifacts via Vercel Sandbox or Docker.
+- **Automated Workflows:** Schedule recurring tasks and background workers for document processing and cleanup.
+- **Google Workspace Integration:** Optional Drive and Gmail authorization flow.
 
 ## Architecture
 
-The frontend owns product interactions and feature state. The Express backend owns authenticated requests, provider dispatch, persistence, and isolated tool execution. Shared request and response shapes live in `packages/contracts`; Python utilities handle document-processing tasks that need them.
+- **Frontend (`frontend/`):** React + Vite application owning product interactions and feature state.
+- **Backend (`backend/`):** Express API owning authenticated requests, provider dispatch, persistence, and isolated tool execution.
+- **Shared Contracts (`packages/contracts/`):** Shared TypeScript request/response shapes and schemas.
+- **Python Utilities (`python/`):** Document-processing and PDF extraction utilities.
 
-Keep cross-workspace contracts in the shared package and product behavior with the feature that owns it. The [architecture boundaries](packages/docs/ARCHITECTURE.md) describe these rules.
+Keep cross-workspace contracts in `packages/contracts` and product behavior with the feature that owns it. See [architecture boundaries](packages/docs/ARCHITECTURE.md) for details.
 
-## Development
+## Quickstart (Local Development)
 
-Use the Node version in `.nvmrc`, npm 10 or newer, and Python 3.9 or newer for local PDF processing.
+### Prerequisites
+
+- **Node.js:** Version specified in `.nvmrc` (24.12+)
+- **npm:** 10 or newer
+- **Python:** 3.9 or newer (for local PDF processing)
+- **Supabase Project:** Required for authentication and storage
+
+### 1. Install & Run
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. Vite proxies API requests to the backend on port 3000. Chat and scanned-document OCR use a provider key configured by the user; searchable PDF text is extracted locally when possible.
+Open <http://localhost:5173>. Vite proxies API requests to the backend on port `3000`. Chat and scanned-document OCR use a provider key configured by the user; searchable PDF text is extracted locally when possible.
 
-For Docker Compose, the root `.env` supplies the Supabase settings to both the backend and frontend build. Copy `.env.example` to `.env` on a fresh checkout, then fill `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the Supabase project's Connect dialog or Settings → API Keys. Set `GOOGLE_CLIENT_ID` when using Google Workspace access.
+### 2. Environment Setup (Supabase Auth)
 
-Generate the BYOK encryption key with:
+Openedup uses Supabase Auth for email/password accounts, Google sign-in, email confirmation, password recovery, and protected API sessions. The backend verifies each bearer token with Supabase Auth and only accepts users whose email is confirmed.
+
+> **Security:** The browser uses the Supabase publishable key (`VITE_SUPABASE_PUBLISHABLE_KEY`). Never put a Supabase secret or `service_role` key in the frontend.
+
+Set these values before enabling sign-in:
+
+- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `frontend/.env`.
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `backend/.env`.
+- `GOOGLE_CLIENT_ID` in `backend/.env` (optional, for the separate Drive/Gmail authorization flow).
+
+In your Supabase dashboard:
+
+1. Set the project **Site URL** and add each app origin's `/auth/callback` URL (local and production) to the Auth **Redirect URLs** allowlist.
+2. Enable **Email/Password** and **Google** providers, keeping email confirmation enabled.
+3. Configure custom SMTP in Supabase before production email delivery (the built-in sender is intended for testing only).
+
+## Docker Compose
+
+For a self-hosted containerized stack:
+
+1. Copy `.env.example` to `.env` on a fresh checkout.
+2. Fill `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from your Supabase project's **Settings → API Keys**.
+3. Set `GOOGLE_CLIENT_ID` if using Google Workspace access.
+4. Generate the BYOK encryption key and set it as `BYOK_ENCRYPTION_KEY` in `.env` (keep this key stable and backed up; losing or rotating it makes saved provider credentials unreadable):
 
 ```bash
 openssl rand -base64 32
 ```
 
-Put the output in `BYOK_ENCRYPTION_KEY` in the root `.env`. For a local backend run outside Docker, set the same value in `backend/.env`. Keep this key stable and backed up; losing or rotating it can make saved provider credentials unreadable.
-
-Then run:
+5. Start the stack:
 
 ```bash
 docker compose up --build
 ```
 
-The Compose stack serves the app on port 8080. Retain the `openedup-data` volume to preserve account data. Never commit populated environment files.
+The Compose stack serves the app on port `8080`. Retain the `openedup-data` volume to preserve account data. Never commit populated `.env` files.
 
-## Vercel deployment
+## Vercel Deployment
 
-The root `vercel.json` routes the Vite frontend and Express API through Vercel Services. The API uses the repository-root `Dockerfile` so its build context includes the monorepo lockfile, contracts, backend, and Python PDF extractor; keep the backend on the container runtime when changing deployment configuration. Production health and readiness were verified on 2026-10-29. Readiness checks database connectivity but does not prove that every schema migration, authenticated API, or cross-instance persistence path is correct.
+The root `vercel.json` routes the Vite frontend and Express API through Vercel Services. The API uses the repository-root `Dockerfile` so its build context includes the monorepo lockfile, contracts, backend, and Python PDF extractor.
 
-Uploads for PDF analysis, receipt images, chat images, ZIP skill packages, and oversized project snapshots use private Supabase Storage signed uploads. Apply every SQL migration under `supabase/migrations/` before using the backend. The server checks account ownership before reading uploaded objects and removes processed uploads; abandoned-upload cleanup still needs a scheduled cleanup job.
+- **Database:** Set `DATABASE_URL` in the backend service's Production environment using the Supabase **shared transaction pooler** URI. The API refuses to fall back to SQLite in production, and `/readyz` checks database reachability. Apply all SQL migrations under `supabase/migrations/` before using the backend.
+- **Storage & Sandbox:** Private Supabase Storage buckets handle uploads, skill packages, and generated chat files. Chat code execution uses the isolated Vercel Sandbox SDK (authenticated via Vercel OIDC).
+- **Environment Variables:**
+  - Frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
+  - Backend: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `BYOK_ENCRYPTION_KEY`, `DATABASE_URL`
+- **Background Workers:** Serverless functions do not keep local polling loops alive. Deploy `node dist/scheduled-worker.js` (every minute) and `node dist/upload-cleanup-worker.js` (daily) as scheduled jobs, or see [DEPLOY.md](DEPLOY.md) for Vercel Cron HTTP endpoints (`/api/cron/scheduled-tasks` and `/api/cron/upload-cleanup`).
 
-The backend repositories use Supabase Postgres when `DATABASE_URL` is present. Use the Supabase **shared transaction pooler** URI for Vercel and keep it server-only. Add the URI under the backend service's Production environment as `DATABASE_URL`. The backend verifies the server certificate and hostname with the Supabase root CA bundled in the service; use `DATABASE_SSL_CA` to override it if the project CA changes. The API refuses to silently fall back to SQLite in production, and `/readyz` checks that its configured database is reachable.
+## Contributing
 
-Configure the frontend service with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Configure the backend service with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `BYOK_ENCRYPTION_KEY`, and `DATABASE_URL`. Set `DATABASE_SSL_CA` only when overriding the bundled CA. `BYOK_ENCRYPTION_KEY` must be base64 for exactly 32 random bytes; generate it with `openssl rand -base64 32` and keep it stable. Keep secret values out of `VITE_` variables. The Supabase secret key is used only for server-side Storage operations. Provider keys such as `GEMINI_API_KEY` are optional unless server-side PDF OCR uses them. Never commit populated environment files.
-
-Skill packages and generated chat files are stored in private Supabase Storage buckets. Chat code execution uses the isolated Vercel Sandbox SDK; enable Vercel Sandbox for the project. It runs Bash and workspace Read/Write/SendUserFile tools in an isolated microVM, and generated file downloads require the authenticated owner of the conversation. The Vercel Sandbox SDK authenticates with Vercel OIDC in deployed functions.
-
-Scheduled tasks need a separate worker because serverless functions do not keep the local polling loop alive. **Canonical worker path:** build and deploy the repository-root `Dockerfile` as a Northflank scheduled job using command `node dist/scheduled-worker.js`, scheduled once per minute (with a second daily Northflank job `node dist/upload-cleanup-worker.js` for signed-upload cleanup). Copy the backend's production environment variables to these jobs; the main Vercel API and scheduled-task worker must use the same Postgres database. (See [DEPLOY.md](DEPLOY.md) for the alternative Vercel Cron HTTP endpoints `/api/cron/scheduled-tasks` and `/api/cron/upload-cleanup`.)
-
-The existing Vercel SQLite data was ephemeral and is not migrated by these SQL migrations. After configuration, verify `/readyz`, sign in, create a conversation, and confirm it persists across separate function invocations before routing production traffic. Vercel deployment and Supabase configuration still need to be completed in the respective dashboards.
-
-## Common checks
-
-Run these from the repository root:
+Contributions are welcome! Before opening a pull request, please ensure all checks pass from the repository root:
 
 ```bash
 npm run typecheck
@@ -83,28 +104,16 @@ npm run lint
 npm run build
 ```
 
-The root [`package.json`](package.json) owns the current workspace commands; CI is the source of truth for the required checks.
+The root [`package.json`](package.json) owns the workspace commands, and [CI](.github/workflows/ci.yml) is the source of truth for required checks.
 
 ## Documentation
 
-- [Autonomous Multi-Agent Guidelines (AGENTS.md)](AGENTS.md)
-- [Executive Orchestrator Operating Charter (ORCHESTRATOR.md)](ORCHESTRATOR.md)
 - [Production Deployment Guide (DEPLOY.md)](DEPLOY.md)
 - [Pre-deployment Runbook (PREDEPLOY.md)](PREDEPLOY.md)
-- [OpenAPI contract](packages/docs/api/openapi.yaml)
-- [BYOK provider catalog](specs/byok-catalog-adapters/README.md)
-- [Roadmap Learning Plan](specs/roadmap-learning-plan/README.md)
-- [Sara agent orchestration](specs/sara-agent-orchestration/README.md)
-- [Sara agent workforce release boundary](specs/sara-agent-workforce/README.md)
-- [Feature implementation notes](specs/)
-- [Multi-agent chat lifecycle rationale](specs/done/multi-agent-workflow/README.md)
-- [Intelligent UI evolution plan](specs/intelligent-ui-evolution/README.md)
-- [Sara project planning interactions](specs/intelligent-ui-planning/README.md)
-- [Sara project health check](specs/intelligent-ui-project-health/README.md)
-- [Chat intelligence workbench](specs/intelligent-ui-workbench/README.md)
-- [Project task timeline and recommendation conversion](specs/done/intelligent-ui-project-tasks/README.md)
-- [Sara assumption test planner](specs/intelligent-ui-assumption-test/README.md)
-- [Knowledge map and answer review](specs/knowledge-map-answer-review/README.md)
+- [OpenAPI Contract](packages/docs/api/openapi.yaml)
+- [Autonomous Multi-Agent Guidelines (AGENTS.md)](AGENTS.md)
+- [Executive Orchestrator Operating Charter (ORCHESTRATOR.md)](ORCHESTRATOR.md)
+- [Feature Specs & Implementation Notes](specs/)
 
 ## Security
 
